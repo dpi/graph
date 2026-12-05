@@ -1,0 +1,40 @@
+{#
+/**
+ * @file
+ * One section of an entity's Graph tab: its table, how long the search took, and how many are not listed.
+ *
+ * Available variables:
+ * - table: the table of what is at the other end, its path and its operations.
+ * - took: the milliseconds the section's queries took in all, or NULL when the search was not profiled.
+ * - connection: the connection searched, when the store knows its name; NULL otherwise.
+ * - search: with per row timings, the search's own: its time (time) and its query (query); NULL otherwise.
+ * - unlisted: how many were found but are not listed, as the user cannot view those or those were deleted.
+ *
+ * @see \Drupal\graph\Ui\Pinto\GraphTabSection
+ */
+#}
+{% types {
+  table: 'array<string, mixed>',
+  took: 'string|null',
+  connection: 'string|null',
+  search: 'array{time: string, query: string}|null',
+  unlisted: 'int',
+} %}
+{{ table }}
+{% if took is not null %}
+  <p class="graph-total">
+    {% if connection %}
+      {% trans %}Took {{ took }} ms on the {{ connection }} connection{% endtrans %}
+    {% else %}
+      {% trans %}Took {{ took }} ms{% endtrans %}
+    {% endif %}
+    {% if search %}
+      <span title="{{ search.query }}">({% trans %}search {{ search.time }}{% endtrans %})</span>
+    {% endif %}
+  </p>
+{% endif %}
+{% if unlisted > 0 %}
+  <p>
+    {% trans %}One more is not listed: you cannot view it, or it was deleted after the graph was built.{% plural unlisted %}{{ count }} more are not listed: you cannot view them, or they were deleted after the graph was built.{% endtrans %}
+  </p>
+{% endif %}

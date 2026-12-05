@@ -1,0 +1,36 @@
+graph.graph.*:
+  type: config_entity
+  label: 'Graph: where a graph is stored, the graph''s sources, and how the graph is kept up to date'
+  mapping:
+    id:
+      type: machine_name
+      label: 'ID'
+    label:
+      type: required_label
+      label: 'Name'
+    connection:
+      type: string
+      label: 'The connection the graph is stored in, by name'
+    namespace:
+      type: string
+      nullable: true
+      label: "The namespace of the connection the graph is stored in, one the connection's adapter accepts; null for the connection's own (the namespace the Connections page chose for the connection, else its default namespace)"
+    sources:
+      type: sequence
+      label: 'The graph''s sources, each by its #[AsGraphSource] name: any the site has (GraphSources)'
+      sequence:
+        type: string
+        label: 'A source, by name'
+    listeners:
+      type: sequence
+      label: "The features the graph enables, each by id (EntityGraphListenersPass::LISTENER_CLASSES): the graph's connection and namespace has a dispatcher with those features, built into the container. A feature no graph enables is disabled"
+      sequence:
+        type: string
+        label: 'A feature, by id'
+    updates:
+      type: string
+      label: 'How the graph is kept up to date: live (as content is saved) or seed (only when seeded)'
+      constraints:
+        Choice:
+          - live
+          - seed

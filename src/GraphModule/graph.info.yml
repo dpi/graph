@@ -1,0 +1,7 @@
+name: Graph
+type: module
+description: 'Drupal content as a graph of entities and references.'
+package: Graph
+core_version_requirement: ^11.4
+dependencies:
+  - pinto:pinto

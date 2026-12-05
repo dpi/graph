@@ -20,6 +20,10 @@
         "symfony/stopwatch": "^7.4 || ^8.0",
         "thecodingmachine/safe": "^3.4"
     },
+    "conflict": {
+        "drupal/dynamic_entity_reference": "<5",
+        "drupal/flysystem": "<3"
+    },
     "suggest": {
         "dpi/graph-falkor-adapter": "The falkordb:// adapter (needs the phpredis extension and a FalkorDB server)",
         "dpi/graph-ladybug-adapter": "The ladybug:// adapter (embedded LadybugDB; needs ext-ladybug)",

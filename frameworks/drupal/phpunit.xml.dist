@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="phpunit.bootstrap.php"
+         colors="true"
+         cacheResult="false"
+         failOnWarning="true"
+         failOnRisky="true">
+    <php>
+        <ini name="error_reporting" value="32767"/>
+        <ini name="memory_limit" value="-1"/>
+        <!-- SIMPLETEST_DB, which differs per paratest worker, is in phpunit.env -->
+        <env name="SIMPLETEST_BASE_URL" value="http://web"/>
+        <env name="SYMFONY_DEPRECATIONS_HELPER" value="disabled"/>
+        <env name="GRAPH_TEST_DATABASE_URL" value="sqlite:///:memory:"/>
+        <env name="LADYBUG_TEST_URL" value="ladybug://:memory:"/>
+        <env name="FALKORDB_TEST_URL" value="falkordb://falkordb:6379/kernel_test"/>
+        <env name="NEO4J_TEST_URL" value="bolt://neo4j:secret-password@neo4j:7687"/>
+        <env name="VALKEY_TEST_URL" value="valkey://valkey:6379/kernel_test"/>
+        <env name="S3_TEST_URL" value="http://graph:graph-secret@s3:9000/kernel-test"/>
+    </php>
+    <testsuites>
+        <testsuite name="graph">
+            <directory>web/modules/custom/graph/tests</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

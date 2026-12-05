@@ -1,0 +1,36 @@
+{#
+/**
+ * @file
+ * How to add a connection, on the Connections page: the parameters of a services.yml, and $settings['graph'] in
+ * settings.php, which replaces the parameters, side by side when there is room.
+ *
+ * Available variables:
+ * - connection: the example connection's name.
+ * - dsn: its DSN.
+ *
+ * @see \Drupal\graph\Pinto\GraphConnectionExamples
+ */
+#}
+{% types {
+  connection: 'string',
+  dsn: 'string',
+} %}
+<div class="graph-connection-examples">
+  <div class="graph-connection-example">
+    <h3>{{ 'In a services.yml file'|t }}</h3>
+    <p>{% trans %}Use the site's file, such as <code>sites/default/services.yml</code>, or a module's. <code>graph.default</code> is optional: it sets the default connection, which then cannot be changed on the Settings page.{% endtrans %}</p>
+    <pre>parameters:
+  graph.connections:
+    {{ connection }}: '{{ dsn }}'
+  graph.default: {{ connection }}</pre>
+  </div>
+  <div class="graph-connection-example">
+    <h3>{{ 'In settings.php'|t }}</h3>
+    <p>{% trans %}Connections defined here replace those, and the default, set in any <code>services.yml</code> file.{% endtrans %}</p>
+    <pre>$settings['graph'] = [
+  'connections' => [
+    '{{ connection }}' => '{{ dsn }}',
+  ],
+];</pre>
+  </div>
+</div>

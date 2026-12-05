@@ -1,0 +1,29 @@
+services:
+  s3:
+    container_name: ddev-${DDEV_SITENAME}-s3
+    image: rustfs/rustfs:1.0.1
+    expose:
+      - "9000"
+      - "9001"
+    environment:
+      - RUSTFS_ACCESS_KEY=graph
+      - RUSTFS_SECRET_KEY=graph-secret
+      - RUSTFS_VOLUMES=/data
+      - RUSTFS_CONSOLE_ENABLE=true
+      # The console, through DDEV's router
+      - VIRTUAL_HOST=$DDEV_HOSTNAME
+      - HTTP_EXPOSE=9002:9001
+      - HTTPS_EXPOSE=9001:9001
+    volumes:
+      - s3:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health"]
+      interval: 5s
+      retries: 12
+    labels:
+      com.ddev.site-name: ${DDEV_SITENAME}
+      com.ddev.approot: ${DDEV_APPROOT}
+
+volumes:
+  s3:
+    name: ddev-${DDEV_SITENAME}-s3

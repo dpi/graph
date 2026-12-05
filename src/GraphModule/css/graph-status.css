@@ -1,0 +1,35 @@
+/* The Status page's graphs' table: each column a fixed width, not the width of what the column holds, so a refresh's
+   new figures and errors never move the columns. Narrow screens scroll the table rather than squeeze the table's
+   columns. */
+.graph-status {
+  overflow-x: auto;
+}
+
+.graph-status__table {
+  width: 100%;
+  min-width: 48rem;
+  table-layout: fixed;
+}
+
+.graph-status__graph,
+.graph-status__connection {
+  width: 22%;
+}
+
+.graph-status__adapter {
+  width: 16%;
+}
+
+.graph-status__status {
+  width: 40%;
+}
+
+/* A long name or error wraps within the column's width. */
+.graph-status__table td {
+  overflow-wrap: anywhere;
+}
+
+/* Each figure as wide as any other, so "OK, 0.30 ms" and "OK, 0.45 ms" are the same width. */
+.graph-status__table .graph-status-indicator__label {
+  font-variant-numeric: tabular-nums;
+}

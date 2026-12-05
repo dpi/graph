@@ -1,0 +1,19 @@
+{#
+/**
+ * @file
+ * The Status page's graphs' table, by its id, which refreshes itself every few seconds.
+ *
+ * Available variables:
+ * - id: the table's id.
+ * - content: the graphs' table.
+ * - attributes: the table's other attributes: the request that refreshes the table.
+ *
+ * @see \Drupal\graph\Pinto\GraphStatus
+ */
+#}
+{% types {
+  id: 'string',
+  content: 'array<string, mixed>',
+  attributes: '\\Drupal\\Core\\Template\\Attribute',
+} %}
+<div{{ attributes.addClass('graph-status') }} id="{{ id }}">{{ content }}</div>

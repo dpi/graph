@@ -8,6 +8,8 @@ parameters:
 	excludePaths:
 		# needs drupal/core: analysed from frameworks/drupal/ (see frameworks/drupal/phpstan.neon)
 		- ./src/Bridge/Drupal
+		# the graph module: analysed from frameworks/drupal/ too
+		- ./src/GraphModule
 	reportUnmatchedIgnoredErrors: true
 	ignoreErrors:
 		-

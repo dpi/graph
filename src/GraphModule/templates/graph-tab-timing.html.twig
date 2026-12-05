@@ -1,0 +1,17 @@
+{#
+/**
+ * @file
+ * A query's time on the Graph tab, with the query as its title.
+ *
+ * Available variables:
+ * - time: milliseconds, whether the query was shared, and the store's own figures when there are any.
+ * - query: the query.
+ *
+ * @see \Drupal\graph\Ui\Pinto\GraphTabTiming
+ */
+#}
+{% types {
+  time: 'string',
+  query: 'string',
+} %}
+<div class="graph-timing" title="{{ query }}">{{ time }}</div>

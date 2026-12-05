@@ -1,0 +1,104 @@
+graph.settings:
+  type: config_object
+  label: 'Graph settings'
+  mapping:
+    ui:
+      type: boolean
+      label: "Whether the UI beyond managing config is enabled: the Graph tab, its operation, a graph node's page and the map, unless graph.ui sets it. Built into the container"
+    profiling:
+      type: string
+      label: "What the Graph tab shows of its queries' profile: off, totals, timings (totals and per row), or store (timings and the store's own figures)"
+      constraints:
+        Choice:
+          - 'off'
+          - totals
+          - timings
+          - store
+    properties:
+      type: boolean
+      label: "Whether the Graph tab shows the node's properties, as the graph stores them, in a table under Uses"
+    tab-count-badges:
+      type: boolean
+      label: "Whether the counts in the label of an entity's Graph tab show as badges, not in brackets"
+    neighborhood:
+      type: mapping
+      label: "The Graph tab's map of the nodes around the entity"
+      mapping:
+        hops:
+          type: integer
+          label: 'How many hops out from the entity the map shows at first'
+          constraints:
+            Range:
+              min: 1
+              max: 15
+        expand:
+          type: integer
+          label: 'How many more hops each click of Expand shows'
+          constraints:
+            Range:
+              min: 1
+              max: 15
+        layout:
+          type: string
+          label: 'How the map lays out its nodes: forceatlas2, clusters (ForceAtlas2 in LinLog mode), kinds (a circle per kind) or circle'
+          constraints:
+            Choice:
+              - forceatlas2
+              - clusters
+              - kinds
+              - circle
+        soft-navigation:
+          type: boolean
+          label: "Whether Ctrl or Cmd and click on a node opens the node's graph in place (soft navigation): htmx replaces the page around the map and pushes the page's URL, and the map is redrawn around the node. Disabled, the browser loads the node's graph as a new page"
+        buttons:
+          type: mapping
+          label: "The map's buttons, by name, each with its own settings"
+          mapping:
+            expand:
+              type: mapping
+              label: 'Expand: more hops around the node of the page'
+              mapping:
+                enabled:
+                  type: boolean
+                  label: 'Whether the map has Expand: disabled, clicking a node still loads more around the node'
+    default-graph:
+      type: string
+      nullable: true
+      label: "The default graph, by id (the Graphs page): the default connection is the graph's connection and namespace unless default-connection or graph.default sets the default connection; null for none. Built into the container"
+    default-connection:
+      type: string
+      nullable: true
+      label: "The default graph connection, by name, unless graph.default sets it; null for the default graph's, else the first one. Built into the container"
+    connection-namespaces:
+      type: sequence
+      label: 'The namespace chosen for each connection, by connection name: the store is in the default connection''s. Built into the container'
+      sequence:
+        type: string
+        label: "A namespace, one the connection's adapter accepts"
+    namespaces:
+      type: sequence
+      label: 'The namespaces the site defines, offered on the Connections page with those of graph.namespaces and those a connection has'
+      sequence:
+        type: mapping
+        label: 'A namespace of a connection'
+        mapping:
+          connection:
+            type: string
+            label: 'The connection, by name'
+          namespace:
+            type: string
+            label: "The namespace, one the connection's adapter accepts"
+    base-urls:
+      type: sequence
+      label: 'The base URLs the site is reached at besides the one Drupal makes URLs with: a page has a URL node on each'
+      sequence:
+        type: uri
+        label: 'An absolute base URL, such as https://example.com/'
+    button-style:
+      type: string
+      label: "How the module's buttons show what they do: icon, text (a label) or icon-text (both)"
+      constraints:
+        Choice:
+          - icon
+          - text
+          - icon-text

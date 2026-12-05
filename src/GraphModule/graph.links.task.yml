@@ -1,0 +1,40 @@
+graph.status:
+  title: 'Status'
+  route_name: graph.status
+  base_route: graph.status
+  weight: -10
+graph.status.overview:
+  title: 'Status'
+  route_name: graph.status
+  parent_id: graph.status
+  weight: 0
+entity.graph.collection:
+  title: 'Graphs'
+  route_name: entity.graph.collection
+  parent_id: graph.status
+  weight: 5
+graph.settings:
+  title: 'Settings'
+  route_name: graph.settings
+  base_route: graph.status
+  weight: 2
+entity.graph_preset.collection:
+  title: 'Presets'
+  route_name: entity.graph_preset.collection
+  base_route: graph.status
+  weight: 5
+graph.connections:
+  title: 'Connections'
+  route_name: graph.connections
+  base_route: graph.status
+  weight: 10
+graph.listeners:
+  title: 'Features'
+  route_name: graph.listeners
+  base_route: graph.status
+  weight: 20
+graph.file_systems:
+  title: 'File systems'
+  route_name: graph.file_systems
+  base_route: graph.status
+  weight: 30

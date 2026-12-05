@@ -1,0 +1,328 @@
+/* The map at the top of the Graph tab. Light and dark by light-dark(), as the badges are; the script reads the
+ * colours it draws with from these and from the badges, so the canvas follows the page's colour scheme too. */
+.graph-map {
+  margin-block-end: 1.5rem;
+}
+
+/* The toolbar: the status, and the controls beside it, under it when they do not both fit. */
+.graph-map__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  margin-block-end: 0.5rem;
+}
+
+.graph-map__info {
+  flex: 1 1 12rem;
+}
+
+.graph-map__controls {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.125rem;
+  align-items: center;
+}
+
+/* Buttons of icons alone a little further apart, for their labels, shown by ?, to be apart. */
+.graph-map[data-button-style="icon"] .graph-map__controls {
+  column-gap: 0.375rem;
+}
+
+/* The toggles and the hops per expand, apart from each other and from the buttons. */
+.graph-map__toggle,
+.graph-map__step {
+  margin-inline-end: 0.5rem;
+}
+
+.graph-map__status {
+  margin: 0;
+  font-size: 0.875em;
+}
+
+/* The hint for ? and the zoom's keys, under the status. */
+.graph-map__hint {
+  margin: 0.125rem 0 0;
+  font-size: 0.75em;
+  opacity: 0.7;
+}
+
+.graph-map__hint[hidden] {
+  display: none;
+}
+
+.graph-map__hint kbd {
+  padding: 0 0.3em;
+  border: 1px solid currentColor;
+  border-radius: 0.25rem;
+  font-family: inherit;
+  font-size: 0.95em;
+}
+
+.graph-map__status--warning {
+  color: light-dark(#8a5300, #f3cf86);
+}
+
+.graph-map__toggle,
+.graph-map__step {
+  position: relative;
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.875em;
+}
+
+.graph-map__step input {
+  width: 4.5em;
+}
+
+/* No margin of the admin theme's: the toolbar's gap spaces the buttons. Claro's small button's margin
+ * (.no-touchevents .button--small) is as specific as .graph-map .button, and comes after. */
+.graph-map .graph-map__controls .button {
+  margin: 0;
+}
+
+/* The admin theme's buttons are displayed, hidden or not: Fullscreen is until the browser is known to allow it. */
+.graph-map .button[hidden] {
+  display: none;
+}
+
+/* A button: its icon, its label, and its key, shown over the button's lower edge after ?. Over the
+ * admin theme's display of a button. */
+.graph-map .graph-map__button {
+  position: relative;
+  display: inline-flex;
+  gap: 0.375em;
+  align-items: center;
+}
+
+/* Lucide's icons (icons/lucide), drawn in the button's colour through each icon as a mask. A box of its own, so it has
+ * its size in a button that is not a flex box. */
+.graph-map__icon {
+  display: inline-block;
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  background: currentColor;
+  mask: center / contain no-repeat;
+}
+
+.graph-map__expand .graph-map__icon {
+  mask-image: url(../icons/lucide/circle-plus.svg);
+}
+
+.graph-map__focus .graph-map__icon {
+  mask-image: url(../icons/lucide/locate-fixed.svg);
+}
+
+.graph-map__fit .graph-map__icon {
+  mask-image: url(../icons/lucide/scan.svg);
+}
+
+.graph-map__reset .graph-map__icon {
+  mask-image: url(../icons/lucide/rotate-ccw.svg);
+}
+
+.graph-map__fullscreen .graph-map__icon {
+  mask-image: url(../icons/lucide/maximize.svg);
+}
+
+.graph-map__fullscreen[aria-pressed="true"] .graph-map__icon {
+  mask-image: url(../icons/lucide/minimize.svg);
+}
+
+/* Named by the page's label, which may be long: cut short, in full in the button's title. */
+.graph-map__focus .graph-map__text {
+  display: inline-block;
+  max-width: 20rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+/* Text alone: no icon. */
+.graph-map[data-button-style="text"] .graph-map__icon {
+  display: none;
+}
+
+/* What ? shows, over the control and out of the toolbar's layout, so nothing moves: a
+ * control's key over its lower edge; where the buttons show icons alone, a button's label with its key instead, over
+ * its upper edge and the next button's over its lower edge, so the labels of buttons side by side are apart. */
+.graph-map__key,
+.graph-map[data-button-style="icon"].graph-map--keys .graph-map__label {
+  position: absolute;
+  z-index: 2;
+  inset-inline-start: 50%;
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  background: light-dark(#222326, #e4e6ea);
+  color: light-dark(#fff, #18181b);
+  font-family: inherit;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.graph-map__key {
+  display: none;
+  inset-block-start: 100%;
+  translate: -50% -50%;
+}
+
+.graph-map--keys .graph-map__key {
+  display: block;
+}
+
+.graph-map[data-button-style="icon"].graph-map--keys .graph-map__label {
+  display: flex;
+  gap: 0.375rem;
+  align-items: baseline;
+  inset-block-end: 100%;
+  translate: -50% 50%;
+}
+
+.graph-map[data-button-style="icon"].graph-map--keys .graph-map__button:nth-child(even of .graph-map__button) .graph-map__label {
+  inset-block: 100% auto;
+  translate: -50% -50%;
+}
+
+.graph-map[data-button-style="icon"].graph-map--keys .graph-map__label .graph-map__key {
+  position: static;
+  padding: 0;
+  opacity: 0.75;
+  translate: none;
+}
+
+.graph-map[data-button-style="icon"].graph-map--keys .graph-map__focus .graph-map__text {
+  max-width: 4rem;
+}
+
+/* Icons alone, the keys not shown: the label is read by screen readers alone. */
+.graph-map[data-button-style="icon"]:not(.graph-map--keys) .graph-map__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A button that cannot be pressed now: its key and label dimmed, as the button is. */
+.graph-map--keys .graph-map__button:disabled :is(.graph-map__key, .graph-map__label) {
+  opacity: 0.5;
+}
+
+/* The canvas: its background is the hover label's too. Resizable by its corner. Focused, by a click or a tab, for the
+ * map's keys. */
+.graph-map__canvas {
+  position: relative;
+  height: 32rem;
+  min-height: 16rem;
+  overflow: hidden;
+  resize: vertical;
+  border: 1px solid light-dark(#d5d9df, #44484f);
+  border-radius: 0.5rem;
+  background: light-dark(#fbfbfc, #1e1f23);
+  color: light-dark(#222326, #e4e6ea);
+}
+
+.graph-map__canvas:focus-visible {
+  outline: 2px solid light-dark(#003ecc, #8eb0ff);
+  outline-offset: 2px;
+}
+
+/* Fullscreen: the map, toolbar to help, on the page's background, the canvas taking the height the rest leaves. Its
+ * height may be inline, from resizing it by its corner. */
+.graph-map:fullscreen {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 1rem;
+  overflow: auto;
+  background: light-dark(#fff, #18181b);
+  color: light-dark(#222326, #e4e6ea);
+}
+
+.graph-map:fullscreen .graph-map__canvas {
+  flex: 1 1 auto;
+  height: auto !important;
+  resize: none;
+}
+
+/* How long the last request for the map took, as the sections' totals say it: over the canvas, bottom right, and
+ * not in the way of the pointer. */
+.graph-map__took {
+  position: absolute;
+  z-index: 1;
+  inset-block-end: 0.375rem;
+  inset-inline-end: 1.25rem;
+  margin: 0;
+  font-size: 0.8125em;
+  font-style: italic;
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.graph-map__took[hidden] {
+  display: none;
+}
+
+/* What the script reads the colour of the edges from. */
+.graph-map__canvas::before {
+  position: absolute;
+  color: light-dark(#9aa1ab, #6b717a);
+  content: '';
+}
+
+/* The selected node: what it is, and its links. */
+.graph-map__selection {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+  margin-block: 0.5rem 0;
+}
+
+.graph-map__selection[hidden] {
+  display: none;
+}
+
+.graph-map__selection span {
+  font-size: 0.875em;
+  opacity: 0.8;
+}
+
+/* A list, which the admin theme indents: here it lines up with the map. */
+.graph-map__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  padding: 0;
+  margin: 0.5rem 0 0;
+  list-style: none;
+}
+
+.graph-map__legend li {
+  margin: 0;
+}
+
+.graph-map__legend .graph-badge::before {
+  display: inline-block;
+  width: 0.625em;
+  height: 0.625em;
+  margin-inline-end: 0.375em;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+}
+
+.graph-map__help {
+  margin-block: 0.25rem 0;
+  font-size: 0.8125em;
+  opacity: 0.75;
+}

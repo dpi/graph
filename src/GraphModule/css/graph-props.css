@@ -1,0 +1,143 @@
+/* A field of node properties (GraphProps): Tom Select's tags and dropdown, light and dark.
+ *
+ * Tom Select's stylesheet is light only, so each colour the stylesheet sets is set again here, by light-dark(), as the
+ * Graph tab's badges and map are: light-dark() follows the page's colour scheme, which Gin makes dark in dark mode (and
+ * in auto, when the system is dark); a theme that sets none stays light.
+ *
+ * Tom Select's wrapper takes the input's classes, so in a theme that styles form elements (Gin, Claro) the wrapper is
+ * the field's box, with the theme's background, border, focus and error colours; the control inside is then
+ * transparent. In a theme that does not, the control is the box.
+ *
+ * The dropdown is the body's (graph-props.js), not the wrapper's, so a parent that clips what overflows (Gin's scroll
+ * wrapper of a table) does not clip the dropdown: the dropdown has a class of its own, graph-props-dropdown. */
+.ts-wrapper.graph-props,
+.ts-dropdown.graph-props-dropdown {
+  --graph-props-bg: light-dark(#fff, #1e1f23);
+  --graph-props-fg: light-dark(#222326, #e4e6ea);
+  --graph-props-muted: light-dark(#5d636c, #9aa1ab);
+  --graph-props-border: light-dark(#d5d9df, #44484f);
+  --graph-props-tag-bg: light-dark(#eef0f3, #2b2e33);
+  --graph-props-tag-fg: light-dark(#3c4048, #d3d6dc);
+  --graph-props-tag-active-bg: light-dark(#dfe3e8, #383c43);
+  --graph-props-option-active-bg: light-dark(#e7f0fe, #1b2a45);
+  --graph-props-option-active-fg: light-dark(#1849a9, #a8c8ff);
+  --graph-props-shadow: light-dark(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.5));
+}
+
+.ts-wrapper.graph-props .ts-control,
+.ts-wrapper.graph-props .ts-control input,
+.ts-dropdown.graph-props-dropdown {
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.ts-wrapper.graph-props.form-element .ts-control {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.ts-wrapper.graph-props:not(.form-element) .ts-control {
+  border-color: var(--graph-props-border);
+  background: var(--graph-props-bg);
+  color: var(--graph-props-fg);
+}
+
+.ts-wrapper.graph-props .ts-control input::placeholder {
+  color: var(--graph-props-muted);
+}
+
+/* The tags. */
+.ts-wrapper.graph-props.multi .ts-control > div {
+  border-radius: 0.25rem;
+  background: var(--graph-props-tag-bg);
+  color: var(--graph-props-tag-fg);
+}
+
+.ts-wrapper.graph-props.multi .ts-control > div.active {
+  background: var(--graph-props-tag-active-bg);
+  color: var(--graph-props-tag-fg);
+}
+
+.ts-wrapper.graph-props.plugin-remove_button .item .remove,
+.ts-wrapper.graph-props.plugin-remove_button .item.active .remove {
+  border-color: var(--graph-props-border);
+}
+
+.ts-wrapper.graph-props.plugin-remove_button .item .remove:hover {
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+
+/* The dropdown of suggestions. */
+.ts-dropdown.graph-props-dropdown {
+  border-color: var(--graph-props-border);
+  background: var(--graph-props-bg);
+  box-shadow: 0 1px 3px var(--graph-props-shadow);
+  color: var(--graph-props-fg);
+}
+
+/* Each group of suggestions in a colour of its own, the Graph tab's badges' colours (graph-tab.css): properties purple,
+ * facets green, values amber; blue is the active suggestion's. The group's header is tinted, and a stripe of the
+ * colour runs down the group's suggestions. */
+.ts-dropdown.graph-props-dropdown .optgroup {
+  --graph-props-group-bg: var(--graph-props-tag-bg);
+  --graph-props-group-fg: var(--graph-props-muted);
+  --graph-props-group-border: var(--graph-props-border);
+  border-inline-start: 0.25rem solid var(--graph-props-group-border);
+}
+
+.ts-dropdown.graph-props-dropdown .optgroup + .optgroup {
+  border-block-start: 1px solid var(--graph-props-border);
+}
+
+.ts-dropdown.graph-props-dropdown .optgroup[data-group="properties"] {
+  --graph-props-group-bg: light-dark(#f3ecfd, #2d2340);
+  --graph-props-group-fg: light-dark(#5b2a9e, #d4bcff);
+  --graph-props-group-border: light-dark(#dccbf7, #4a3a69);
+}
+
+.ts-dropdown.graph-props-dropdown .optgroup[data-group="facets"] {
+  --graph-props-group-bg: light-dark(#e6f4ea, #18331f);
+  --graph-props-group-fg: light-dark(#1e6b34, #9ad9aa);
+  --graph-props-group-border: light-dark(#bfe3c9, #2b5236);
+}
+
+.ts-dropdown.graph-props-dropdown .optgroup[data-group="values"] {
+  --graph-props-group-bg: light-dark(#fdf3df, #3a2e14);
+  --graph-props-group-fg: light-dark(#7a4f00, #f3cf86);
+  --graph-props-group-border: light-dark(#f2dca8, #5c4920);
+}
+
+.ts-dropdown.graph-props-dropdown .optgroup-header {
+  background: var(--graph-props-group-bg);
+  color: var(--graph-props-group-fg);
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
+.ts-dropdown.graph-props-dropdown .active,
+.ts-dropdown.graph-props-dropdown .active.create {
+  background: var(--graph-props-option-active-bg);
+  color: var(--graph-props-option-active-fg);
+}
+
+.ts-dropdown.graph-props-dropdown .create,
+.ts-dropdown.graph-props-dropdown .no-results {
+  color: var(--graph-props-muted);
+}
+
+.ts-dropdown.graph-props-dropdown .spinner::after {
+  border-color: var(--graph-props-border) transparent;
+}
+
+/* Each suggestion's description, such as a facet's pairs or a value's facets, under the suggestion. */
+.graph-props__option {
+  display: flex;
+  flex-direction: column;
+}
+
+.graph-props__description {
+  font-size: 0.85em;
+  opacity: 0.75;
+}

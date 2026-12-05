@@ -1,0 +1,23 @@
+# ext-ladybug, for the ladybug:// graph connection (crazy-goat/ladybug-php uses it when loaded).
+# Same build as the monorepo's docker/php/Dockerfile: PIE compiles it against liblbug, the embedded
+# engine, linked in statically, so nothing is needed at runtime and none of the crashes a dynamically
+# linked liblbug has on Linux. liblbug is pinned because the client accepts only the 0.19 series.
+ARG DDEV_PHP_VERSION
+ARG LIBLBUG_VERSION=0.19.1
+COPY --from=ghcr.io/php/pie:bin /pie /usr/local/bin/pie
+# The web image ships a sury.org signing key that has since expired, so apt refuses the PHP
+# repository until the key is refreshed.
+RUN curl -fsSL https://packages.sury.org/php/apt.gpg -o /usr/share/keyrings/deb.sury.org-php.gpg \
+ && apt-get update -qq \
+ # php8.x-dev brings the PHP packages up to its own patch release; keep DDEV's edited config files.
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends -o Dpkg::Options::=--force-confold \
+    "php${DDEV_PHP_VERSION}-dev" build-essential \
+ && mkdir /tmp/liblbug \
+ && curl -fsSL "https://github.com/LadybugDB/ladybug/releases/download/v${LIBLBUG_VERSION}/liblbug-static-linux-$(uname -m)-compat.tar.gz" \
+    | tar xz -C /tmp/liblbug \
+ && pie install --skip-enable-extension --with-php-config="/usr/bin/php-config${DDEV_PHP_VERSION}" \
+    crazy-goat/ladybug-ext --enable-ladybug-static --with-liblbug=/tmp/liblbug \
+ && echo 'extension=ladybug' > "/etc/php/${DDEV_PHP_VERSION}/mods-available/ladybug.ini" \
+ && phpenmod -v "${DDEV_PHP_VERSION}" ladybug \
+ && rm -rf /tmp/liblbug /var/lib/apt/lists/* \
+ && "php${DDEV_PHP_VERSION}" -m | grep -qx ladybug

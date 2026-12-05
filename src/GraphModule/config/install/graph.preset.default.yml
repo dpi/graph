@@ -1,0 +1,48 @@
+langcode: en
+status: true
+dependencies: {  }
+id: default
+label: Default
+weight: 0
+conditions:
+  conjunction: and
+  conditions: {  }
+  groups: {  }
+used-by-anchors:
+  -
+    type: node
+  -
+    type: url
+    urlType: alias
+  -
+    type: verbatim-link
+  -
+    type: front
+used-by-carriers:
+  -
+    kind: embedded
+  -
+    type: url
+    urlType: canonical
+uses-anchors:
+  -
+    type: node
+  -
+    type: url
+    urlType: alias
+  -
+    type: verbatim-link
+  -
+    type: front
+uses-carriers:
+  -
+    kind: embedded
+  -
+    type: url
+    urlType: canonical
+used-by-reach: direct
+uses-reach: direct
+used-by-count-reach: direct
+uses-count-reach: direct
+map: true
+tab-counts: none

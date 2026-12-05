@@ -1,0 +1,87 @@
+{#
+/**
+ * @file
+ * The map at the top of an entity's Graph tab: the nodes around the entity, which graph-tab-map.js draws.
+ *
+ * Available variables:
+ * - endpoint: the URL of a node's neighborhood, as JSON, with __ID__ for the node's id.
+ * - subject: the id of the node whose Graph tab this is.
+ * - label: the node's label, which its Focus button names.
+ * - hops: how many hops out the map shows at first.
+ * - expandEnabled: whether the map has Expand, which expands the map around the node of the page; disabled, a node
+ *   clicked still expands the map around the node.
+ * - expand: how many more hops each Expand, or a node clicked, shows, at first, and again on Reset.
+ * - maxHops: the most hops the endpoint shows.
+ * - maxNodes: the most nodes the endpoint returns.
+ * - layout: how the map lays out its nodes: forceatlas2, clusters, kinds or circle.
+ * - buttonStyle: how the buttons show what they do: icon, text or icon-text.
+ * - softNavigation: whether Ctrl or Cmd and click on a node opens the node's graph in place.
+ * - htmx: htmx's attributes on the map, by which soft navigation swaps the page, with the map's id; none without soft
+ *   navigation.
+ *
+ * The toolbar is the status, with a hint for the keys, and the controls: the toggles, the hops per expand and the
+ * buttons. Each control has a key (data-graph-map-key; the hops per expand two, up and down), and + and - zoom, with no
+ * button: the key alone presses the control while the map has the focus (the canvas, clicked or tabbed to, or a
+ * control). ? shows each control's key, and each button's label when it shows only its icon; ? again or Escape hides them.
+ *
+ * @see \Drupal\graph\Ui\Pinto\GraphMap
+ */
+#}
+{% types {
+  endpoint: 'string',
+  subject: 'string',
+  label: 'string',
+  hops: 'int',
+  expandEnabled: 'bool',
+  expand: 'int',
+  maxHops: 'int',
+  maxNodes: 'int',
+  layout: 'string',
+  buttonStyle: 'string',
+  softNavigation: 'bool',
+  htmx: '\\Drupal\\Core\\Template\\Attribute',
+} %}
+<section{{ htmx }} class="graph-map" data-graph-map{% if softNavigation %} data-soft-navigation{% endif %} data-endpoint="{{ endpoint }}" data-subject="{{ subject }}" data-hops="{{ hops }}" data-expand="{{ expand }}" data-max-hops="{{ maxHops }}" data-max-nodes="{{ maxNodes }}" data-layout="{{ layout }}" data-button-style="{{ buttonStyle }}" aria-label="{{ 'Map of what is around it'|t }}">
+  <div class="graph-map__toolbar">
+    <div class="graph-map__info">
+      <p class="graph-map__status" aria-live="polite">{{ 'Loading…'|t }}</p>
+      <p class="graph-map__hint" data-graph-map-hint hidden></p>
+    </div>
+    <div class="graph-map__controls">
+      <label class="graph-map__toggle" title="{{ 'Follow references out of each node, to what it uses'|t }}" data-graph-map-key="u">
+        <input type="checkbox" class="form-checkbox" checked data-graph-map-uses>
+        {{ 'Uses'|t }}
+        <kbd class="graph-map__key" aria-hidden="true"></kbd>
+      </label>
+      <label class="graph-map__toggle" title="{{ 'Follow references into each node, from what uses it'|t }}" data-graph-map-key="b">
+        <input type="checkbox" class="form-checkbox" checked data-graph-map-used-by>
+        {{ 'Used by'|t }}
+        <kbd class="graph-map__key" aria-hidden="true"></kbd>
+      </label>
+      <label class="graph-map__step" data-graph-map-key="arrowup arrowdown">
+        {{ 'Hops per expand'|t }}
+        <input type="number" class="form-element form-element--type-number form-element--extrasmall" min="1" max="{{ maxHops }}" value="{{ expand }}" data-graph-map-step>
+        <kbd class="graph-map__key" aria-hidden="true"></kbd>
+      </label>
+      {% set focus_label = 'Focus on @label'|t({'@label': label}) %}
+      {% for button in [
+        {name: 'expand', key: 'e', label: 'Expand'|t, disabled: true},
+        {name: 'focus', key: '.', label: focus_label},
+        {name: 'fit', key: '0', label: 'Fit'|t},
+        {name: 'reset', key: 'backspace', label: 'Reset'|t},
+        {name: 'fullscreen', key: 'f', label: 'Fullscreen'|t, pressed: 'false', hidden: true},
+      ]|filter(button => button.name != 'expand' or expandEnabled) %}
+        <button type="button" class="button button--small graph-map__button graph-map__{{ button.name }}" data-graph-map-{{ button.name }} data-graph-map-key="{{ button.key }}" title="{{ button.label }}"{% if button.pressed %} aria-pressed="{{ button.pressed }}"{% endif %}{% if button.disabled %} disabled{% endif %}{% if button.hidden %} hidden{% endif %}>
+          <span class="graph-map__icon" aria-hidden="true"></span>
+          <span class="graph-map__label"><span class="graph-map__text">{{ button.label }}</span><kbd class="graph-map__key" aria-hidden="true"></kbd></span>
+        </button>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="graph-map__canvas" data-graph-map-canvas tabindex="0" aria-label="{{ 'Map'|t }}">
+    <p class="graph-map__took" data-graph-map-took hidden></p>
+  </div>
+  <p class="graph-map__selection" data-graph-map-selection hidden></p>
+  <ul class="graph-map__legend" data-graph-map-legend></ul>
+  <p class="graph-map__help">{{ 'Hover a node to see what it is linked to. Click it to show what is around it, by the hops per expand, and for its links; Ctrl or Cmd and click opens its own graph. Arrows point from what refers to what is referred to.'|t }}</p>
+</section>

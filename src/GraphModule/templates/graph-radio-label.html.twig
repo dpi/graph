@@ -1,0 +1,17 @@
+{#
+/**
+ * @file
+ * A name beside a table's radio, the radio's label: a graph's on the Graphs page.
+ *
+ * Available variables:
+ * - name: the name, such as the graph's label.
+ * - radio: the id of the radio.
+ *
+ * @see \Drupal\graph\Pinto\GraphRadioLabel
+ */
+#}
+{% types {
+  name: 'string',
+  radio: 'string',
+} %}
+<label for="{{ radio }}">{{ name }}</label>

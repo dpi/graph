@@ -1,0 +1,69 @@
+graph.preset.*:
+  type: config_entity
+  label: "Graph tab preset: what the Graph tab lists, how far the tab's searches and the counts reach, and whether the tab shows the map, for the nodes the preset is chosen for (GraphPresets)"
+  mapping:
+    id:
+      type: machine_name
+      label: 'ID'
+    label:
+      type: required_label
+      label: 'Name'
+    weight:
+      type: integer
+      label: 'The preset''s place in the order of presets'
+    conditions:
+      type: graph.condition_group
+      label: 'The conditions a node must meet for the preset to suit the node; none for every node'
+    used-by-anchors:
+      type: graph.selectors
+      label: 'Used by anchors: the nodes Used by lists and never looks past'
+    used-by-carriers:
+      type: graph.selectors
+      label: 'Used by carriers: the nodes Used by passes through and shows only in paths'
+    uses-anchors:
+      type: graph.selectors
+      label: 'Uses anchors: the nodes Uses stops at'
+    uses-carriers:
+      type: graph.selectors
+      label: 'Uses carriers: the nodes Uses passes through and shows only in paths'
+    used-by-reach:
+      type: string
+      label: 'How far Used by follows references back: full (every reference, to the anchors) or direct (through the carriers, then one reference)'
+      constraints:
+        Choice:
+          - full
+          - direct
+    uses-reach:
+      type: string
+      label: 'How far Uses follows references: full (every reference, to the anchors) or direct (through the carriers, then one reference)'
+      constraints:
+        Choice:
+          - full
+          - direct
+    used-by-count-reach:
+      type: string
+      label: 'How far a count of Used by follows references back: full (every reference, to the anchors) or direct (through the carriers, then one reference)'
+      constraints:
+        Choice:
+          - full
+          - direct
+    uses-count-reach:
+      type: string
+      label: 'How far a count of Uses follows references: full (every reference, to the anchors) or direct (through the carriers, then one reference)'
+      constraints:
+        Choice:
+          - full
+          - direct
+    map:
+      type: boolean
+      label: 'Whether the Graph tab shows the map, and the map''s endpoint answers for the node'
+    tab-counts:
+      type: string
+      label: 'Which counts the label of an entity''s Graph tab shows: none, both, used-by, uses or total'
+      constraints:
+        Choice:
+          - none
+          - both
+          - used-by
+          - uses
+          - total

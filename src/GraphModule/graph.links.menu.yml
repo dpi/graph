@@ -1,0 +1,52 @@
+graph.admin_config:
+  title: 'Graph'
+  description: 'Configure the graphs of the site.'
+  parent: system.admin_config
+  route_name: graph.admin_config
+graph.status:
+  title: 'Status'
+  description: 'Each graph, the connection and adapter of the graph, and whether the store of the graph answers.'
+  parent: graph.admin_config
+  route_name: graph.status
+  weight: -10
+entity.graph.collection:
+  title: 'Graphs'
+  description: 'The graphs of the site: the connection, namespace, sources and features of each graph.'
+  parent: graph.admin_config
+  route_name: entity.graph.collection
+  weight: -5
+graph.settings:
+  title: 'Settings'
+  description: 'The default connection, the base URLs the site is reached at, and how the Graph tab and the map of the tab display.'
+  parent: graph.admin_config
+  route_name: graph.settings
+  weight: 2
+entity.graph_preset.collection:
+  title: 'Presets'
+  description: 'The presets of the Graph tab: anchors, carriers and how far the tab reaches.'
+  parent: graph.admin_config
+  route_name: entity.graph_preset.collection
+  weight: 5
+graph.connections:
+  title: 'Connections'
+  description: 'The graph connections, the namespaces of each connection, and the adapters a connection could use.'
+  parent: graph.admin_config
+  route_name: graph.connections
+  weight: 10
+graph.listeners:
+  title: 'Features'
+  description: 'The features of the entity source, each enabled or disabled.'
+  parent: graph.admin_config
+  route_name: graph.listeners
+  weight: 20
+graph.file_systems:
+  title: 'File systems'
+  description: 'The file systems the graph has files from, and what each file system lists and leaves out.'
+  parent: graph.admin_config
+  route_name: graph.file_systems
+  weight: 30
+graph.broken_references:
+  title: 'Broken references'
+  description: 'References and embeds of entities that no longer exist, as of when the graph was last built.'
+  parent: system.admin_reports
+  route_name: graph.broken_references

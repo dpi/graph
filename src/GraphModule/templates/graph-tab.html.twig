@@ -1,0 +1,50 @@
+{#
+/**
+ * @file
+ * An entity's Graph tab: a map of what is around the entity, then what uses the entity and what the entity uses.
+ *
+ * Available variables:
+ * - map: the map of what is around the entity, or nothing.
+ * - usedByAnchors: the labels of the anchors Used by stops at, or "nothing".
+ * - usedByCarriers: the labels of the carriers Used by passes through, or "nothing".
+ * - usesAnchors: the labels of the anchors Uses stops at, or "nothing".
+ * - usesCarriers: the labels of the carriers Uses passes through, or "nothing".
+ * - usedByDirect: whether Used by lists only what references the entity itself.
+ * - direct: whether Uses lists only what the entity references itself.
+ * - usedBy: the Used by section, a details element.
+ * - uses: the Uses section, a details element.
+ * - props: the node's properties as the graph stores them, a details element, or nothing when the settings disable
+ *   the table.
+ *
+ * @see \Drupal\graph\Ui\Pinto\GraphTab
+ */
+#}
+{% types {
+  map: 'array<string, mixed>',
+  usedByAnchors: 'string|\\Stringable',
+  usedByCarriers: 'string|\\Stringable',
+  usesAnchors: 'string|\\Stringable',
+  usesCarriers: 'string|\\Stringable',
+  usedByDirect: 'bool',
+  direct: 'bool',
+  usedBy: 'array<string, mixed>',
+  uses: 'array<string, mixed>',
+  props: 'array<string, mixed>',
+} %}
+{{ map }}
+<p>
+  {% trans %}What uses this and what it uses, as of when the graph was last built (<code>dr graph:seed</code>). What a search passes through appears only in paths.{% endtrans %}
+  {% if usedByDirect %}
+    {% trans %}Used by lists only what refers to it itself: it goes back through {{ usedByCarriers }}, then one reference further, and stops at {{ usedByAnchors }}.{% endtrans %}
+  {% else %}
+    {% trans %}Used by stops at {{ usedByAnchors }}, and passes through {{ usedByCarriers }}.{% endtrans %}
+  {% endif %}
+  {% if direct %}
+    {% trans %}Uses lists only what it references itself: it goes through {{ usesCarriers }}, then one reference further, and stops at {{ usesAnchors }}.{% endtrans %}
+  {% else %}
+    {% trans %}Uses stops at {{ usesAnchors }}, and passes through {{ usesCarriers }}.{% endtrans %}
+  {% endif %}
+</p>
+{{ usedBy }}
+{{ uses }}
+{{ props }}

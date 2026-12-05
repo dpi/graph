@@ -1,0 +1,20 @@
+{#
+/**
+ * @file
+ * How many nodes or edges a namespace has, on a connection's Namespaces page: by its id, which the count loaded later
+ * replaces.
+ *
+ * Available variables:
+ * - id: its id.
+ * - count: the count, or what stands for the count until the count is loaded.
+ * - attributes: its other attributes: what loads the count.
+ *
+ * @see \Drupal\graph\Pinto\GraphNamespaceCount
+ */
+#}
+{% types {
+  id: 'string',
+  count: 'string|\\Stringable',
+  attributes: '\\Drupal\\Core\\Template\\Attribute',
+} %}
+<span{{ attributes }} id="{{ id }}">{{ count }}</span>

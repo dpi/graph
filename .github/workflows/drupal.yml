@@ -7,6 +7,7 @@ on:
       - 'src/DependencyInjection/**'
       - 'src/Console/**'
       - 'src/Bridge/Drupal/**'
+      - 'src/GraphModule/**'
       - 'frameworks/drupal/**'
       - '.github/workflows/drupal.yml'
   pull_request:
@@ -23,7 +24,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
-          tools: composer
+          tools: composer, cs2pr
           coverage: none
       - id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
@@ -42,6 +43,134 @@ jobs:
           vendor/bin/phpstan analyse --no-progress --memory-limit=2G --error-format=github | sed "
             # Absolute paths, for files outside frameworks/drupal/: remove the workspace.
             s#file=$GITHUB_WORKSPACE/#file=#
+            # Paths through a module symlink (web/modules/custom/): the module in src/.
+            s#file=web/modules/custom/graph/#file=src/GraphModule/#
             # Relative paths, for files in frameworks/drupal/web/: add frameworks/drupal/.
             s#file=web/#file=frameworks/drupal/web/#
           "
+      - name: phpcs
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          status=0
+          for module in graph; do
+            vendor/bin/phpcs --standard=web/modules/custom/$module/phpcs.xml.dist --report=checkstyle --basepath=../.. | cs2pr || status=1
+          done
+          exit $status
+      # twig-cs-fixer prints absolute paths, with the module symlink resolved to
+      # src/GraphModule/. sed removes the workspace.
+      - name: twig-cs-fixer
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          vendor/bin/twig-cs-fixer lint --config=web/modules/custom/graph/.twig-cs-fixer.dist.php --report=github \
+            | sed "s#file=$GITHUB_WORKSPACE/#file=#"
+      # TwigStan has no GitHub error format, so twigstan-github.awk turns the
+      # errors into annotations.
+      - name: twigstan
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: vendor/bin/twigstan --no-ansi 2>&1 >/dev/null | awk -f twigstan-github.awk
+
+  tests:
+    name: tests (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.5']
+    env:
+      LIBLBUG_VERSION: 0.19.1
+      SIMPLETEST_BASE_URL: http://127.0.0.1:8080
+      VALKEY_TEST_URL: valkey://valkey:6380/kernel_test
+    defaults:
+      run:
+        working-directory: frameworks/drupal
+    services:
+      falkordb:
+        image: falkordb/falkordb:latest
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-retries 12
+      valkey:
+        image: valkey/valkey:8
+        ports: ['6380:6379']
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start Neo4j
+        run: >-
+          docker run -d --name neo4j -p 7687:7687
+          -e NEO4J_AUTH=neo4j/secret-password
+          -e NEO4J_server_memory_heap_max__size=512M
+          -e NEO4J_server_memory_pagecache_size=128M
+          -e NEO4J_db_transaction_timeout=30s
+          -e 'NEO4J_PLUGINS=["apoc"]'
+          neo4j:5-community
+      - name: Start RustFS
+        run: >-
+          docker run -d --name s3 -p 9000:9000
+          -e RUSTFS_ACCESS_KEY=graph -e RUSTFS_SECRET_KEY=graph-secret
+          rustfs/rustfs:1.0.1
+      - run: echo '127.0.0.1 falkordb neo4j valkey s3' | sudo tee -a /etc/hosts
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: redis
+          tools: composer, pie
+          coverage: none
+          ini-values: memory_limit=-1, opcache.enable_cli=1
+
+      - id: ladybug-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/ladybug
+          key: ladybug-php${{ matrix.php }}-liblbug${{ env.LIBLBUG_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+      - name: Build ext-ladybug
+        if: steps.ladybug-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/liblbug" ~/ladybug
+          curl -fsSL "https://github.com/LadybugDB/ladybug/releases/download/v${LIBLBUG_VERSION}/liblbug-static-linux-$(uname -m)-compat.tar.gz" \
+            | tar xz -C "$RUNNER_TEMP/liblbug"
+          # build, not install: installing writes to the extension directory, which needs sudo, and PIE will not use
+          # sudo without a terminal. The build stays in PIE's working directory.
+          pie build crazy-goat/ladybug-ext --enable-ladybug-static --with-liblbug="$RUNNER_TEMP/liblbug"
+          cp "$(find ~/.config/pie -path '*/crazy-goat/ladybug-ext/modules/ladybug.so' | head -n 1)" ~/ladybug/
+      - name: Enable ext-ladybug
+        run: |
+          echo "extension=$HOME/ladybug/ladybug.so" | sudo tee "$(php -r 'echo PHP_CONFIG_FILE_SCAN_DIR;')/99-ladybug.ini"
+          php -m | grep -qx ladybug
+
+      - id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ hashFiles('frameworks/drupal/composer.lock') }}
+          restore-keys: composer-
+      - run: composer install --no-interaction --no-progress
+
+      - name: Start the web server
+        working-directory: frameworks/drupal/web
+        run: |
+          PHP_CLI_SERVER_WORKERS=8 nohup php -S 127.0.0.1:8080 .ht.router.php > "$RUNNER_TEMP/php-server.log" 2>&1 &
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 -o /dev/null "$SIMPLETEST_BASE_URL/core/misc/drupal.js"
+      - name: Wait for RustFS and Neo4j
+        run: |
+          curl -fsS --retry 30 --retry-all-errors --retry-delay 1 -o /dev/null http://s3:9000/health
+          for _ in $(seq 60); do
+            docker exec neo4j cypher-shell -u neo4j -p secret-password 'RETURN 1' > /dev/null 2>&1 && exit 0
+            sleep 2
+          done
+          docker logs neo4j
+          exit 1
+      - name: Kernel and functional tests
+        run: vendor/bin/paratest --functional --processes="$(( $(nproc) * 2 ))"
+
+      - name: The web server's log
+        if: failure()
+        run: if [ -f "$RUNNER_TEMP/php-server.log" ]; then cat "$RUNNER_TEMP/php-server.log"; fi

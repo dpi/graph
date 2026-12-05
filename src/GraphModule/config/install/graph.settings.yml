@@ -1,0 +1,18 @@
+ui: true
+profiling: totals
+properties: false
+tab-count-badges: false
+neighborhood:
+  hops: 1
+  expand: 1
+  layout: forceatlas2
+  soft-navigation: true
+  buttons:
+    expand:
+      enabled: true
+default-graph: ~
+default-connection: ~
+connection-namespaces: {}
+namespaces: []
+base-urls: []
+button-style: icon-text

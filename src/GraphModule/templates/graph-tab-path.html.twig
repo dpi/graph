@@ -1,0 +1,27 @@
+{#
+/**
+ * @file
+ * How a usage on the Graph tab is made: the fields of each reference, with the carriers between them.
+ *
+ * Available variables:
+ * - edges: each reference: the carrier the reference comes from, a badge, or nothing for the first (carrier), and the
+ *   labels of the fields the reference is in (fields).
+ *
+ * The separators are for the eye only.
+ *
+ * @see \Drupal\graph\Ui\Pinto\GraphTabPath
+ */
+#}
+{% types {
+  edges: 'list<array{carrier: array<string, mixed>|null, fields: string}>',
+} %}
+<span class="graph-path">
+  {%- for edge in edges -%}
+    {%- if edge.carrier -%}
+      <span class="graph-path__separator" aria-hidden="true"> › </span>
+      {{- edge.carrier -}}
+      <span class="graph-path__separator" aria-hidden="true"> › </span>
+    {%- endif -%}
+    <span class="graph-path__edge">{{ edge.fields }}</span>
+  {%- endfor -%}
+</span>

@@ -1,0 +1,211 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\Tests\graph\Kernel;
+
+use Dpi\Graph\Adapter;
+use Dpi\Graph\DependencyInjection;
+use Dpi\Graph\Id;
+use Dpi\Graph\Props;
+use Drupal\graph\Controller\GraphConnectionsController;
+use Drupal\graph\Form\GraphNamespacesForm;
+use Drupal\graph\Settings\GraphNamespaces;
+use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+/**
+ * Tests the namespaces table on the Namespaces page of a connection.
+ *
+ * The table lists the default namespace and the other known namespaces of the connection, with the counts. The table
+ * creates, empties and deletes namespaces. The tests use the Drupal database (the drupal connection).
+ */
+#[CoversClass(GraphConnectionsController::class)]
+#[CoversClass(GraphNamespacesForm::class)]
+#[CoversClass(GraphNamespaces::class)]
+#[Group('graph')]
+#[RunTestsInSeparateProcesses]
+final class GraphNamespacesTableTest extends KernelTestBase {
+
+  private const CONNECTIONS = [
+    'falkordb' => 'falkordb://:secret@nowhere.invalid:6379/drupal',
+  ];
+
+  /**
+   * The namespace the tests create, empty and delete on the drupal connection.
+   */
+  private const NAMESPACE = 'table_test';
+
+  protected static $modules = ['system', 'user', 'pinto', 'graph'];
+
+  protected function setUp(): void {
+    parent::setUp();
+    $this->installConfig(['graph']);
+    // The drupal connection is the default, as the store is built with the routes, and the falkordb server is not
+    // available.
+    $this->setSetting('graph', ['connections' => self::CONNECTIONS, 'default' => 'drupal']);
+    $this->container->get('kernel')->rebuildContainer();
+  }
+
+  protected function tearDown(): void {
+    $this->graph(self::NAMESPACE)->drop();
+    parent::tearDown();
+  }
+
+  /**
+   * Tests the table rows.
+   *
+   * The default namespace of the connection comes first, and cannot be deleted. The known namespaces follow, each with
+   * a radio, counts loaded later, and buttons. The field to create a namespace comes last. A namespace that cannot be
+   * reached says so.
+   */
+  public function testTable(): void {
+    $this->config('graph.settings')->set('namespaces', [['connection' => 'drupal', 'namespace' => 'defined_only']])->save();
+    $this->graph(self::NAMESPACE)->ensureSchema();
+
+    $html = $this->table('drupal');
+    foreach (['Default', 'defined_only', self::NAMESPACE] as $text) {
+      self::assertStringContainsString($text, $html);
+    }
+    self::assertStringNotContainsString('it cannot be reached', $html);
+    self::assertSame(3, \substr_count($html, 'type="radio"'));
+    // An Empty button for each namespace. A Delete button for each namespace apart from the default.
+    self::assertSame(3, \substr_count($html, '>Empty</button>'));
+    self::assertSame(2, \substr_count($html, '>Delete</button>'));
+    // The buttons post only the namespace, not the enclosing form.
+    self::assertSame(6, \substr_count($html, 'hx-params="namespace"'));
+    self::assertStringContainsString('hx-get="/admin/config/graph/connections/drupal/counts?namespace=' . self::NAMESPACE . '"', $html);
+    self::assertStringContainsString('hx-trigger="load"', $html);
+    // A CSRF token, not the token placeholder.
+    \preg_match('~hx-post="/admin/config/graph/connections/drupal/create\?token=([^"]+)"~', $html, $token);
+    self::assertNotEmpty($token);
+    self::assertTrue($this->container->get('csrf_token')->validate($token[1], 'admin/config/graph/connections/drupal/create'));
+
+    $html = $this->table('falkordb');
+    self::assertStringContainsString('Its other namespaces could not be read: it cannot be reached.', $html);
+    self::assertSame(1, \substr_count($html, '>Empty</button>'));
+    self::assertSame(0, \substr_count($html, '>Delete</button>'));
+  }
+
+  /**
+   * Tests the node and edge counts of a namespace, and of the default namespace.
+   */
+  public function testCounts(): void {
+    $graph = $this->graph(self::NAMESPACE);
+    $graph->ensureSchema();
+    $graph->upsertNode(Id\NodeId::of('a'), Props\NodeProps::of());
+    $graph->upsertNode(Id\NodeId::of('b'), Props\NodeProps::of());
+    $graph->connect(Id\NodeId::of('a'), Id\NodeId::of('b'), Props\EdgeProps::of());
+
+    $build = $this->controller()->counts('drupal', self::NAMESPACE);
+    $html = $this->render($build);
+    self::assertMatchesRegularExpression('~-nodes">2</span>.*-edges">1</span>~s', (string) $html);
+
+    $build = $this->controller()->counts('drupal');
+    $html = $this->render($build);
+    self::assertMatchesRegularExpression('~-nodes">0</span>.*-edges">0</span>~s', (string) $html);
+
+    $build = $this->controller()->counts('falkordb');
+    $html = $this->render($build);
+    self::assertStringContainsString('Unknown', (string) $html);
+  }
+
+  /**
+   * Tests that creating a namespace creates the schema and defines the namespace.
+   *
+   * For a namespace the adapter rejects, or a namespace that already exists, the table shows the reason.
+   */
+  public function testCreate(): void {
+    $html = $this->post('createNamespace', 'Bad/Name');
+    self::assertStringContainsString('does not accept <em class="placeholder">Bad/Name</em> as a namespace', $html);
+    self::assertStringContainsString('value="Bad/Name"', $html);
+    self::assertStringContainsString('Enter a namespace.', $this->post('createNamespace', ' '));
+
+    $html = $this->post('createNamespace', self::NAMESPACE);
+    self::assertStringNotContainsString('form-item__error-message', $html);
+    self::assertContains(self::NAMESPACE, $this->graph(NULL)->namespaces());
+    self::assertSame([['connection' => 'drupal', 'namespace' => self::NAMESPACE]], $this->config('graph.settings')->get('namespaces'));
+
+    self::assertStringContainsString('already has the namespace <em class="placeholder">' . self::NAMESPACE . '</em>', $this->post('createNamespace', self::NAMESPACE));
+  }
+
+  /**
+   * Tests emptying and deleting a namespace.
+   *
+   * Emptying a namespace deletes the data and keeps the schema. Deleting a namespace drops the namespace and removes
+   * the definition, but the default namespace is never deleted.
+   */
+  public function testEmptyAndDelete(): void {
+    $this->post('createNamespace', self::NAMESPACE);
+    $graph = $this->graph(self::NAMESPACE);
+    $graph->upsertNode(Id\NodeId::of('a'), Props\NodeProps::of());
+
+    $this->post('emptyNamespace', self::NAMESPACE);
+    self::assertSame([0, 0], [$graph->counts()->nodes(), $graph->counts()->edges()]);
+    self::assertContains(self::NAMESPACE, $this->graph(NULL)->namespaces());
+
+    self::assertStringContainsString('The default namespace cannot be deleted', $this->post('deleteNamespace', ''));
+
+    $this->post('deleteNamespace', self::NAMESPACE);
+    self::assertNotContains(self::NAMESPACE, $this->graph(NULL)->namespaces());
+    self::assertSame([], $this->config('graph.settings')->get('namespaces'));
+  }
+
+  /**
+   * A connection that does not exist is not found.
+   */
+  public function testUnknownConnection(): void {
+    $this->expectException(NotFoundHttpException::class);
+    $this->controller()->counts('nowhere');
+  }
+
+  /**
+   * Tests that the requests that change a store are posts with a CSRF token, and every response is main content.
+   */
+  public function testRoutes(): void {
+    $routes = $this->container->get('router.route_provider');
+    foreach (['create', 'empty', 'delete'] as $operation) {
+      $route = $routes->getRouteByName("graph.connections.namespace_{$operation}");
+      self::assertSame(['POST'], $route->getMethods());
+      self::assertSame('TRUE', $route->getRequirement('_csrf_token'));
+      self::assertTrue($route->getOption('_htmx_route'));
+    }
+    self::assertTrue($routes->getRouteByName('graph.connections.namespace_counts')->getOption('_htmx_route'));
+    self::assertSame('\\' . GraphNamespacesForm::class, $routes->getRouteByName('graph.connections.namespaces')->getDefault('_form'));
+  }
+
+  private function controller(): GraphConnectionsController {
+    return GraphConnectionsController::create($this->container);
+  }
+
+  /**
+   * Renders the Namespaces page of a connection.
+   */
+  private function table(string $connection): string {
+    $form = $this->container->get('form_builder')->getForm(GraphNamespacesForm::class, $connection);
+    return (string) $this->render($form);
+  }
+
+  /**
+   * Posts a namespace to an operation on the drupal connection, and renders the table in the response.
+   */
+  private function post(string $operation, string $namespace): string {
+    $build = $this->controller()->{$operation}(Request::create('/', 'POST', ['namespace' => $namespace]), 'drupal');
+    return (string) $this->render($build);
+  }
+
+  /**
+   * Gets a namespace of the drupal connection, as set by the DSN of the connection.
+   */
+  private function graph(?string $namespace): Adapter\GraphAdapterInterface {
+    $bases = $this->container->get(DependencyInjection\GraphServiceRegistrar::BASE_ADAPTERS);
+    self::assertInstanceOf(DependencyInjection\GraphAdapterLocator::class, $bases);
+    $base = $bases->get('drupal');
+    return $namespace === NULL ? $base : $base->withNamespace($namespace);
+  }
+
+}

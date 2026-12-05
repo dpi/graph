@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="My Coding Standard">
+  <file>./src</file>
+  <file>./tests</file>
+  <rule ref="PreviousNextDrupal" />
+  <rule ref="DpiNamespaceShortener.Namespaces.ImportRoots">
+    <properties>
+      <property name="roots" type="array">
+        <element value="Drupal\graph\Pinto"/>
+        <element value="Drupal\graph\Ui\Pinto as UiPinto"/>
+      </property>
+    </properties>
+  </rule>
+  <arg name="report" value="full"/>
+  <rule ref="Drupal.Commenting.FunctionComment.Missing"><severity>0</severity></rule>
+  <rule ref="Drupal.Commenting.DocComment.Empty"><severity>0</severity></rule>
+  <rule ref="Drupal.Commenting.ClassComment.Missing"><severity>0</severity></rule>
+  <rule ref="Drupal.Classes.FullyQualifiedNamespace.UseStatementMissing"><severity>0</severity></rule>
+
+  <!-- 80->120 seems about right nowadays. -->
+  <rule ref="Drupal.Files.LineLength.TooLong"><severity>0</severity></rule>
+
+  <!-- I'm beginning to think first comment of method limit to one line is silly. -->
+  <rule ref="Drupal.Commenting.DocComment.ShortSingleLine"><severity>0</severity></rule>
+
+  <!-- PHP 8.4 property hooks, which these sniffs read as several properties without visibility. -->
+  <rule ref="PSR2.Classes.PropertyDeclaration">
+    <exclude-pattern>src/Settings/GraphSettings\.php</exclude-pattern>
+  </rule>
+  <rule ref="Drupal.WhiteSpace.ScopeIndent">
+    <exclude-pattern>src/Settings/GraphSettings\.php</exclude-pattern>
+  </rule>
+</ruleset>

@@ -1,0 +1,40 @@
+parameters:
+  graph.ui: true
+
+services:
+  _defaults:
+    autowire: true
+    autoconfigure: true
+
+  logger.channel.graph:
+    parent: logger.channel_base
+    arguments: [ 'graph' ]
+
+  Dpi\Graph\Bridge\Drupal\Url\SiteUrls:
+    factory: ['@Drupal\graph\Settings\GraphSettings', 'siteUrls']
+    arguments: ['@router.request_context', '@Dpi\Graph\Bridge\Drupal\Url\InboundPaths']
+  Drupal\graph\EventSubscriber\SourceCachesSubscriber: ~
+  Drupal\graph\Sync\LiveGraphs: ~
+  Drupal\graph\Sync\EntityGraphSyncQueue: ~
+
+  Drupal\graph\Display\GraphEntities: ~
+  Drupal\graph\Report\BrokenReferences: ~
+  Drupal\graph\Permissions\GraphPermissions: ~
+
+  Drupal\graph\Settings\GraphConnections: ~
+  Drupal\graph\Settings\GraphNamespaces: ~
+  Drupal\graph\Settings\GraphSettings: ~
+  Drupal\graph\Settings\GraphPresets: ~
+  Drupal\graph\Settings\EventListener\PresetEntitiesListener: ~
+  Drupal\graph\Usage\UsageCounter: ~
+  Drupal\graph\Settings\GraphSources: ~
+  Drupal\graph\Settings\GraphFacets: ~
+  Drupal\graph\Settings\PropsSuggestions: ~
+
+  Drupal\graph\EventSubscriber\GraphConnectionsSubscriber: ~
+
+  Drupal\graph\Controller\GraphConnectionsController: ~
+  Drupal\graph\Controller\GraphFileSystemsController: ~
+  Drupal\graph\Controller\GraphStatusController: ~
+  Drupal\graph\Controller\PropsSuggestionsController: ~
+  Drupal\graph\Report\BrokenReferencesController: ~

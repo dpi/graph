@@ -13,6 +13,8 @@ $finder = PhpCsFixer\Finder::create()
       'cache',
       'vendor',
       'data',
+      // The modules use PHP Codesniffer.
+      'GraphModule',
   ]);
 
 return (new PhpCsFixer\Config('Graph'))

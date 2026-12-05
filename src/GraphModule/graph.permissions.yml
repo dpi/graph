@@ -1,0 +1,7 @@
+administer graph:
+  title: 'Administer the graph'
+  description: 'Administer graph settings and configuration. The graph may expose information about data on or outside of the site the user may not have direct access to.'
+  restrict access: true
+
+permission_callbacks:
+  - Drupal\graph\Permissions\GraphPermissions::permissions

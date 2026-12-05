@@ -1,0 +1,132 @@
+graph.admin_config:
+  path: '/admin/config/graph'
+  defaults:
+    _controller: '\Drupal\system\Controller\SystemController::systemAdminMenuBlockPage'
+    _title: 'Graph'
+  requirements:
+    _permission: 'access administration pages'
+
+graph.status:
+  path: '/admin/config/graph/status'
+  defaults:
+    _controller: '\Drupal\graph\Controller\GraphStatusController::page'
+    _title: 'Graph'
+  requirements:
+    _permission: 'administer graph'
+
+graph.status.refresh:
+  path: '/admin/config/graph/status/refresh'
+  defaults:
+    _controller: '\Drupal\graph\Controller\GraphStatusController::refresh'
+  methods: [GET]
+  requirements:
+    _permission: 'administer graph'
+  options:
+    _htmx_route: TRUE
+
+graph.settings:
+  path: '/admin/config/graph/settings'
+  defaults:
+    _form: '\Drupal\graph\Form\GraphSettingsForm'
+    _title: 'Graph settings'
+  requirements:
+    _permission: 'administer graph'
+
+entity.graph_preset.duplicate_form:
+  path: '/admin/config/graph/presets/{graph_preset}/duplicate'
+  defaults:
+    _entity_form: graph_preset.duplicate
+    _title: 'Duplicate preset'
+  requirements:
+    _entity_access: graph_preset.duplicate
+
+graph.props_suggestions:
+  path: '/admin/config/graph/props-suggestions'
+  defaults:
+    _controller: '\Drupal\graph\Controller\PropsSuggestionsController::suggestions'
+  methods: [GET]
+  requirements:
+    _permission: 'administer graph'
+
+graph.connections:
+  path: '/admin/config/graph/connections'
+  defaults:
+    _controller: '\Drupal\graph\Controller\GraphConnectionsController::page'
+    _title: 'Graph connections'
+  requirements:
+    _permission: 'administer graph'
+
+graph.connections.namespaces:
+  path: '/admin/config/graph/connections/{connection}/namespaces'
+  defaults:
+    _form: '\Drupal\graph\Form\GraphNamespacesForm'
+    _title_callback: '\Drupal\graph\Controller\GraphConnectionsController::namespacesTitle'
+  requirements:
+    _permission: 'administer graph'
+
+graph.connections.namespace_counts:
+  path: '/admin/config/graph/connections/{connection}/counts'
+  defaults:
+    _controller: '\Drupal\graph\Controller\GraphConnectionsController::counts'
+  methods: [GET]
+  requirements:
+    _permission: 'administer graph'
+  options:
+    _htmx_route: TRUE
+
+graph.connections.namespace_create:
+  path: '/admin/config/graph/connections/{connection}/create'
+  defaults:
+    _controller: '\Drupal\graph\Controller\GraphConnectionsController::createNamespace'
+  methods: [POST]
+  requirements:
+    _permission: 'administer graph'
+    _csrf_token: 'TRUE'
+  options:
+    _htmx_route: TRUE
+
+graph.connections.namespace_empty:
+  path: '/admin/config/graph/connections/{connection}/empty'
+  defaults:
+    _controller: '\Drupal\graph\Controller\GraphConnectionsController::emptyNamespace'
+  methods: [POST]
+  requirements:
+    _permission: 'administer graph'
+    _csrf_token: 'TRUE'
+  options:
+    _htmx_route: TRUE
+
+graph.connections.namespace_delete:
+  path: '/admin/config/graph/connections/{connection}/delete'
+  defaults:
+    _controller: '\Drupal\graph\Controller\GraphConnectionsController::deleteNamespace'
+  methods: [POST]
+  requirements:
+    _permission: 'administer graph'
+    _csrf_token: 'TRUE'
+  options:
+    _htmx_route: TRUE
+
+graph.listeners:
+  path: '/admin/config/graph/listeners'
+  defaults:
+    _form: '\Drupal\graph\Form\GraphListenersForm'
+    _title: 'Graph features'
+  requirements:
+    _permission: 'administer graph'
+
+graph.file_systems:
+  path: '/admin/config/graph/file-systems'
+  defaults:
+    _controller: '\Drupal\graph\Controller\GraphFileSystemsController::page'
+    _title: 'Graph file systems'
+  requirements:
+    _permission: 'administer graph'
+
+graph.broken_references:
+  path: '/admin/reports/broken-references'
+  defaults:
+    _controller: '\Drupal\graph\Report\BrokenReferencesController'
+    _title: 'Broken references'
+  requirements:
+    _permission: 'administer graph'

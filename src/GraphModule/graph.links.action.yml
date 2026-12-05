@@ -1,0 +1,16 @@
+entity.graph.add_form:
+  title: 'Add graph'
+  route_name: entity.graph.add_form
+  appears_on:
+    - entity.graph.collection
+entity.graph_preset.add_form:
+  title: 'Add preset'
+  route_name: entity.graph_preset.add_form
+  appears_on:
+    - entity.graph_preset.collection
+graph.preset_edit:
+  title: 'Edit preset'
+  class: \Drupal\graph\Ui\Menu\PresetLocalAction
+  deriver: \Drupal\graph\Ui\Menu\PresetLocalActionDeriver
+  route_name: graph.preset_local_action.none
+  weight: 10

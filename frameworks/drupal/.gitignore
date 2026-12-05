@@ -2,8 +2,12 @@
 /vendor/
 /web/*
 !/web/sites/
+!/web/modules/
+/web/modules/*
+!/web/modules/custom/
 /web/sites/*
 /web/sites/default/*
 web/sites/default/settings.php
 .editorconfig
 .gitattributes
+/.twigstan/

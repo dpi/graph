@@ -37,5 +37,13 @@
                 "repo": "dpi/graph-drupal"
             }
         }
+    },
+    "graph": {
+        "branch": "1.x",
+        "packages": {
+            "src/GraphModule": {
+                "repo": "dpi/graph-module"
+            }
+        }
     }
 }

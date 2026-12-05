@@ -1,0 +1,56 @@
+{#
+/**
+ * @file
+ * One feature on the Features page: the feature's id, what the feature finds, the class and
+ * events the feature listens to, and beside those what the feature needs and the optional modules it works with, each
+ * colored by whether that requirement is there.
+ *
+ * Available variables:
+ * - id: its id.
+ * - description: what the feature finds.
+ * - class: its class, without its namespace.
+ * - events: the events the feature listens to, without their namespace.
+ * - needs: the Drupal modules, Composer packages and ext- PHP extensions the feature needs: each its name, and whether it is
+ *   enabled or installed (met).
+ * - integrations: the optional modules the feature works with: each its module, Composer package, state (enabled, installed
+ *   or absent), and status (the state, said).
+ *
+ * @see \Drupal\graph\Pinto\GraphFeature
+ */
+#}
+{% types {
+  id: 'string',
+  description: 'string|\\Stringable',
+  class: 'string',
+  events: 'list<string>',
+  needs: 'list<array{name: string, met: bool}>',
+  integrations: "list<array{module: string, package: string, state: 'enabled'|'installed'|'absent', status: string|\\Stringable}>",
+} %}
+<div class="graph-feature">
+  <div class="graph-feature__main">
+    <span class="graph-feature__id"><code>{{ id }}</code></span>
+    <div class="graph-feature__description">{{ description }}</div>
+    <div class="graph-feature__code">
+      <code>{{ class }}</code>:
+      {% for event in events %}<code>{{ event }}</code>{{ loop.last ? '' : ', ' }}{% endfor %}
+    </div>
+  </div>
+  <dl class="graph-feature__needs">
+    <dt>{{ 'Requirements'|t }}</dt>
+    {% for need in needs %}
+      <dd class="graph-feature__status graph-feature__status--{{ need.met ? 'met' : 'missing' }}">
+        <code>{{ need.name }}</code>: {{ need.met ? 'met'|t : 'missing'|t }}
+      </dd>
+    {% else %}
+      <dd>{{ 'None'|t }}</dd>
+    {% endfor %}
+    {% if integrations is not empty %}
+      <dt>{{ 'Integrations'|t }}</dt>
+      {% for integration in integrations %}
+        <dd class="graph-feature__status graph-feature__status--{{ integration.state }}">
+          <code>{{ integration.module }}</code> (<code>{{ integration.package }}</code>): {{ integration.status }}
+        </dd>
+      {% endfor %}
+    {% endif %}
+  </dl>
+</div>

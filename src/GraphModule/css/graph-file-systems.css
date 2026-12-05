@@ -1,0 +1,24 @@
+/* The File systems page: each file system's filter, a label then the patterns, each pattern kept whole. */
+
+/* The scheme and type columns are as wide as their text, never wrapped: the filter has the rest of the row. */
+.graph-file-systems__fit {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.graph-file-systems__filter {
+  margin: 0;
+  font-size: 0.875em;
+}
+
+.graph-file-systems__filter dt {
+  font-weight: bold;
+}
+
+.graph-file-systems__filter dd {
+  margin: 0 0 0.5rem;
+}
+
+.graph-file-systems__filter code {
+  white-space: nowrap;
+}

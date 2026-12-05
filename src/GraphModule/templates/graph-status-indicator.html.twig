@@ -1,0 +1,23 @@
+{#
+/**
+ * @file
+ * Whether a graph's store answers, on the Status page: a pulsing circle, green when the store answers and red when the
+ * store does not, beside what the answer was. The circle is decoration: the label says the same.
+ *
+ * Available variables:
+ * - id: the indicator's id.
+ * - ok: whether the store answers.
+ * - label: what the answer was.
+ *
+ * @see \Drupal\graph\Pinto\GraphStatusIndicator
+ */
+#}
+{% types {
+  id: 'string',
+  ok: 'bool',
+  label: 'string|\\Stringable',
+} %}
+<span id="{{ id }}" class="graph-status-indicator graph-status-indicator--{{ ok ? 'ok' : 'failed' }}">
+  <span class="graph-status-indicator__circle" aria-hidden="true"></span>
+  <span class="graph-status-indicator__label">{{ label }}</span>
+</span>

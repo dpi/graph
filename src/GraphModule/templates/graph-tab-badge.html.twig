@@ -1,0 +1,19 @@
+{#
+/**
+ * @file
+ * A badge on the Graph tab, coloured by the kind of node the badge is of.
+ *
+ * Available variables:
+ * - content: what the badge says.
+ * - kind: the kind of node: content, embedded, config, file, remote, url, front, structure or other.
+ * - classes: classes besides the badge's own.
+ *
+ * @see \Drupal\graph\Ui\Pinto\GraphTabBadge
+ */
+#}
+{% types {
+  content: 'array<string, mixed>',
+  kind: 'string',
+  classes: 'list<string>',
+} %}
+<span class="{{ classes|merge(['graph-badge', 'graph-badge--' ~ kind])|join(' ') }}">{{ content }}</span>

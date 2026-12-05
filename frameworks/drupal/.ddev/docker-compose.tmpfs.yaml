@@ -1,0 +1,4 @@
+services:
+  web:
+    tmpfs:
+      - /var/www/html/web/sites/simpletest:uid=${DDEV_UID},gid=${DDEV_GID},mode=0775

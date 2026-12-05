@@ -1,0 +1,28 @@
+{
+    "name": "drupal/graph",
+    "description": "Drupal content as a graph of entities and references.",
+    "type": "drupal-module",
+    "license": "GPL-2.0-or-later",
+    "require": {
+        "php": ">=8.5",
+        "dpi/graph-drupal": "^0.1",
+        "dpi/graph-sql-adapter": "^0.1",
+        "drupal/core": "^11.4",
+        "drupal/pinto": ">=0.6"
+    },
+    "conflict": {
+        "drupal/dynamic_entity_reference": "<5",
+        "drupal/flysystem": "<3"
+    },
+    "suggest": {
+        "dpi/graph-falkor-adapter": "The falkordb:// adapter (needs the phpredis extension and a FalkorDB server)",
+        "dpi/graph-ladybug-adapter": "The ladybug:// adapter (embedded LadybugDB; needs ext-ladybug)",
+        "dpi/graph-neo4j-adapter": "The bolt:// adapter (needs a Neo4j 5 server)",
+        "dpi/graph-redis-adapter": "The valkey:// adapter (phpredis; plain Valkey or Redis, no modules, so ElastiCache too)",
+        "drupal/dynamic_entity_reference": "Dynamic entity reference fields as edges (5.x)",
+        "drupal/entity_embed": "Content embedded in formatted text (<drupal-entity>) as edges",
+        "drupal/entity_reference_revisions": "Entity reference revisions fields (Paragraphs) as edges",
+        "drupal/flysystem": "Files of Flysystem schemes (an S3 bucket, say) as file nodes, through drupal/flysystem 3.x",
+        "drupal/redirect": "Redirects from old URLs as the site's URL nodes, leading on to the page they redirect to"
+    }
+}

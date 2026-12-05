@@ -1,0 +1,24 @@
+services:
+  neo4j:
+    container_name: ddev-${DDEV_SITENAME}-neo4j
+    image: neo4j:5-community
+    expose:
+      - "7687"
+    ports:
+      - "127.0.0.1::7687"
+      - "127.0.0.1::7474"
+    environment:
+      NEO4J_AUTH: neo4j/secret-password    # the password must be at least 8 characters
+      # small: the tests' graphs are tiny, and in CI Neo4j shares the runner with the site and the browsers
+      NEO4J_server_memory_heap_max__size: 512M
+      NEO4J_server_memory_pagecache_size: 128M
+      NEO4J_db_transaction_timeout: 30s     # Neo4j has no default limit: a runaway query would run forever
+      NEO4J_PLUGINS: '["apoc"]'
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p secret-password 'RETURN 1' >/dev/null 2>&1"]
+      interval: 5s
+      retries: 30
+      start_period: 20s
+    labels:
+      com.ddev.site-name: ${DDEV_SITENAME}
+      com.ddev.approot: ${DDEV_APPROOT}

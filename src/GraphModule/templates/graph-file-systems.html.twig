@@ -1,0 +1,59 @@
+{#
+/**
+ * @file
+ * The File systems page: each file system the graph has files from, a scheme each, the file system's type, and the
+ * patterns of the file system's filter, by what each pattern does.
+ *
+ * Available variables:
+ * - fileSystems: each file system: scheme; type, for people; and the filter's patterns: only (the includes), paths
+ *   (the excluded paths) and globs (the excluded patterns with a wildcard).
+ * - features: the URL of the Features page.
+ *
+ * @see \Drupal\graph\Pinto\GraphFileSystems
+ */
+#}
+{% types {
+  fileSystems: 'list<array{scheme: string, type: string|\\Stringable, only: list<string>, paths: list<string>, globs: list<string>}>',
+  features: 'string',
+} %}
+<div class="graph-file-systems">
+  <p>{% trans %}The graph has a file node for each file of each file system. A file system leaves out what Drupal generates and code and front end assets. A pattern matches a path within the scheme: a file, or a directory and everything inside. In a pattern <code>*</code> matches any characters, <code>/</code> too, and patterns match in any case. Directories from the site settings and config, such as the config export directory, are left out where the settings place them.{% endtrans %}</p>
+  <table>
+    <thead>
+      <tr>
+        <th class="graph-file-systems__fit">{{ 'Scheme'|t }}</th>
+        <th class="graph-file-systems__fit">{{ 'Type'|t }}</th>
+        <th>{{ 'Filter'|t }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for file_system in fileSystems %}
+        <tr>
+          <td class="graph-file-systems__fit"><code>{{ file_system.scheme }}://</code></td>
+          <td class="graph-file-systems__fit">{{ file_system.type }}</td>
+          <td>
+            {% set lists = [
+              {label: 'Lists only'|t, patterns: file_system.only},
+              {label: 'Leaves out'|t, patterns: file_system.paths},
+              {label: 'Leaves out files matching'|t, patterns: file_system.globs},
+            ]|filter(list => list.patterns is not empty) %}
+            {% if lists is empty %}
+              {{ 'Lists every file'|t }}
+            {% else %}
+              <dl class="graph-file-systems__filter">
+                {% for list in lists %}
+                  <dt>{{ list.label }}</dt>
+                  <dd>{% for pattern in list.patterns %}<code>{{ pattern }}</code>{{ loop.last ? '' : ', ' }}{% endfor %}</dd>
+                {% endfor %}
+              </dl>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr>
+          <td colspan="3">{% trans %}No file systems: the <a href="{{ features }}">features</a> that find files on disk and in Flysystem are disabled.{% endtrans %}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

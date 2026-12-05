@@ -1,0 +1,64 @@
+/* The Features page: each feature's id, what it finds and its class beside what it needs and works with; stacked when
+   there is no room for both. Sizes are of the table's 16px, so each is a whole number of pixels: 0.875em is 14px,
+   0.8125em 13px, and 0.75em 12px. */
+.graph-feature {
+  display: grid;
+  gap: 0.25rem 2rem;
+}
+
+@media (min-width: 64rem) {
+  .graph-feature {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+/* The id is the feature's label: never wrapped. */
+.graph-feature__id {
+  display: block;
+  font-size: 0.875em;
+  font-weight: bold;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.graph-feature__description {
+  margin-block: 0.125rem;
+  font-size: 0.875em;
+}
+
+.graph-feature__code {
+  font-size: 0.75em;
+  opacity: 0.8;
+}
+
+.graph-feature__needs {
+  margin: 0;
+  font-size: 0.8125em;
+}
+
+.graph-feature__needs dt {
+  font-weight: bold;
+}
+
+.graph-feature__needs dd {
+  margin: 0;
+}
+
+/* Whether what it needs, or works with, is there: green when it is, red when it needs it and it is not, amber when an
+   integration is installed but not enabled, and muted when it is not installed. */
+.graph-feature__status--met,
+.graph-feature__status--enabled {
+  color: #1e7b45;
+}
+
+.graph-feature__status--missing {
+  color: var(--color-maximumred, #d72222);
+}
+
+.graph-feature__status--installed {
+  color: var(--color-sunglow-shaded, #977405);
+}
+
+.graph-feature__status--absent {
+  color: var(--color-text-light, #6b6b6b);
+}

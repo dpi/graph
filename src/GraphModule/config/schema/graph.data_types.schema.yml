@@ -1,0 +1,42 @@
+graph.selectors:
+  type: sequence
+  label: 'Selectors of nodes, any one of which picks a node'
+  sequence:
+    type: sequence
+    label: 'Selector: each property a node must have, by name, and the value the property must be'
+    sequence:
+      type: ignore
+      label: 'Value: a string, number or boolean, as the node has the property'
+
+graph.condition_group:
+  type: mapping
+  label: 'Conditions on the properties of a node, joined by AND or OR'
+  mapping:
+    conjunction:
+      type: string
+      label: 'How the conditions and groups join: and (every one) or or (any one)'
+      constraints:
+        Choice:
+          - and
+          - or
+    conditions:
+      type: sequence
+      label: 'Conditions'
+      sequence:
+        type: mapping
+        label: 'Condition: a property of the node, and the value the property must be'
+        mapping:
+          property:
+            type: string
+            label: 'Property'
+          value:
+            type: ignore
+            label: 'Value: a string, number or boolean, as the node has the property'
+    # @todo Evaluate groups (PresetConditions) and edit them on the preset form (GraphPresetForm), for conditions such as
+    #   (A AND B) OR C. The schema supports groups so config can hold them before then; until then, groups are kept as
+    #   saved but not evaluated.
+    groups:
+      type: sequence
+      label: 'Groups, each joined to the conditions as one condition: not evaluated yet'
+      sequence:
+        type: graph.condition_group

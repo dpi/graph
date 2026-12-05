@@ -1,0 +1,5 @@
+/* The Graphs page: the default graph's radios' column is as narrow as its radios, as Claro makes a checkboxes' column
+   (th.select-all), but not a radios' one, which would otherwise take a share of the table's width. */
+.graph-default {
+  width: 1px;
+}

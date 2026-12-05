@@ -1,0 +1,17 @@
+{#
+/**
+ * @file
+ * A button of a namespace on a connection's Namespaces page, Empty or Delete.
+ *
+ * Available variables:
+ * - label: what the button says.
+ * - attributes: its attributes: what the button requests.
+ *
+ * @see \Drupal\graph\Pinto\GraphNamespaceButton
+ */
+#}
+{% types {
+  label: 'string|\\Stringable',
+  attributes: '\\Drupal\\Core\\Template\\Attribute',
+} %}
+<button type="button"{{ attributes.addClass('button', 'button--small') }}>{{ label }}</button>

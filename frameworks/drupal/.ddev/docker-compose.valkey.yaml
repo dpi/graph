@@ -1,0 +1,16 @@
+services:
+  valkey:
+    container_name: ddev-${DDEV_SITENAME}-valkey
+    image: valkey/valkey:8
+    command: ["valkey-server", "--save", "", "--appendonly", "no"]   # a scratch store: nothing kept across restarts
+    expose:
+      - "6379"
+    ports:
+      - "127.0.0.1::6379"
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      retries: 12
+    labels:
+      com.ddev.site-name: ${DDEV_SITENAME}
+      com.ddev.approot: ${DDEV_APPROOT}

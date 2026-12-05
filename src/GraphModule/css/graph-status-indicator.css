@@ -1,0 +1,49 @@
+/* The Status page: whether a graph's store answers, a circle that pulses in its colour, green when the store answers and
+   red when the store does not. */
+.graph-status-indicator {
+  --graph-status-color: #1e7b45;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.graph-status-indicator--failed {
+  --graph-status-color: var(--color-maximumred, #d72222);
+}
+
+.graph-status-indicator__circle {
+  position: relative;
+  flex: none;
+  width: 0.75em;
+  height: 0.75em;
+  border-radius: 50%;
+  background-color: var(--graph-status-color);
+}
+
+/* The pulse: a ring of the circle's colour, growing and fading. */
+.graph-status-indicator__circle::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  border-radius: 50%;
+  background-color: var(--graph-status-color);
+  animation: graph-status-pulse 2s ease-out infinite;
+}
+
+@keyframes graph-status-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+
+  to {
+    transform: scale(2.5);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .graph-status-indicator__circle::after {
+    animation: none;
+  }
+}

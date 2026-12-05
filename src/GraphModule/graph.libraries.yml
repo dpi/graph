@@ -1,0 +1,52 @@
+default:
+  css:
+    component:
+      css/graph-default.css: {}
+  license:
+    name: GPL-2.0-or-later
+    url: https://www.drupal.org/licensing/faq
+    gpl-compatible: true
+
+tab-count-badges:
+  css:
+    component:
+      css/graph-tab-count-badges.css: {}
+  license:
+    name: GPL-2.0-or-later
+    url: https://www.drupal.org/licensing/faq
+    gpl-compatible: true
+
+tom-select:
+  remote: https://github.com/orchidjs/tom-select
+  version: 2.6.2
+  license:
+    name: Apache-2.0
+    url: https://github.com/orchidjs/tom-select/blob/v2.6.2/LICENSE
+    gpl-compatible: true
+  js:
+    https://cdn.jsdelivr.net/npm/tom-select@2.6.2/dist/js/tom-select.complete.min.js:
+      type: external
+      minified: true
+      attributes:
+        integrity: sha384-1mYKSrq1Nu5YJmWrIU9cvwWQlUyyukJJM9XMkAxY03nb/T69CK+Sn7rjFxVU3SSM
+        crossorigin: anonymous
+  css:
+    component:
+      https://cdn.jsdelivr.net/npm/tom-select@2.6.2/dist/css/tom-select.min.css:
+        type: external
+        minified: true
+
+props:
+  js:
+    js/graph-props.js: {}
+  css:
+    component:
+      css/graph-props.css: {}
+  dependencies:
+    - core/drupal
+    - core/once
+    - graph/tom-select
+  license:
+    name: GPL-2.0-or-later
+    url: https://www.drupal.org/licensing/faq
+    gpl-compatible: true

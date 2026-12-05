@@ -1,0 +1,15 @@
+services:
+  falkordb:
+    container_name: ddev-${DDEV_SITENAME}-falkordb
+    image: falkordb/falkordb:latest
+    expose:
+      - "6379"
+      - "3000"
+    environment:
+      # The browser UI, through DDEV's router. Port 3000 on the host is taken by the root stack's FalkorDB.
+      - VIRTUAL_HOST=$DDEV_HOSTNAME
+      - HTTP_EXPOSE=3201:3000
+      - HTTPS_EXPOSE=3200:3000
+    labels:
+      com.ddev.site-name: ${DDEV_SITENAME}
+      com.ddev.approot: ${DDEV_APPROOT}
