@@ -11,6 +11,9 @@
             },
             "src/Core/Adapter/Bridge/Doctrine": {
                 "repo": "dpi/graph-sql-adapter"
+            },
+            "src/Core/Adapter/Bridge/Ladybug": {
+                "repo": "dpi/graph-ladybug-adapter"
             }
         }
     }

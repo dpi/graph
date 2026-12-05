@@ -18,7 +18,7 @@ on:
 
 jobs:
   backends:
-    name: Tests on SQLite, MariaDB and PostgreSQL (PHP ${{ matrix.php }})
+    name: Tests on SQLite, LadybugDB, MariaDB and PostgreSQL (PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -34,6 +34,9 @@ jobs:
       - name: SQLite
         if: ${{ !cancelled() }}
         run: docker compose exec -T php docker/test-all.sh sqlite
+      - name: LadybugDB
+        if: ${{ !cancelled() }}
+        run: docker compose exec -T php docker/test-all.sh ladybug
       - name: MariaDB
         if: ${{ !cancelled() }}
         run: docker compose exec -T php docker/test-all.sh mariadb

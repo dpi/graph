@@ -39,6 +39,7 @@
         "dpi/graph-sql-adapter": "self.version"
     },
     "suggest": {
+        "crazy-goat/ladybug-php": "The ladybug:// adapter (embedded LadybugDB; install its extension with `pie install crazy-goat/ladybug-ext`)",
         "doctrine/dbal": "The SQL adapter: mysql://, postgresql://, sqlite://",
         "league/flysystem": "FlysystemFileSystem: a Flysystem v3 file system (an S3 bucket, say) as a scheme of files"
     },

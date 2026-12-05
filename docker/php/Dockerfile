@@ -2,12 +2,26 @@ ARG PHP_VERSION=8.5
 FROM php:${PHP_VERSION}-cli
 
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+COPY --from=ghcr.io/php/pie:bin /pie /usr/local/bin/pie
 ADD https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/
 
 RUN chmod +x /usr/local/bin/install-php-extensions \
  && install-php-extensions pdo_mysql pdo_pgsql apcu \
  && apt-get update -qq && apt-get install -y -qq --no-install-recommends git unzip \
  && rm -rf /var/lib/apt/lists/*
+
+# ext-ladybug, for LadybugDB (crazy-goat/ladybug-php uses it when loaded), built with PIE against
+# liblbug, the embedded engine, linked in statically: nothing to install at runtime, and none of the
+# crashes a dynamically linked liblbug has on Linux. liblbug is pinned because the client accepts
+# only the 0.19 series. Build needs a C/C++ toolchain ($PHPIZE_DEPS) and the static archive.
+ARG LIBLBUG_VERSION=0.19.1
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends $PHPIZE_DEPS \
+ && mkdir /tmp/liblbug \
+ && curl -fsSL "https://github.com/LadybugDB/ladybug/releases/download/v${LIBLBUG_VERSION}/liblbug-static-linux-$(uname -m)-compat.tar.gz" \
+    | tar xz -C /tmp/liblbug \
+ && pie install crazy-goat/ladybug-ext --enable-ladybug-static --with-liblbug=/tmp/liblbug \
+ && rm -rf /tmp/liblbug /var/lib/apt/lists/* \
+ && php -m | grep -qx ladybug
 
 RUN printf 'memory_limit=1G\napc.enable_cli=1\napc.shm_size=256M\n' > /usr/local/etc/php/conf.d/zz-app.ini
 
