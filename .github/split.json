@@ -23,6 +23,9 @@
             },
             "src/Core/Adapter/Bridge/Redis": {
                 "repo": "dpi/graph-redis-adapter"
+            },
+            "src/DependencyInjection": {
+                "repo": "dpi/graph-dependency-injection"
             }
         }
     }

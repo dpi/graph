@@ -1,0 +1,26 @@
+{
+    "name": "dpi/graph-dependency-injection",
+    "description": "Registers the graph services in a Symfony DI container from a map of connection DSNs; shared by the Symfony bundle and the Drupal module",
+    "type": "library",
+    "license": "BSD-3-Clause",
+    "require": {
+        "php": ">=8.5",
+        "dpi/graph-core": "^0.1",
+        "psr/container": "^2",
+        "symfony/dependency-injection": "^7.4",
+        "symfony/service-contracts": "^3.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "Dpi\\Graph\\DependencyInjection\\": ""
+        },
+        "exclude-from-classmap": [
+            "/Tests/"
+        ]
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "0.1.x-dev"
+        }
+    }
+}

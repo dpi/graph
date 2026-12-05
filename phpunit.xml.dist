@@ -22,6 +22,9 @@
         <testsuite name="adapters">
             <directory>src/Core/Adapter/Bridge/*/Tests</directory>
         </testsuite>
+        <testsuite name="dependency-injection">
+            <directory>src/DependencyInjection/Tests</directory>
+        </testsuite>
     </testsuites>
     <source ignoreSuppressionOfDeprecations="true">
         <include>

@@ -6,6 +6,9 @@
     "require": {
         "php": ">=8.5",
         "psr/cache": "^2 || ^3",
+        "psr/container": "^2",
+        "symfony/dependency-injection": "^7.4",
+        "symfony/service-contracts": "^3.5",
         "symfony/stopwatch": "^7.4 || ^8.0",
         "thecodingmachine/safe": "^3.4"
     },
@@ -25,6 +28,7 @@
         "phpstan/phpstan": "^2.2.16",
         "phpstan/phpstan-deprecation-rules": "^2.0.5",
         "phpstan/phpstan-strict-rules": "^2.0.12",
+        "phpstan/phpstan-symfony": "^2.0.20",
         "phpstan/tally": "^1.0",
         "phpunit/phpunit": "^11.5.56",
         "symfony/cache": "^7.4",
@@ -32,6 +36,7 @@
     },
     "replace": {
         "dpi/graph-core": "self.version",
+        "dpi/graph-dependency-injection": "self.version",
         "dpi/graph-falkor-adapter": "self.version",
         "dpi/graph-ladybug-adapter": "self.version",
         "dpi/graph-neo4j-adapter": "self.version",
@@ -48,7 +53,8 @@
     },
     "autoload": {
         "psr-4": {
-            "Dpi\\Graph\\": "src/Core/"
+            "Dpi\\Graph\\": "src/Core/",
+            "Dpi\\Graph\\DependencyInjection\\": "src/DependencyInjection/"
         },
         "exclude-from-classmap": [
             "**/Tests/"
