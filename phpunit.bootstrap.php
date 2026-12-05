@@ -17,6 +17,7 @@ Doctrine\Deprecations\Deprecation::withoutDeduplication();
 // Every paratest worker runs this code, so every worker agrees.
 foreach ([
     'GRAPH_TEST_DATABASE_URL' => sprintf('mysql://app:secret@127.0.0.1:%s/app', getenv('MARIADB_PORT') ?: '3306'),
+    'FALKORDB_TEST_HOST' => '127.0.0.1',
 ] as $name => $default) {
     if (false === getenv($name)) {
         putenv("{$name}={$default}");

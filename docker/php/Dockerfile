@@ -6,7 +6,7 @@ COPY --from=ghcr.io/php/pie:bin /pie /usr/local/bin/pie
 ADD https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/
 
 RUN chmod +x /usr/local/bin/install-php-extensions \
- && install-php-extensions pdo_mysql pdo_pgsql apcu \
+ && install-php-extensions pdo_mysql pdo_pgsql redis apcu \
  && apt-get update -qq && apt-get install -y -qq --no-install-recommends git unzip \
  && rm -rf /var/lib/apt/lists/*
 

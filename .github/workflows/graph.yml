@@ -18,7 +18,7 @@ on:
 
 jobs:
   backends:
-    name: Tests on SQLite, LadybugDB, MariaDB and PostgreSQL (PHP ${{ matrix.php }})
+    name: Tests on SQLite, LadybugDB, MariaDB, PostgreSQL and FalkorDB (PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -43,6 +43,9 @@ jobs:
       - name: PostgreSQL
         if: ${{ !cancelled() }}
         run: docker compose exec -T php docker/test-all.sh postgres
+      - name: FalkorDB
+        if: ${{ !cancelled() }}
+        run: docker compose exec -T php docker/test-all.sh falkordb
 
   static:
     name: phpstan and php-cs-fixer
