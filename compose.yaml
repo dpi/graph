@@ -14,11 +14,18 @@ services:
       - graph-files:/app/var/db
     environment:
       # what `docker/test-all.sh` and the app's .env would otherwise set
+      GRAPH_DEFAULT: mysql
+      DATABASE_URL: "mysql://app:secret@mariadb:3306/app?serverVersion=11.4.0-MariaDB&charset=utf8mb4"
+      POSTGRES_URL: "postgresql://app:secret@postgres:5432/app?serverVersion=16&charset=utf8"
+      FALKORDB_URL: "falkordb://falkordb:6379/network"
       NEO4J_URL: bolt://neo4j:secret-password@neo4j:7687
+      SQLITE_URL: "sqlite:////app/var/db/data.db"    # embedded: files in the graph-files volume (see volumes above)
+      LADYBUG_URL: "ladybug:///app/var/db/graph.lbdb"
       BENCH_DB_DIR: /app/var/db/bench                # PHPBench's SQLite and LadybugDB files (bench/Stores.php)
       GRAPH_TEST_DATABASE_URL: "mysql://app:secret@mariadb:3306/app"
       FALKORDB_TEST_HOST: falkordb
       NEO4J_TEST_URL: bolt://neo4j:secret-password@neo4j:7687
+      VALKEY_URL: "valkey://valkey:6379/graph"
       VALKEY_TEST_HOST: valkey
       VALKEY_TEST_PORT: "6379"
       VALKEY_CLUSTER_TEST_SEED: "valkey-cluster:7000"   # only in here: the cluster announces its container address

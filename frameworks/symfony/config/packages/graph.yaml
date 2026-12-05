@@ -1,0 +1,14 @@
+# Graph connections, like framework.messenger.transports: a name and a DSN, the DSN scheme selects the adapter.
+# A connection whose DSN comes out empty (its env var is unset or blank) is skipped, so only set the ones you use.
+graph:
+    # The connection GraphStoreInterface uses. When empty, the first connection below with a non-empty DSN.
+    default: '%env(default::GRAPH_DEFAULT)%'
+    connections:
+        mysql: '%env(resolve:DATABASE_URL)%'          # mysql://user:pass@host:3306/db?serverVersion=11.4.0-MariaDB&charset=utf8mb4
+        postgres: '%env(resolve:POSTGRES_URL)%'       # postgresql://user:pass@host:5432/db?serverVersion=16&charset=utf8
+        sqlite: '%env(resolve:SQLITE_URL)%'           # sqlite:///path/to/data.db
+        falkordb: '%env(resolve:FALKORDB_URL)%'       # falkordb://:password@host:6379/graph-name
+        neo4j: '%env(resolve:NEO4J_URL)%'             # bolt://user:password@host:7687 (URL-encode special characters)
+        valkey: '%env(resolve:VALKEY_URL)%'           # valkey://:password@host:6379/graph-name, plain Valkey/Redis (valkeys:// for TLS; ?cluster=1, ?search=php)
+        ladybug: '%env(resolve:LADYBUG_URL)%'         # ladybug:///path/to/graph.lbdb, embedded: one process at a time
+        file: '%env(resolve:FILE_URL)%'               # file:///path/to/directory containing nodes.json, edges.json, paths.json

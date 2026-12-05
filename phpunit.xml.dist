@@ -28,6 +28,9 @@
         <testsuite name="console">
             <directory>src/Console/Tests</directory>
         </testsuite>
+        <testsuite name="bundle">
+            <directory>src/Bundle/GraphBundle/Tests</directory>
+        </testsuite>
     </testsuites>
     <source ignoreSuppressionOfDeprecations="true">
         <include>
@@ -35,6 +38,7 @@
         </include>
         <exclude>
             <directory>src/*/Tests</directory>
+            <directory>src/*/*/Tests</directory>
             <directory>src/Core/Adapter/Bridge/*/Tests</directory>
         </exclude>
     </source>

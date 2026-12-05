@@ -6,8 +6,12 @@ $finder = PhpCsFixer\Finder::create()
   ->in([
       'src',
       'bench',
+      'frameworks/symfony/src',
+      'frameworks/symfony/tests',
   ])
   ->exclude([
+      'cache',
+      'vendor',
       'data',
   ]);
 

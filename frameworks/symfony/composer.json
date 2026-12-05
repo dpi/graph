@@ -1,0 +1,50 @@
+{
+    "name": "dpi/graph-symfony-dev",
+    "description": "Symfony app for developing and testing dpi/graph-bundle",
+    "type": "project",
+    "license": "BSD-3-Clause",
+    "repositories": [
+        {"type": "path", "url": "../../src/Core", "options": {"symlink": true}},
+        {"type": "path", "url": "../../src/DependencyInjection", "options": {"symlink": true}},
+        {"type": "path", "url": "../../src/Console", "options": {"symlink": true}},
+        {"type": "path", "url": "../../src/Bundle/GraphBundle", "options": {"symlink": true}}
+    ],
+    "require": {
+        "php": ">=8.5",
+        "doctrine/dbal": "^4.5",
+        "dpi/graph-bundle": "@dev",
+        "dpi/graph-console": "@dev",
+        "dpi/graph-core": "@dev",
+        "dpi/graph-dependency-injection": "@dev",
+        "symfony/dotenv": "^7.4",
+        "symfony/framework-bundle": "^7.4",
+        "symfony/yaml": "^7.4"
+    },
+    "require-dev": {
+        "crazy-goat/ladybug-php": "^0.5",
+        "falkordb/falkordb-php": "^0.2.0",
+        "laudis/neo4j-php-client": "^3.6.1",
+        "phpunit/phpunit": "^11.5.56"
+    },
+    "suggest": {
+        "crazy-goat/ladybug-php": "Enables a ladybug:// connection (embedded LadybugDB; needs ext-ladybug)",
+        "falkordb/falkordb-php": "Enables a falkordb:// connection (needs the phpredis extension and a FalkorDB server)",
+        "laudis/neo4j-php-client": "Enables a bolt:// connection (needs a Neo4j 5 server)"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "App\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true,
+        "platform": {
+            "php": "8.5.0"
+        }
+    }
+}

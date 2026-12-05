@@ -18,6 +18,10 @@ test-all:
 	docker compose up -d --build --wait
 	docker compose exec php docker/test-all.sh
 
+# The frameworks/symfony/ dev app
+test-symfony:
+	docker compose exec -w /app/frameworks/symfony php sh -c 'composer install --no-interaction --no-progress && vendor/bin/phpunit'
+
 BENCH_NODES ?= 10000
 TAG ?= run_$(shell date +%Y%m%d_%H%M%S)
 .PHONY: bench

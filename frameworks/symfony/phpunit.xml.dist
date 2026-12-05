@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+         failOnWarning="true"
+         failOnRisky="true"
+         failOnDeprecation="true">
+    <php>
+        <ini name="error_reporting" value="-1"/>
+        <server name="APP_ENV" value="test" force="true"/>
+        <server name="APP_DEBUG" value="0" force="true"/>
+        <server name="APP_SECRET" value="test" force="true"/>
+        <server name="KERNEL_CLASS" value="App\Kernel" force="true"/>
+        <!-- one connection; every other one in config/packages/graph.yaml is blanked, so dropped, even where
+             the environment sets it (the compose php container does) -->
+        <env name="GRAPH_DEFAULT" value="sqlite" force="true"/>
+        <env name="SQLITE_URL" value="sqlite:///%kernel.project_dir%/var/test.db" force="true"/>
+        <env name="DATABASE_URL" value="" force="true"/>
+        <env name="POSTGRES_URL" value="" force="true"/>
+        <env name="FALKORDB_URL" value="" force="true"/>
+        <env name="NEO4J_URL" value="" force="true"/>
+        <env name="VALKEY_URL" value="" force="true"/>
+        <env name="LADYBUG_URL" value="" force="true"/>
+        <env name="FILE_URL" value="" force="true"/>
+    </php>
+    <testsuites>
+        <testsuite name="app">
+            <directory>tests</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

@@ -7,8 +7,10 @@
         "php": ">=8.5",
         "psr/cache": "^2 || ^3",
         "psr/container": "^2",
+        "symfony/config": "^7.4",
         "symfony/console": "^7.4",
         "symfony/dependency-injection": "^7.4",
+        "symfony/http-kernel": "^7.4",
         "symfony/service-contracts": "^3.5",
         "symfony/stopwatch": "^7.4 || ^8.0",
         "thecodingmachine/safe": "^3.4"
@@ -33,9 +35,11 @@
         "phpstan/tally": "^1.0",
         "phpunit/phpunit": "^11.5.56",
         "symfony/cache": "^7.4",
+        "symfony/yaml": "^7.4.18",
         "thecodingmachine/phpstan-safe-rule": "^1.4.7"
     },
     "replace": {
+        "dpi/graph-bundle": "self.version",
         "dpi/graph-console": "self.version",
         "dpi/graph-core": "self.version",
         "dpi/graph-dependency-injection": "self.version",
@@ -56,6 +60,7 @@
     "autoload": {
         "psr-4": {
             "Dpi\\Graph\\": "src/Core/",
+            "Dpi\\Graph\\Bundle\\GraphBundle\\": "src/Bundle/GraphBundle/",
             "Dpi\\Graph\\Console\\": "src/Console/",
             "Dpi\\Graph\\DependencyInjection\\": "src/DependencyInjection/"
         },

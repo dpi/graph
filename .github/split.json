@@ -29,6 +29,9 @@
             },
             "src/Console": {
                 "repo": "dpi/graph-console"
+            },
+            "src/Bundle/GraphBundle": {
+                "repo": "dpi/graph-bundle"
             }
         }
     }

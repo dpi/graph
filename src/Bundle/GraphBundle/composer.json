@@ -1,0 +1,37 @@
+{
+    "name": "dpi/graph-bundle",
+    "description": "Symfony bundle for dpi/graph-core.",
+    "type": "symfony-bundle",
+    "license": "BSD-3-Clause",
+    "require": {
+        "php": ">=8.5",
+        "dpi/graph-console": "^0.1",
+        "dpi/graph-core": "^0.1",
+        "dpi/graph-dependency-injection": "^0.1",
+        "symfony/config": "^7.4",
+        "symfony/console": "^7.4",
+        "symfony/dependency-injection": "^7.4",
+        "symfony/http-kernel": "^7.4",
+        "thecodingmachine/safe": "^3.4"
+    },
+    "suggest": {
+        "dpi/graph-falkor-adapter": "The falkordb:// adapter (needs the phpredis extension and a FalkorDB server)",
+        "dpi/graph-ladybug-adapter": "The ladybug:// adapter (embedded LadybugDB; needs ext-ladybug)",
+        "dpi/graph-neo4j-adapter": "The bolt:// adapter (needs a Neo4j 5 server)",
+        "dpi/graph-redis-adapter": "The valkey:// adapter (phpredis; plain Valkey or Redis, no modules, so ElastiCache too)",
+        "dpi/graph-sql-adapter": "The SQL adapter: mysql://, postgresql://, sqlite://"
+    },
+    "autoload": {
+        "psr-4": {
+            "Dpi\\Graph\\Bundle\\GraphBundle\\": ""
+        },
+        "exclude-from-classmap": [
+            "/Tests/"
+        ]
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "0.1.x-dev"
+        }
+    }
+}
