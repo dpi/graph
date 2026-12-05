@@ -1,0 +1,74 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\auditfiles\Report\UsedNotManaged\Pinto;
+
+use Drupal\auditfiles\Report as Reports;
+use Drupal\Core\Cache\RefinableCacheableDependencyInterface;
+use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\pinto\Object\DrupalInvokableSlotsTrait;
+use Pinto\Attribute\ObjectType\Slots;
+use Pinto\Slots\Slot;
+
+/**
+ * The Dangling usage page (auditfiles_used_not_managed).
+ *
+ * The page lists the file ids that Drupal records usage of and that no file entity has, as of when the graph was last
+ * built. The table has each file id and the usage, then the pager.
+ *
+ * @internal
+ */
+#[Slots(slots: [
+  new Slot(name: 'table', fillValueFromThemeObjectClassPropertyWhenEmpty: 'table'),
+  new Slot(name: 'pager', fillValueFromThemeObjectClassPropertyWhenEmpty: 'pager'),
+  new Slot(name: 'graph', fillValueFromThemeObjectClassPropertyWhenEmpty: 'graph'),
+])]
+final class UsedNotManagedReport implements Reports\FileReportPageInterface, RefinableCacheableDependencyInterface {
+
+  use DrupalInvokableSlotsTrait;
+  use StringTranslationTrait;
+
+  /**
+   * The table of the entries on the page.
+   *
+   * @var array<string, mixed>
+   */
+  public readonly array $table;
+
+  /**
+   * The pager of the entries.
+   *
+   * @var array<string, mixed>
+   */
+  public readonly array $pager;
+
+  /**
+   * @param \Closure(): iterable<Reports\UsedNotManaged\UsedNotManagedFile> $entries
+   *   The page of entries, in report order (FileReportTable::entries()).
+   * @param string|null $graph
+   *   The URL of the page that adds the file usage source to the audited graph (FileUsageGraphs::graphUrl()). NULL
+   *   when the audited graph has the source.
+   */
+  public function __construct(
+    \Closure $entries,
+    public readonly ?string $graph,
+  ) {
+    $rows = [];
+    foreach ($entries() as $file) {
+      $rows[] = [Reports\FileReportTable::cell($file->graph, $file->fileId), Reports\FileReportTable::usage($file->usage)];
+    }
+    $this->table = [
+      '#type' => 'table',
+      '#header' => [$this->t('File ID'), $this->t('Usage')],
+      '#rows' => $rows,
+      '#empty' => $this->t('Every file Drupal records usage of has a file entity.'),
+    ];
+    $this->pager = ['#type' => 'pager'];
+
+    // The graph changes without invalidating a cache tag. Adding the source to the graph config does not invalidate a
+    // cache tag either.
+    $this->mergeCacheMaxAge(0);
+  }
+
+}

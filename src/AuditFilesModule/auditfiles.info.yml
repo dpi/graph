@@ -1,0 +1,9 @@
+name: 'Audit files'
+type: module
+description: 'Audits files, media and file usage using a graph.'
+package: Graph
+core_version_requirement: ^11.4
+dependencies:
+  - graph:graph
+  - pinto:pinto
+configure: auditfiles.settings

@@ -1,0 +1,118 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\auditfiles\Report\UnusedMedia;
+
+use Dpi\Graph\Filter;
+use Dpi\Graph\Node;
+use Drupal\auditfiles\Export;
+use Drupal\auditfiles\FileNodes;
+use Drupal\auditfiles\Report as Reports;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+
+/**
+ * The Unused media report.
+ *
+ * The report lists the media items whose source is a file entity, and that nothing references or embeds, as of when the
+ * graph was last built. The media items are the media nodes with `present` and `managedFile`, and no edge to the node,
+ * in label order. Media of remote content, such as a remote video, are not listed.
+ *
+ * Any edge to a media item counts: a reference field, or an embed in text, in the default or the latest revision. A
+ * media item is still listed when only something that the audited graph does not read uses the media item. Examples are
+ * a View, or rendered output when the graph does not render pages. The store selects the media (FileNodes), so no other
+ * node is read.
+ *
+ * @implements Reports\FileReportInterface<Reports\UnusedMedia\UnusedMediaItemCollection>
+ *
+ * @internal
+ */
+final readonly class UnusedMedia implements Reports\FileReportInterface {
+
+  public function __construct(
+    private FileNodes $files,
+  ) {
+  }
+
+  public function available(): bool {
+    return TRUE;
+  }
+
+  public function entries(Reports\ReportQuery $query = new Reports\ReportQuery()): UnusedMediaItemCollection {
+    return new UnusedMediaItemCollection(
+      query: $query,
+      count: fn(): int => $this->count($query),
+      build: fn(): array => $this->build($query),
+    );
+  }
+
+  public function export(Reports\ReportQuery $query = new Reports\ReportQuery()): Export\ExportTable {
+    return new Export\ExportTable(
+      columns: [
+        'media-id' => new TranslatableMarkup('Media ID'),
+        'label' => new TranslatableMarkup('Media'),
+        'bundle' => new TranslatableMarkup('Media type'),
+      ],
+      entries: $this->entries($query),
+      row: static fn(UnusedMediaItem $media): array => [
+        'media-id' => $media->mediaId,
+        'label' => Export\ExportLink::of($media->label, $media->graph),
+        'bundle' => $media->bundle,
+      ],
+      categorical: ['bundle'],
+    );
+  }
+
+  /**
+   * Builds the entries that match the query filter.
+   *
+   * @return array{int<0, max>, list<Reports\UnusedMedia\UnusedMediaItem>}
+   *   The total, then the page of entries.
+   */
+  private function build(Reports\ReportQuery $query): array {
+    $media = [];
+    foreach ($this->nodes($query) as $node => $props) {
+      $media[($props->string('label') ?? '') . "\0" . $node->id()->value] = new Node\NodeWithProps($node, $props);
+    }
+    \ksort($media, \SORT_STRING);
+
+    $entries = [];
+    foreach ($query->slice($media) as $item) {
+      $mediaId = $item->node->drupalEntity->id;
+      $entries[] = new UnusedMediaItem(
+        mediaId: $mediaId,
+        label: $item->props->string('label') ?? $mediaId,
+        bundle: $item->props->string('bundle') ?? '',
+        graph: $this->files->graph($item->node->id()),
+      );
+    }
+
+    return [\count($media), $entries];
+  }
+
+  /**
+   * Counts the entries that match the query filter, without building the entries.
+   *
+   * @return int<0, max>
+   *   The count.
+   */
+  private function count(Reports\ReportQuery $query): int {
+    $count = 0;
+    foreach ($this->nodes($query) as $node => $props) {
+      $count++;
+    }
+
+    return $count;
+  }
+
+  /**
+   * Reads the media of a file with no edge to the media node, whose label matches the query filter, in no order.
+   *
+   * @return \Generator<\Dpi\Graph\Bridge\Drupal\Node\DrupalEntityNode, \Dpi\Graph\Props\NodePropsInterface>
+   *   The nodes.
+   */
+  private function nodes(Reports\ReportQuery $query): \Generator {
+    yield from $this->files->media(FileNodes::labelContains($query->search), [Filter\EdgeExists::noneIn()], conditions: $query->conditions);
+  }
+
+}

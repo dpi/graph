@@ -1,0 +1,40 @@
+{#
+/**
+ * @file
+ * The File audit page.
+ *
+ * The page has a description of the file audit and the diagram, beside the File audit menu links in two panels.
+ *
+ * Available variables:
+ * - reports: the Reports panel of the File audit menu. Each report has a link and a description.
+ * - records: the Records panel of the File audit menu. The panel links to the listings of every file entity, every
+ *   file on disk and every media item of a file.
+ * - urls: the URLs of the enabled check pages, keyed by check, for the diagram arrows.
+ * - recordUrls: the URLs of the enabled listing pages, keyed by record, for the disk, file entity and media badges.
+ * - diagramUrl: the URL of the diagram data, as JSON. The data has the state and findings of each report, and the
+ *   count of each record.
+ *
+ * @see \Drupal\auditfiles\Pinto\FileAudit
+ */
+#}
+{% types {
+  reports: 'array<string, mixed>',
+  records: 'array<string, mixed>',
+  urls: 'array<string, string>',
+  recordUrls: 'array<string, string>',
+  diagramUrl: 'string',
+} %}
+{{ attach_library('system/admin') }}
+<div class="layout-row clearfix auditfiles-file-audit">
+  <div class="layout-column layout-column--half">
+    <p>{% trans %}Reports, from the graph, of the files on disk or in Flysystem, the file entities, the usage Drupal records of files and the files content references, and of where they disagree. Each report is as of when the graph was last built (<code>dr graph:seed</code>).{% endtrans %}</p>
+    {# The diagram frame does not tilt with the diagram, so the pointer position is measured against the frame. #}
+    <div class="auditfiles-diagram-frame">
+      {{ include('@auditfiles/auditfiles-file-audit-diagram.html.twig', {urls: urls, recordUrls: recordUrls, diagramUrl: diagramUrl}, with_context: false) }}
+    </div>
+  </div>
+  <div class="layout-column layout-column--half">
+    {{ reports }}
+    {{ records }}
+  </div>
+</div>

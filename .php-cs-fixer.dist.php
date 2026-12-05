@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Dpi\NamespaceShortener\PhpCsFixer\NamespaceImportRootsFixer;
 
 $finder = PhpCsFixer\Finder::create()
@@ -8,6 +10,7 @@ $finder = PhpCsFixer\Finder::create()
       'bench',
       'frameworks/symfony/src',
       'frameworks/symfony/tests',
+      'tools',
   ])
   ->exclude([
       'cache',
@@ -15,6 +18,12 @@ $finder = PhpCsFixer\Finder::create()
       'data',
       // The modules use PHP Codesniffer.
       'GraphModule',
+      'AuditFilesModule',
+  ])
+  ->append([
+      __DIR__ . '/.php-cs-fixer.dist.php',
+      __DIR__ . '/phpunit.bootstrap.php',
+      __DIR__ . '/tally.php',
   ]);
 
 return (new PhpCsFixer\Config('Graph'))

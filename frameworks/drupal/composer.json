@@ -58,7 +58,9 @@
         "drupal/core-recommended": "^11.4",
         "drupal/pinto": "^0.7@beta",
         "drupal/redirect": "^1.13",
-        "drush/drush": "^13.8"
+        "drush/drush": "^13.8",
+        "league/csv": "^9.28",
+        "phpoffice/phpspreadsheet": "^5.10"
     },
     "minimum-stability": "stable",
     "prefer-stable": true,

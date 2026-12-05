@@ -1,0 +1,19 @@
+{#
+/**
+ * @file
+ * Every self-hosted media item, as of when the graph was last built.
+ *
+ * Available variables:
+ * - table: the table of the media. Each row has the media item and the media type.
+ * - pager: the pager of the entries.
+ *
+ * @see \Drupal\auditfiles\Report\MediaFiles\Pinto\MediaFilesReport
+ */
+#}
+{% types {
+  table: 'array<string, mixed>',
+  pager: 'array<string, mixed>',
+} %}
+<p>{% trans %}Every self-hosted media item, as of when the graph was last built (<code>dr graph:seed</code>): media of a file the site stores, such as a document or an image. Remote media, such as a YouTube video, is not listed.{% endtrans %}</p>
+{{ table }}
+{{ pager }}

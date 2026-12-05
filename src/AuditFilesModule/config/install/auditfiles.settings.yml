@@ -1,0 +1,18 @@
+status-report: true
+items-per-page: 50
+graph: auditfiles
+reports:
+  orphaned-files: null
+  broken-file-links: null
+  unused-files: null
+  dangling-usage: null
+  stale-usage: null
+  untracked-files: null
+  broken-media: null
+  unused-media: null
+  files-outside-media: null
+  shared-media-files: null
+  missing-media: null
+  file-entities: null
+  media-files: null
+  disk-files: null

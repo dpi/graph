@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="My Coding Standard">
+  <file>./src</file>
+  <file>./tests</file>
+  <rule ref="PreviousNextDrupal" />
+  <rule ref="DpiNamespaceShortener.Namespaces.ImportRoots">
+    <properties>
+      <property name="roots" type="array">
+        <element value="Drupal\auditfiles\Export"/>
+        <element value="Drupal\auditfiles\Pinto"/>
+        <element value="Drupal\auditfiles\Report as Reports"/>
+        <element value="Drupal\auditfiles\Report\BrokenMedia\Pinto as BrokenMediaPinto"/>
+        <element value="Drupal\auditfiles\Report\DiskFiles\Pinto as DiskFilesPinto"/>
+        <element value="Drupal\auditfiles\Report\FileEntities\Pinto as FileEntitiesPinto"/>
+        <element value="Drupal\auditfiles\Report\FilesOutsideMedia\Pinto as FilesOutsideMediaPinto"/>
+        <element value="Drupal\auditfiles\Report\ManagedNotUsed\Pinto as ManagedNotUsedPinto"/>
+        <element value="Drupal\auditfiles\Report\MediaFiles\Pinto as MediaFilesPinto"/>
+        <element value="Drupal\auditfiles\Report\MissingFiles\Pinto as MissingFilesPinto"/>
+        <element value="Drupal\auditfiles\Report\MissingMedia\Pinto as MissingMediaPinto"/>
+        <element value="Drupal\auditfiles\Report\OrphanedFiles\Pinto as OrphanedFilesPinto"/>
+        <element value="Drupal\auditfiles\Report\ReferencedNotUsed\Pinto as ReferencedNotUsedPinto"/>
+        <element value="Drupal\auditfiles\Report\SharedMediaFiles\Pinto as SharedMediaFilesPinto"/>
+        <element value="Drupal\auditfiles\Report\UnusedMedia\Pinto as UnusedMediaPinto"/>
+        <element value="Drupal\auditfiles\Report\UsedNotManaged\Pinto as UsedNotManagedPinto"/>
+        <element value="Drupal\auditfiles\Report\UsedNotReferenced\Pinto as UsedNotReferencedPinto"/>
+        <element value="PHPUnit\Framework\Attributes"/>
+      </property>
+    </properties>
+  </rule>
+  <arg name="report" value="full"/>
+  <rule ref="Drupal.Commenting.FunctionComment.Missing"><severity>0</severity></rule>
+  <rule ref="Drupal.Commenting.DocComment.Empty"><severity>0</severity></rule>
+  <rule ref="Drupal.Commenting.ClassComment.Missing"><severity>0</severity></rule>
+  <rule ref="Drupal.Classes.FullyQualifiedNamespace.UseStatementMissing"><severity>0</severity></rule>
+
+  <!-- Docblock types use the import roots (Export\ExportTable), the same as the code. -->
+  <rule ref="Drupal.Commenting.DataTypeNamespace"><severity>0</severity></rule>
+  <!-- Counts imports used only in docblocks (list<Reports\Referrer>), which the Drupal sniff reports as unused. -->
+  <rule ref="Drupal.Classes.UnusedUseStatement"><severity>0</severity></rule>
+  <rule ref="SlevomatCodingStandard.Namespaces.UnusedUses">
+    <properties>
+      <property name="searchAnnotations" value="true"/>
+    </properties>
+  </rule>
+
+  <!-- 80->120 seems about right nowadays. -->
+  <rule ref="Drupal.Files.LineLength.TooLong"><severity>0</severity></rule>
+
+  <!-- I'm beginning to think first comment of method limit to one line is silly. -->
+  <rule ref="Drupal.Commenting.DocComment.ShortSingleLine"><severity>0</severity></rule>
+
+  <!-- PHP 8.4 property hooks, which these sniffs read as several properties without visibility. -->
+  <rule ref="PSR2.Classes.PropertyDeclaration">
+    <exclude-pattern>src/Settings/AuditfilesSettings\.php</exclude-pattern>
+  </rule>
+  <rule ref="Drupal.WhiteSpace.ScopeIndent">
+    <exclude-pattern>src/Settings/AuditfilesSettings\.php</exclude-pattern>
+  </rule>
+
+</ruleset>

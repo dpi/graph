@@ -1,0 +1,19 @@
+{#
+/**
+ * @file
+ * File entities that no self-hosted media item is of, as of when the graph was last built.
+ *
+ * Available variables:
+ * - table: the table of the files. Each row has the file entity, the `uri`, and the referrers that use the file.
+ * - pager: the pager of the entries.
+ *
+ * @see \Drupal\auditfiles\Report\FilesOutsideMedia\Pinto\FilesOutsideMediaReport
+ */
+#}
+{% types {
+  table: 'array<string, mixed>',
+  pager: 'array<string, mixed>',
+} %}
+<p>{% trans %}File entities no self-hosted media item is of, as of when the graph was last built (<code>dr graph:seed</code>): files uploaded to a file or image field rather than to the media library. Media thumbnails are not listed.{% endtrans %}</p>
+{{ table }}
+{{ pager }}

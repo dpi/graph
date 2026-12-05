@@ -30,8 +30,8 @@ install:
   - flysystem
   - graph
   - graph_dev
-  # Copies a media item that references the same file, not a copy of the file. 05-media-types enables cloning for
-  # media.
+  # The orphaned and missing files reports.
+  - auditfiles
   - entity_clone
   - gin
 config:
@@ -61,6 +61,7 @@ config:
     redirect: '*'
     # The Graph tab preset graph.preset.default: what the Graph tab lists, and whether the tab shows the map.
     graph: '*'
+    auditfiles: '*'
     help: '*'
     gin: '*'
   actions:

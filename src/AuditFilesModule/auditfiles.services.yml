@@ -1,0 +1,94 @@
+services:
+  _defaults:
+    autowire: true
+    # Tags a GraphSourceInterface graph.source (GraphServiceProvider).
+    autoconfigure: true
+
+  Drupal\auditfiles\Source\FileUsageSource: ~
+  Drupal\auditfiles\Sync\FileUsageSync:
+    decorates: file.usage
+    decoration_on_invalid: ignore
+    arguments:
+      $inner: '@.inner'
+  Drupal\auditfiles\FileUsageGraphs: ~
+
+  Drupal\auditfiles\Settings\AuditfilesSettings: ~
+
+  # AuditfilesServiceProvider defines the graph store of the audited graph, auditfiles.graph_store, which the reports
+  # read instead of the store of the default connection.
+  Drupal\auditfiles\AuditedGraph: ~
+  # Declared here for the class. AuditfilesServiceProvider defines the service.
+  auditfiles.audited_graph_url:
+    class: Drupal\Core\Url
+    synthetic: true
+  Drupal\auditfiles\EventSubscriber\AuditedGraphSubscriber: ~
+
+  auditfiles.usage_resolver:
+    class: Dpi\Graph\Bridge\Drupal\Usage\UsageResolver
+    arguments:
+      $graph: '@auditfiles.graph_store'
+  Drupal\auditfiles\FileNodes:
+    arguments:
+      $graph: '@auditfiles.graph_store'
+  Drupal\auditfiles\MediaFileMap:
+    arguments:
+      $graph: '@auditfiles.graph_store'
+  Drupal\auditfiles\Report\FileReportTable: ~
+  # AuditfilesServiceProvider adds the resolver to the argument resolver of the site.
+  Drupal\auditfiles\Report\Controller\QueryFilterValueResolver:
+    public: false
+
+  Drupal\auditfiles\Controller\FileAuditController: ~
+  Drupal\auditfiles\Controller\FileAuditDiagramController: ~
+
+  # The services and page controller of a disabled report below are removed (AuditReportsPass). The route (AuditReportRoutes) and menu link
+  # (AuditReportLinks) of the report are removed too.
+  Drupal\auditfiles\EnabledReports: ~
+  Drupal\auditfiles\Routing\AuditReportRoutes: ~
+
+  Drupal\auditfiles\Report\OrphanedFiles\OrphanedFiles: ~
+  Drupal\auditfiles\Report\MissingFiles\MissingFiles: ~
+  Drupal\auditfiles\Report\ManagedNotUsed\ManagedNotUsed: ~
+  Drupal\auditfiles\Report\UsedNotManaged\UsedNotManaged: ~
+  Drupal\auditfiles\Report\UsedNotReferenced\UsedNotReferenced: ~
+  Drupal\auditfiles\Report\ReferencedNotUsed\ReferencedNotUsed: ~
+  Drupal\auditfiles\Report\BrokenMedia\BrokenMedia: ~
+  Drupal\auditfiles\Report\UnusedMedia\UnusedMedia: ~
+  Drupal\auditfiles\Report\FilesOutsideMedia\FilesOutsideMedia: ~
+  Drupal\auditfiles\Report\SharedMediaFiles\SharedMediaFiles: ~
+  Drupal\auditfiles\Report\MissingMedia\MissingMedia:
+    arguments:
+      $references: '@auditfiles.broken_references'
+  Drupal\auditfiles\Report\FileEntities\FileEntities: ~
+  Drupal\auditfiles\Report\MediaFiles\MediaFiles: ~
+  Drupal\auditfiles\Report\DiskFiles\DiskFiles: ~
+
+  Drupal\auditfiles\Report\OrphanedFiles\Controller\OrphanedFilesController: ~
+  Drupal\auditfiles\Report\MissingFiles\Controller\MissingFilesController: ~
+  Drupal\auditfiles\Report\ManagedNotUsed\Controller\ManagedNotUsedController: ~
+  Drupal\auditfiles\Report\UsedNotManaged\Controller\UsedNotManagedController: ~
+  Drupal\auditfiles\Report\UsedNotReferenced\Controller\UsedNotReferencedController: ~
+  Drupal\auditfiles\Report\ReferencedNotUsed\Controller\ReferencedNotUsedController: ~
+  Drupal\auditfiles\Report\BrokenMedia\Controller\BrokenMediaController: ~
+  Drupal\auditfiles\Report\UnusedMedia\Controller\UnusedMediaController: ~
+  Drupal\auditfiles\Report\FilesOutsideMedia\Controller\FilesOutsideMediaController: ~
+  Drupal\auditfiles\Report\SharedMediaFiles\Controller\SharedMediaFilesController: ~
+  Drupal\auditfiles\Report\MissingMedia\Controller\MissingMediaController: ~
+  Drupal\auditfiles\Report\FileEntities\Controller\FileEntitiesController: ~
+  Drupal\auditfiles\Report\MediaFiles\Controller\MediaFilesController: ~
+  Drupal\auditfiles\Report\DiskFiles\Controller\DiskFilesController: ~
+
+  # Removed with the Missing media report.
+  auditfiles.broken_references:
+    class: Drupal\graph\Report\BrokenReferences
+    arguments:
+      $graph: '@auditfiles.graph_store'
+
+  Drupal\auditfiles\Report\FileReferrers:
+    arguments:
+      $usage: '@auditfiles.usage_resolver'
+
+  # AuditReportsPass sets the checks ($reports).
+  Drupal\auditfiles\Report\FileReports:
+    arguments:
+      $graph: '@auditfiles.graph_store'

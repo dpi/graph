@@ -2,6 +2,7 @@
 fix: fix-twig
 	./vendor/bin/php-cs-fixer --allow-risky=yes fix
 	cd frameworks/drupal && vendor/bin/phpcbf --standard=web/modules/custom/graph/phpcs.xml.dist || [ $$? -eq 1 ]
+	cd frameworks/drupal && vendor/bin/phpcbf --standard=web/modules/custom/auditfiles/phpcs.xml.dist || [ $$? -eq 1 ]
 
 .PHONY: lint-all
 lint-all:
@@ -10,13 +11,16 @@ lint-all:
 	vendor/bin/php-cs-fixer fix --allow-risky=yes --dry-run --diff || status=1; \
 	(cd frameworks/drupal && vendor/bin/phpstan analyse --no-progress --memory-limit=2G) || status=1; \
 	(cd frameworks/drupal && vendor/bin/phpcs --standard=web/modules/custom/graph/phpcs.xml.dist) || status=1; \
+	(cd frameworks/drupal && vendor/bin/phpcs --standard=web/modules/custom/auditfiles/phpcs.xml.dist) || status=1; \
 	(cd frameworks/drupal && vendor/bin/twig-cs-fixer lint --config=web/modules/custom/graph/.twig-cs-fixer.dist.php) || status=1; \
+	(cd frameworks/drupal && vendor/bin/twig-cs-fixer lint --config=web/modules/custom/auditfiles/.twig-cs-fixer.dist.php) || status=1; \
 	(cd frameworks/drupal && vendor/bin/twigstan) || status=1; \
 	exit $$status
 
 .PHONY: fix-twig
 fix-twig:
 	cd frameworks/drupal && vendor/bin/twig-cs-fixer fix --config=web/modules/custom/graph/.twig-cs-fixer.dist.php
+	cd frameworks/drupal && vendor/bin/twig-cs-fixer fix --config=web/modules/custom/auditfiles/.twig-cs-fixer.dist.php
 
 code-coverage-local:
 	XDEBUG_MODE=coverage vendor/bin/phpunit --coverage-html coverage-html

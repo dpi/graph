@@ -1,0 +1,26 @@
+{#
+/**
+ * @file
+ * The file entities that Drupal records no usage of, as of when the graph was last built.
+ *
+ * Available variables:
+ * - table: the table of the files. Each row has the file entity and the `uri`.
+ * - pager: the pager of the entries.
+ * - graph: the URL of the page that adds the file usage source to the audited graph. The page is the audited graph
+ *   form, or the Graphs page when there is no audited graph. Empty when the audited graph has the source.
+ *
+ * @see \Drupal\auditfiles\Report\ManagedNotUsed\Pinto\ManagedNotUsedReport
+ */
+#}
+{% types {
+  table: 'array<string, mixed>',
+  pager: 'array<string, mixed>',
+  graph: 'string|null',
+} %}
+<p>{% trans %}Files with a file entity that Drupal records no usage of, as of when the graph was last built (<code>dr graph:seed</code>). Nothing tracks that content uses such a file, so a clean up may delete the file.{% endtrans %}</p>
+{% if graph %}
+  <p>{% trans %}The audited graph does not have the file usage source, so the audited graph has no file usage. Add <em>File usage</em> to <a href="{{ graph }}">the graph's sources</a>, then rebuild the graph.{% endtrans %}</p>
+{% else %}
+  {{ table }}
+  {{ pager }}
+{% endif %}

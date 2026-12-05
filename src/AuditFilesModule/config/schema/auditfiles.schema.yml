@@ -1,0 +1,74 @@
+auditfiles.settings:
+  type: config_object
+  label: 'Audit files settings'
+  mapping:
+    status-report:
+      type: boolean
+      label: "Whether the status report has an entry per report, an error when the report lists files"
+    items-per-page:
+      type: integer
+      label: "How many entries a report's page lists, at least 1"
+    graph:
+      type: string
+      nullable: true
+      label: "The graph the reports read, by id (the Graphs page); null for the default graph (graph.settings default-graph)"
+    reports:
+      type: mapping
+      label: "Whether each report is enabled, by the report's key (AuditReport): true for enabled, false for disabled, null for the module's default (AuditReport::enabledByDefault(), enabled). A disabled report has no page, menu link, export or service. Built into the container"
+      mapping:
+        orphaned-files:
+          type: boolean
+          nullable: true
+          label: "Orphaned files"
+        broken-file-links:
+          type: boolean
+          nullable: true
+          label: "Broken file links"
+        unused-files:
+          type: boolean
+          nullable: true
+          label: "Unused files"
+        dangling-usage:
+          type: boolean
+          nullable: true
+          label: "Dangling usage"
+        stale-usage:
+          type: boolean
+          nullable: true
+          label: "Stale usage"
+        untracked-files:
+          type: boolean
+          nullable: true
+          label: "Untracked files"
+        broken-media:
+          type: boolean
+          nullable: true
+          label: "Broken media"
+        unused-media:
+          type: boolean
+          nullable: true
+          label: "Unused media"
+        files-outside-media:
+          type: boolean
+          nullable: true
+          label: "Files outside media"
+        shared-media-files:
+          type: boolean
+          nullable: true
+          label: "Shared media files"
+        missing-media:
+          type: boolean
+          nullable: true
+          label: "Missing media"
+        file-entities:
+          type: boolean
+          nullable: true
+          label: "File entities"
+        media-files:
+          type: boolean
+          nullable: true
+          label: "Media files"
+        disk-files:
+          type: boolean
+          nullable: true
+          label: "Files on disk"

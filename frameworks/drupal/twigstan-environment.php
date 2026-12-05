@@ -31,8 +31,10 @@ $extension = (new ReflectionClass(TwigExtension::class))->newInstanceWithoutCons
   ->setValue($extension, (new ReflectionClass(DateFormatter::class))->newInstanceWithoutConstructor());
 
 $loader = new FilesystemLoader();
-// The `@graph` namespace, as Drupal registers for the module templates.
+// The `@graph` and `@auditfiles` namespaces, as Drupal registers for the module
+// templates.
 $loader->addPath(__DIR__ . '/web/modules/custom/graph/templates', 'graph');
+$loader->addPath(__DIR__ . '/web/modules/custom/auditfiles/templates', 'auditfiles');
 
 $environment = new Environment($loader, [
   'autoescape' => 'html',

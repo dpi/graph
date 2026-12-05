@@ -1,0 +1,95 @@
+auditfiles.file_audit:
+  title: 'File audit'
+  description: 'Where the file entities, the usage Drupal records, the files content references and the files on disk disagree, as of when the graph was last built.'
+  parent: system.admin_reports
+  route_name: auditfiles.file_audit
+
+auditfiles.orphaned_files:
+  title: 'Orphaned files'
+  description: 'Files on disk or in Flysystem that no file entity has.'
+  parent: auditfiles.file_audit
+  route_name: auditfiles.orphaned_files
+
+auditfiles.broken_file_links:
+  title: 'Broken file links'
+  description: 'Links in content to files that are not on disk or in Flysystem.'
+  parent: auditfiles.file_audit
+  route_name: auditfiles.broken_file_links
+
+auditfiles.unused_files:
+  title: 'Unused files'
+  description: 'File entities Drupal records no usage of, which a clean up of unused files may delete.'
+  parent: auditfiles.file_audit
+  route_name: auditfiles.unused_files
+
+auditfiles.dangling_usage:
+  title: 'Dangling usage'
+  description: 'Usage Drupal records of file ids that no file entity has.'
+  parent: auditfiles.file_audit
+  route_name: auditfiles.dangling_usage
+
+auditfiles.stale_usage:
+  title: 'Stale usage'
+  description: 'Usage Drupal records of files that no content references.'
+  parent: auditfiles.file_audit
+  route_name: auditfiles.stale_usage
+
+auditfiles.untracked_files:
+  title: 'Untracked files'
+  description: 'Files content references that Drupal records no usage of, which a clean up of unused files may delete.'
+  parent: auditfiles.file_audit
+  route_name: auditfiles.untracked_files
+
+auditfiles.broken_media:
+  title: 'Broken media'
+  description: 'Self-hosted media whose file entity was deleted, or whose file is not on disk or in Flysystem.'
+  parent: auditfiles.file_audit
+  route_name: auditfiles.broken_media
+
+auditfiles.unused_media:
+  title: 'Unused media'
+  description: 'Self-hosted media that no content references or embeds.'
+  parent: auditfiles.file_audit
+  route_name: auditfiles.unused_media
+
+auditfiles.files_outside_media:
+  title: 'Files outside media'
+  description: 'File entities no self-hosted media item is of: files uploaded to a file or image field rather than to the media library.'
+  parent: auditfiles.file_audit
+  route_name: auditfiles.files_outside_media
+
+auditfiles.shared_media_files:
+  title: 'Shared media files'
+  description: 'File entities two or more self-hosted media items are of, where deleting one media item may delete the file of the others.'
+  parent: auditfiles.file_audit
+  route_name: auditfiles.shared_media_files
+
+auditfiles.missing_media:
+  title: 'Missing media'
+  description: 'References and embeds in content of media items that no longer exist.'
+  parent: auditfiles.file_audit
+  route_name: auditfiles.missing_media
+
+auditfiles.file_entities:
+  title: 'File entities'
+  description: 'Every file entity.'
+  parent: auditfiles.file_audit
+  route_name: auditfiles.file_entities
+
+auditfiles.media_files:
+  title: 'Media files'
+  description: 'Every self-hosted media item: media of a file the site stores, not remote media such as a YouTube video.'
+  parent: auditfiles.file_audit
+  route_name: auditfiles.media_files
+
+auditfiles.disk_files:
+  title: 'Files on disk'
+  description: 'Every file on disk or in Flysystem, or the files of one directory.'
+  parent: auditfiles.file_audit
+  route_name: auditfiles.disk_files
+
+auditfiles.settings:
+  title: 'File audit'
+  description: 'The graph the file audit reports read, and whether the status report has the reports.'
+  parent: system.admin_config_media
+  route_name: auditfiles.settings

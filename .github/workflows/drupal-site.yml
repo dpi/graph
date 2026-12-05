@@ -8,6 +8,7 @@ name: drupal-site
 #       - 'src/Console/**'
 #       - 'src/Bridge/Drupal/**'
 #       - 'src/GraphModule/**'
+#       - 'src/AuditFilesModule/**'
 #       - 'frameworks/drupal/**'
 #       - '.github/workflows/drupal-site.yml'
 #   pull_request:
@@ -105,7 +106,8 @@ jobs:
       #
       # The cache key covers what builds the site: the Composer packages, the recipe and the modules the recipe
       # installs, the Playwright suite and its packages, build.sh, and the PHP and MariaDB versions (the db service
-      # image). The graph module only reads the site, so the graph module code is not in the key. The graph is built
+      # image). The graph module only reads the site, so the graph module code is not in the key. The config that the
+      # auditfiles module installs is saved in the site database, so that config is in the key. The graph is built
       # afterwards, in every run.
       - id: site-cache
         uses: actions/cache/restore@v4
@@ -118,6 +120,8 @@ jobs:
               'frameworks/drupal/recipes/graph_dev/**',
               'frameworks/drupal/web/modules/custom/*/*.info.yml',
               'src/GraphModule/*.info.yml',
+              'src/AuditFilesModule/*.info.yml',
+              'src/AuditFilesModule/config/install/**',
               'frameworks/drupal/web/sites/default/settings.php',
               'frameworks/drupal/browser/package.json',
               'frameworks/drupal/browser/pnpm-lock.yaml',

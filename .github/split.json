@@ -45,5 +45,13 @@
                 "repo": "dpi/graph-module"
             }
         }
+    },
+    "auditfiles": {
+        "branch": "5.x",
+        "packages": {
+            "src/AuditFilesModule": {
+                "repo": "dpi/auditfiles-module"
+            }
+        }
     }
 }

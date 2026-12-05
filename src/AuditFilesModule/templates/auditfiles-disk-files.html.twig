@@ -1,0 +1,39 @@
+{#
+/**
+ * @file
+ * The files on disk or in Flysystem, as of when the graph was last built.
+ *
+ * The page lists every file, or the files of one directory.
+ *
+ * Available variables:
+ * - export: the Export actions of the files that the filters select.
+ * - filters: the filters: every file or by directory, and the kind of file system.
+ * - trail: by directory, the parents of the directory, then the directory.
+ * - directories: by directory, the table of the subdirectories. Each row has the subdirectory, the number of files
+ *   below, and the total size.
+ * - table: the table of the files. Each row has the file, the file system, the size, when the file was modified, and
+ *   whether a file entity has the file. Empty by directory without a scheme.
+ * - pager: the pager of the entries.
+ *
+ * Each link to the page replaces the report element (DiskFilesReport::ID) with the same element from the response.
+ *
+ * @see \Drupal\auditfiles\Report\DiskFiles\Pinto\DiskFilesReport
+ */
+#}
+{% types {
+  export: 'array<string, mixed>',
+  filters: 'array<string, mixed>',
+  trail: 'array<string, mixed>',
+  directories: 'array<string, mixed>',
+  table: 'array<string, mixed>',
+  pager: 'array<string, mixed>',
+} %}
+<div id="auditfiles-disk-files">
+  <p>{% trans %}Files on disk or in Flysystem, as of when the graph was last built (<code>dr graph:seed</code>).{% endtrans %}</p>
+  {{ export }}
+  {{ filters }}
+  {{ trail }}
+  {{ directories }}
+  {{ table }}
+  {{ pager }}
+</div>

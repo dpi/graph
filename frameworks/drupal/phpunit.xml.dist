@@ -23,5 +23,8 @@
         <testsuite name="graph">
             <directory>web/modules/custom/graph/tests</directory>
         </testsuite>
+        <testsuite name="auditfiles">
+            <directory>web/modules/custom/auditfiles/tests</directory>
+        </testsuite>
     </testsuites>
 </phpunit>

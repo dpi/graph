@@ -8,6 +8,7 @@ on:
       - 'src/Console/**'
       - 'src/Bridge/Drupal/**'
       - 'src/GraphModule/**'
+      - 'src/AuditFilesModule/**'
       - 'frameworks/drupal/**'
       - '.github/workflows/drupal.yml'
   pull_request:
@@ -45,6 +46,7 @@ jobs:
             s#file=$GITHUB_WORKSPACE/#file=#
             # Paths through a module symlink (web/modules/custom/): the module in src/.
             s#file=web/modules/custom/graph/#file=src/GraphModule/#
+            s#file=web/modules/custom/auditfiles/#file=src/AuditFilesModule/#
             # Relative paths, for files in frameworks/drupal/web/: add frameworks/drupal/.
             s#file=web/#file=frameworks/drupal/web/#
           "
@@ -53,18 +55,22 @@ jobs:
         shell: bash
         run: |
           status=0
-          for module in graph; do
+          for module in graph auditfiles; do
             vendor/bin/phpcs --standard=web/modules/custom/$module/phpcs.xml.dist --report=checkstyle --basepath=../.. | cs2pr || status=1
           done
           exit $status
       # twig-cs-fixer prints absolute paths, with the module symlink resolved to
-      # src/GraphModule/. sed removes the workspace.
+      # src/GraphModule/ or src/AuditFilesModule/. sed removes the workspace.
       - name: twig-cs-fixer
         if: ${{ !cancelled() }}
         shell: bash
         run: |
-          vendor/bin/twig-cs-fixer lint --config=web/modules/custom/graph/.twig-cs-fixer.dist.php --report=github \
-            | sed "s#file=$GITHUB_WORKSPACE/#file=#"
+          status=0
+          for module in graph auditfiles; do
+            vendor/bin/twig-cs-fixer lint --config=web/modules/custom/$module/.twig-cs-fixer.dist.php --report=github \
+              | sed "s#file=$GITHUB_WORKSPACE/#file=#" || status=1
+          done
+          exit $status
       # TwigStan has no GitHub error format, so twigstan-github.awk turns the
       # errors into annotations.
       - name: twigstan

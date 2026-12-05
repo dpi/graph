@@ -1,0 +1,21 @@
+{#
+/**
+ * @file
+ * The Orphaned files report.
+ *
+ * The report lists the files on disk or in Flysystem that no file entity has, as of when the graph was last built.
+ *
+ * Available variables:
+ * - table: the table of the files. Each row has the file, the size, and when the file was modified.
+ * - pager: the pager of the entries.
+ *
+ * @see \Drupal\auditfiles\Report\OrphanedFiles\Pinto\OrphanedFilesReport
+ */
+#}
+{% types {
+  table: 'array<string, mixed>',
+  pager: 'array<string, mixed>',
+} %}
+<p>{% trans %}Files on disk or in Flysystem that no file entity has, as of when the graph was last built (<code>dr graph:seed</code>).{% endtrans %}</p>
+{{ table }}
+{{ pager }}

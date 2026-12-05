@@ -1,0 +1,17 @@
+auditfiles.settings:
+  title: 'Configure'
+  route_name: auditfiles.settings
+  class: Drupal\Core\Menu\LocalActionWithDestination
+  appears_on:
+    - auditfiles.file_audit
+
+auditfiles.audited_graph:
+  title: 'Edit graph'
+  # The route comes from the container (AuditedGraphLocalAction::URL).
+  route_name: entity.graph.edit_form
+  class: Drupal\auditfiles\Plugin\Menu\LocalAction\AuditedGraphLocalAction
+  appears_on:
+    - auditfiles.file_audit
+
+auditfiles.export:
+  deriver: Drupal\auditfiles\Plugin\Derivative\ExportLocalActions

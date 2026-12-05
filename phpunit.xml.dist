@@ -46,6 +46,7 @@
             <directory>src/Core/Adapter/Bridge/*/Tests</directory>
             <directory>src/Bridge/Drupal</directory>
             <directory>src/GraphModule</directory>
+            <directory>src/AuditFilesModule</directory>
         </exclude>
     </source>
 </phpunit>

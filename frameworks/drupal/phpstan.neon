@@ -8,6 +8,7 @@ parameters:
 	paths:
 		- ../../src/Bridge/Drupal
 		- web/modules/custom/graph
+		- web/modules/custom/auditfiles
 	excludePaths:
 		- ../../src/Bridge/Drupal/Tests
 	ignoreErrors:

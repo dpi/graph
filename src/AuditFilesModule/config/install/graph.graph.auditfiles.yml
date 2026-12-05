@@ -1,0 +1,25 @@
+langcode: en
+status: true
+dependencies:
+  enforced:
+    module:
+      - auditfiles
+id: auditfiles
+label: 'File audit'
+connection: drupal
+namespace: auditfiles
+sources:
+  - drupal-entities
+  - filesystem
+  - file-usage
+listeners:
+  - entity-props
+  - reference-field
+  - linked-file
+  - media-embed
+  - entity-embed
+  - layout-section
+  - local-files
+  - flysystem-files
+  - missing-entities
+updates: live

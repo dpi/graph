@@ -2,8 +2,8 @@
 # Rebuilds the site from nothing.
 #
 #   1. Installs Drupal with the minimal profile and a private file system (private/). Applies the graph_dev recipe:
-#      the modules the later steps build on, the graph module, and Gin as the admin theme. Creates the people the
-#      browser suite logs in as. These are the only steps not done in a browser.
+#      the modules the later steps build on, the graph and auditfiles modules, and Gin as the admin theme. Creates the
+#      people the browser suite logs in as. These are the only steps not done in a browser.
 #   2. Configures the site through the admin UI with Playwright:
 #      - a CKEditor text format.
 #      - content types, media types and paragraph types.
@@ -16,6 +16,9 @@
 #   4. Creates content through the UI:
 #      - media from real image files, and documents in the private file system.
 #      - remote videos (YouTube and Vimeo) from the graph_dev oEmbed fixtures, so nothing is fetched.
+#      - one finding of each File audit report of self-hosted media (auditfiles): a media item with a deleted file,
+#        an unused media item, an image uploaded straight to a page, two media items of one file, and an embed of a
+#        deleted media item.
 #      - taxonomy terms, people, venues, events and reusable blocks.
 #      - a mostly blank landing page, made the front page.
 #      - landing pages: one hotlinks the media files from rich text, one embeds media and content, one embeds a
@@ -28,7 +31,8 @@
 #      - layout pages with sections of inline and reusable blocks, built in Layout Builder.
 #      - menu links to the pages, and reusable blocks in the block layout.
 #   5. Builds the graph from the content in the Drupal database (`dr graph:load drupal`). Seeds each graph that the
-#      site configures (the site graph from the recipe) with the graph sources (`dr graph:seed`).
+#      site configures (the site graph from the recipe, and the auditfiles graph) with the graph sources
+#      (`dr graph:seed`).
 #
 #   ./build.sh            full rebuild
 #   ./build.sh --content  restores the snapshot taken after step 2 and redoes only step 4
@@ -85,8 +89,9 @@ site() {
   on_site curl -fsS -o /dev/null --aws-sigv4 aws:amz:us-east-1:s3 --user graph:graph-secret -X PUT \
     -H x-amz-content-sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 http://s3:9000/graph
   on_site vendor/bin/dr recipe:apply "$root/recipes/graph_dev"
-  # Creates the schema of each graph that the site configures (the site graph from the recipe). Nothing else creates
-  # the schema. The graphs are updated as the people and content below are saved.
+  # Creates the schema of each graph that the site configures (the site graph from the recipe, and the auditfiles graph
+  # in a separate namespace). Nothing else creates the schema. The graphs are updated as the people and content below
+  # are saved.
   on_site vendor/bin/dr graph:seed
   # Creates the people the browser suite works as. Each person is an administrator (the role from the recipe), with
   # the password the same as the name.

@@ -1,0 +1,21 @@
+{
+    "name": "drupal/auditfiles",
+    "description": "Audits files, media and file usage using a graph.",
+    "type": "drupal-module",
+    "license": "GPL-2.0-or-later",
+    "require": {
+        "php": ">=8.5",
+        "drupal/core": "^11.4",
+        "drupal/graph": "^1.0",
+        "drupal/pinto": ">=0.6",
+        "dpi/graph-drupal": "^0.1"
+    },
+    "require-dev": {
+        "league/csv": "^9.28",
+        "phpoffice/phpspreadsheet": "^5.10"
+    },
+    "suggest": {
+        "league/csv": "Exports the reports as CSV.",
+        "phpoffice/phpspreadsheet": "Exports the reports as XLSX, linked to the site's pages."
+    }
+}
