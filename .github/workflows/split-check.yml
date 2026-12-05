@@ -1,0 +1,37 @@
+name: split-check
+
+# Checks that .github/split.json and the package folders agree (split.phar check). The split workflow runs the same
+# check before a release, so a problem found here would block the next tag.
+on:
+  push:
+    paths:
+      - 'src/**'
+      - 'composer.json'
+      - '.github/split.json'
+      - '.github/workflows/split*.yml'
+      - 'tools/Split/**'
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'composer.json'
+      - '.github/split.json'
+      - '.github/workflows/split*.yml'
+      - 'tools/Split/**'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: tool
+        uses: ./tools/Split
+      - name: Check
+        env:
+          PHAR: ${{ steps.tool.outputs.phar }}
+        run: php "$PHAR" check

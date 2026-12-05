@@ -1,0 +1,106 @@
+name: split
+
+# Splits each package folder listed in .github/split.json into its GitHub repository with splitsh-lite, as Symfony
+# does.
+#
+# The plan job runs tools/Split (split.phar) to check the release rules and list the pushes. A bad tag fails the plan
+# job, so no repository gets a push. The split job then runs once per push, with the App token.
+#
+# Runs on pushes only, never on pull requests, and only in dpi/graph, so forks never reach the split environment or
+# its secret. Pushes are never forced: a split repository that has moved apart from the monorepo fails the push.
+on:
+  push:
+    branches: [main]
+    tags: ['core/*', 'graph/*', 'auditfiles/*']
+
+concurrency:
+  group: split-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    if: github.repository == 'dpi/graph'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      pushes: ${{ steps.plan.outputs.pushes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: tool
+        uses: ./tools/Split
+      - id: plan
+        name: Plan
+        env:
+          PHAR: ${{ steps.tool.outputs.phar }}
+        run: |
+          pushes="$(php "$PHAR" plan "$GITHUB_REF")"
+          echo "pushes=$pushes" >> "$GITHUB_OUTPUT"
+
+  split:
+    needs: plan
+    if: needs.plan.outputs.pushes != '[]'
+    name: ${{ matrix.repo }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Allows only main and the release tags. Stores SPLIT_APP_KEY.
+    environment: split
+    strategy:
+      # A failed push to one repository does not cancel pushes to the other repositories. Re-running the failed job
+      # is safe, as the split of the same commit is always the same.
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.pushes) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # splitsh-lite is built from .github/split/Dockerfile. The image is cached until the Dockerfile changes.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/splitsh-lite.tar
+          key: splitsh-lite-${{ hashFiles('.github/split/Dockerfile') }}
+      - name: splitsh-lite image
+        run: |
+          if [ -f ~/splitsh-lite.tar ]; then
+            docker load --input ~/splitsh-lite.tar
+          else
+            docker build --tag splitsh-lite .github/split
+            docker save --output ~/splitsh-lite.tar splitsh-lite
+          fi
+
+      # A token for the repositories the App is installed on: the split repositories only.
+      - id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.SPLIT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SPLIT_APP_KEY }}
+          owner: dpi
+          permission-contents: write
+
+      - name: Split and push
+        env:
+          PREFIXES: ${{ matrix.prefixes }}
+          REPO: ${{ matrix.repo }}
+          TARGET: ${{ matrix.target }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -euo pipefail
+          args=()
+          for prefix in $PREFIXES; do
+            args+=("--prefix=$prefix")
+          done
+          sha="$(docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo splitsh-lite "${args[@]}" --origin=HEAD)"
+          echo "Pushing $sha to $REPO $TARGET"
+          # The token is sent as an HTTP header, so it is not stored in .git/config.
+          GIT_CONFIG_COUNT=1 \
+          GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+          GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+            git push --quiet "https://github.com/$REPO.git" "$sha:$TARGET"

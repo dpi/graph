@@ -2,7 +2,7 @@
     "name": "dpi/graph-core",
     "description": "Nodes, edges, paths, as a directed property graph.",
     "type": "library",
-    "license": "proprietary",
+    "license": "BSD-3-Clause",
     "require": {
         "php": ">=8.5",
         "psr/cache": "^2 || ^3",
@@ -19,5 +19,10 @@
         "exclude-from-classmap": [
             "/Tests/"
         ]
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "0.1.x-dev"
+        }
     }
 }

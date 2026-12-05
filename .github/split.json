@@ -1,0 +1,14 @@
+{
+    "core": {
+        "branch": "main",
+        "packages": {
+            "src/Core": {
+                "repo": "dpi/graph-core",
+                "prefixes": [
+                    "src/Core::Adapter",
+                    "src/Core/Adapter:Adapter:Bridge"
+                ]
+            }
+        }
+    }
+}

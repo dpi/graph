@@ -1,0 +1,31 @@
+name: Split tool
+description: >-
+  Sets up PHP and builds tools/Split into split.phar. The phar is cached until a file in tools/Split changes.
+  Needs the monorepo checked out first.
+
+outputs:
+  phar:
+    description: The path of split.phar.
+    value: ${{ steps.phar.outputs.phar }}
+
+runs:
+  using: composite
+  steps:
+    - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      with:
+        php-version: '8.5'
+        coverage: none
+        tools: none
+    - id: phar
+      shell: bash
+      run: echo "phar=$RUNNER_TEMP/split-tool/split.phar" >> "$GITHUB_OUTPUT"
+    - id: cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/split-tool
+        key: split-tool-${{ hashFiles('tools/Split/**') }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        PHAR: ${{ steps.phar.outputs.phar }}
+      run: php -d phar.readonly=0 "$GITHUB_ACTION_PATH/build.php" "$PHAR"

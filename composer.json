@@ -2,7 +2,7 @@
     "name": "dpi/graph",
     "description": "Graph paths behind a pluggable store: the monorepo of the library and its Symfony and Drupal integrations",
     "type": "library",
-    "license": "proprietary",
+    "license": "BSD-3-Clause AND AGPL-3.0-or-later AND GPL-2.0-or-later",
     "require": {
         "php": ">=8.5",
         "psr/cache": "^2 || ^3",
@@ -64,6 +64,11 @@
         "allow-plugins": {
             "php-http/discovery": true,
             "phpstan/extension-installer": true
+        }
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "0.1.x-dev"
         }
     }
 }
