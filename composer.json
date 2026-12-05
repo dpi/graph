@@ -1,0 +1,57 @@
+{
+    "name": "dpi/graph",
+    "description": "Graph paths behind a pluggable store: the monorepo of the library and its Symfony and Drupal integrations",
+    "type": "library",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.5",
+        "psr/cache": "^2 || ^3",
+        "symfony/stopwatch": "^7.4 || ^8.0",
+        "thecodingmachine/safe": "^3.4"
+    },
+    "require-dev": {
+        "brianium/paratest": "^7.8.5",
+        "dpi/namespace-shortener-php-cs-fixer": "^1.0",
+        "friendsofphp/php-cs-fixer": "^3.95.27",
+        "league/flysystem": "^3.30",
+        "league/flysystem-memory": "^3.30",
+        "mikey179/vfsstream": "^1.6.12",
+        "phpstan/extension-installer": "^1.4.3",
+        "phpstan/phpstan": "^2.2.16",
+        "phpstan/phpstan-deprecation-rules": "^2.0.5",
+        "phpstan/phpstan-strict-rules": "^2.0.12",
+        "phpunit/phpunit": "^11.5.56",
+        "thecodingmachine/phpstan-safe-rule": "^1.4.7"
+    },
+    "replace": {
+        "dpi/graph-core": "self.version"
+    },
+    "suggest": {
+        "league/flysystem": "FlysystemFileSystem: a Flysystem v3 file system (an S3 bucket, say) as a scheme of files"
+    },
+    "autoload": {
+        "psr-4": {
+            "Dpi\\Graph\\": "src/Core/"
+        },
+        "exclude-from-classmap": [
+            "**/Tests/"
+        ]
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Dpi\\Graph\\Tests\\": "src/Core/Tests/"
+        }
+    },
+    "minimum-stability": "beta",
+    "prefer-stable": true,
+    "config": {
+        "sort-packages": true,
+        "platform": {
+            "php": "8.5.0"
+        },
+        "allow-plugins": {
+            "php-http/discovery": true,
+            "phpstan/extension-installer": true
+        }
+    }
+}

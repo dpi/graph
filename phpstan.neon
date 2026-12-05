@@ -1,0 +1,10 @@
+parameters:
+	level: 9
+	phpVersion: 80500
+	paths:
+		- ./src
+	reportUnmatchedIgnoredErrors: true
+	ignoreErrors:
+		-
+			identifier: theCodingMachineSafe.function
+			message: '#^Function (preg_match|preg_match_all|hrtime) is unsafe to use\.#'

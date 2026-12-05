@@ -1,0 +1,23 @@
+{
+    "name": "dpi/graph-core",
+    "description": "Nodes, edges, paths, as a directed property graph.",
+    "type": "library",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.5",
+        "psr/cache": "^2 || ^3",
+        "symfony/stopwatch": "^7.4 || ^8.0",
+        "thecodingmachine/safe": "^3.4"
+    },
+    "suggest": {
+        "league/flysystem": "FlysystemFileSystem: a Flysystem v3 file system (an S3 bucket, say) as a scheme of files"
+    },
+    "autoload": {
+        "psr-4": {
+            "Dpi\\Graph\\": ""
+        },
+        "exclude-from-classmap": [
+            "/Tests/"
+        ]
+    }
+}

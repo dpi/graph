@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dpi\Graph\Tests\Filter;
+
+use Dpi\Graph\Filter;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class ConditionTest extends TestCase
+{
+    #[DataProvider('cases')]
+    public function testMatches(Filter\Condition $condition, mixed $actual, bool $expected): void
+    {
+        self::assertSame($expected, $condition->matches($actual));
+    }
+
+    /**
+     * @return iterable<string, array{Filter\Condition, mixed, bool}>
+     */
+    public static function cases(): iterable
+    {
+        yield 'eq true' => [Filter\Condition::eq('open', true), true, true];
+        yield 'eq false' => [Filter\Condition::eq('open', true), false, false];
+        yield 'eq missing' => [Filter\Condition::eq('open', true), null, false];
+        yield 'eq is type strict for bool' => [Filter\Condition::eq('open', true), 1, false];
+        yield 'eq int vs float' => [Filter\Condition::eq('n', 42), 42.0, true];
+        yield 'ne missing passes' => [Filter\Condition::ne('toll', true), null, true];
+        yield 'ne same' => [Filter\Condition::ne('toll', true), true, false];
+        yield 'ne other' => [Filter\Condition::ne('toll', true), false, true];
+        yield 'lt' => [Filter\Condition::lt('km', 60), 42.0, true];
+        yield 'lt equal' => [Filter\Condition::lt('km', 60), 60, false];
+        yield 'lte equal' => [Filter\Condition::lte('km', 60), 60, true];
+        yield 'gt' => [Filter\Condition::gt('km', 60), 72, true];
+        yield 'gte' => [Filter\Condition::gte('km', 60), 59, false];
+        yield 'lt missing' => [Filter\Condition::lt('km', 60), null, false];
+        yield 'lt wrong type' => [Filter\Condition::lt('km', 60), 'abc', false];
+        yield 'gt strings' => [Filter\Condition::gt('name', 'M'), 'Paris', true];
+        yield 'in hit' => [Filter\Condition::in('t', ['a', 'b']), 'b', true];
+        yield 'in miss' => [Filter\Condition::in('t', ['a', 'b']), 'c', false];
+        yield 'in missing' => [Filter\Condition::in('t', ['a']), null, false];
+    }
+
+    public function testInvalidPropertyName(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        Filter\Condition::eq('a`) DETACH DELETE n //', 1);
+    }
+
+    public function testInEmptyList(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        Filter\Condition::in('t', []);
+    }
+}

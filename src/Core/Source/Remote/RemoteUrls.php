@@ -1,0 +1,66 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dpi\Graph\Source\Remote;
+
+/**
+ * Finds the resource a URL points to, such as a YouTube video.
+ *
+ * Each provider is asked in order (YouTube and Vimeo by default), and the
+ * first one that recognises the URL gives the resource. So
+ * `https://youtu.be/ID?si=…` and `https://m.youtube.com/watch?v=ID&t=42` give
+ * the same video, with one canonical URL. Only the URL is read: no network
+ * request is made.
+ *
+ * providerResource() returns null when no provider recognises the URL. resource() falls
+ * back to treating the URL as a plain web page.
+ */
+final readonly class RemoteUrls
+{
+    /**
+     * @var list<RemoteProviderInterface>
+     */
+    private array $providers;
+
+    private Web $web;
+
+    public function __construct(RemoteProviderInterface ...$providers)
+    {
+        $this->providers = [] === $providers ? [new YouTube(), new Vimeo()] : array_values($providers);
+        $this->web = new Web();
+    }
+
+    /**
+     * The resource at $url, when a provider recognises the URL.
+     *
+     * Null for other URLs, and for non-http(s) values.
+     */
+    public function providerResource(string $url): ?RemoteResource
+    {
+        $parsed = RemoteUrl::parse($url);
+        if (null === $parsed) {
+            return null;
+        }
+        foreach ($this->providers as $provider) {
+            $resource = $provider->resource($parsed);
+            if (null !== $resource) {
+                return $resource;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The resource at $url: a provider resource, or else the page (Web).
+     *
+     * Null for non-http(s) values.
+     */
+    public function resource(string $url): ?RemoteResource
+    {
+        $parsed = RemoteUrl::parse($url);
+
+        return null === $parsed ? null : ($this->providerResource($url) ?? $this->web->resource($parsed));
+    }
+}
