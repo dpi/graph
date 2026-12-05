@@ -12,10 +12,15 @@
     <php>
         <ini name="error_reporting" value="-1"/>
         <ini name="display_errors" value="1"/>
+        <!-- doctrine/deprecations is silent unless told to trigger E_USER_DEPRECATED -->
+        <server name="DOCTRINE_DEPRECATIONS" value="trigger" force="true"/>
     </php>
     <testsuites>
         <testsuite name="core">
             <directory>src/Core/Tests</directory>
+        </testsuite>
+        <testsuite name="adapters">
+            <directory>src/Core/Adapter/Bridge/*/Tests</directory>
         </testsuite>
     </testsuites>
     <source ignoreSuppressionOfDeprecations="true">
@@ -24,6 +29,7 @@
         </include>
         <exclude>
             <directory>src/*/Tests</directory>
+            <directory>src/Core/Adapter/Bridge/*/Tests</directory>
         </exclude>
     </source>
 </phpunit>

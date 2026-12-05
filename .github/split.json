@@ -8,6 +8,9 @@
                     "src/Core::Adapter",
                     "src/Core/Adapter:Adapter:Bridge"
                 ]
+            },
+            "src/Core/Adapter/Bridge/Doctrine": {
+                "repo": "dpi/graph-sql-adapter"
             }
         }
     }

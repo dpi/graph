@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace Dpi\Graph\Tests\Sync;
 
+use Doctrine\DBAL\DriverManager;
+use Dpi\Graph\Adapter\Bridge\Doctrine;
+use Dpi\Graph\AdapterGraphStore;
 use Dpi\Graph\Id;
 use Dpi\Graph\Node;
 use Dpi\Graph\Props;
+use Dpi\Graph\Source;
 use Dpi\Graph\Sync;
 use Dpi\Graph\Tests;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -123,6 +127,48 @@ final class ManifestsTest extends TestCase
     }
 
     /**
+     * Loading the source gives the same graph as applying the plan of each
+     * manifest, one after another.
+     */
+    public function testLoad(): void
+    {
+        $manifests = [$this->article('A', 'T'), $this->article('T', 'A'), $this->article('B', 'A')];
+        $source = new class($manifests) implements Sync\ManifestSourceInterface {
+            use Sync\FromManifests;
+
+            /**
+             * @param list<Sync\Manifest> $list
+             */
+            public function __construct(
+                private readonly array $list,
+            ) {
+            }
+
+            public function manifests(): iterable
+            {
+                return $this->list;
+            }
+
+            public function nodeCount(): int
+            {
+                return count($this->list);
+            }
+        };
+
+        $loaded = self::graph();
+        Source\GraphSourceLoader::load($source, $loaded);
+        $planned = self::graph();
+        // twice: the second time, no edge is skipped
+        foreach ([...$manifests, ...$manifests] as $manifest) {
+            Sync\Plan::between(Sync\Snapshot::read($planned, $manifest), $manifest)->apply($planned);
+        }
+
+        self::assertEquals(Node\Nodes::of($loaded->nodes())->toArray(), Node\Nodes::of($planned->nodes())->toArray());
+        self::assertEqualsCanonicalizing(iterator_to_array($loaded->edges(), false), iterator_to_array($planned->edges(), false));
+        self::assertTrue($source->has(Id\NodeId::of('url:B')));
+    }
+
+    /**
      * An article node, the article URL that leads to the node, and a reference
      * to another article.
      */
@@ -135,5 +181,13 @@ final class ManifestsTest extends TestCase
         $manifest->addEdge(Id\NodeId::of($id), Id\NodeId::of($to), ['field' => 'ref']);
 
         return $manifest;
+    }
+
+    private static function graph(): AdapterGraphStore
+    {
+        $graph = new AdapterGraphStore(new Doctrine\SqlAdapter(DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true])));
+        $graph->ensureSchema();
+
+        return $graph;
     }
 }

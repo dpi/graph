@@ -18,7 +18,7 @@ on:
 
 jobs:
   backends:
-    name: Tests (PHP ${{ matrix.php }})
+    name: Tests on SQLite, MariaDB and PostgreSQL (PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -31,6 +31,15 @@ jobs:
       - run: docker compose up -d --build --wait
       - name: Not backend-specific
         run: docker compose exec -T php docker/test-all.sh common
+      - name: SQLite
+        if: ${{ !cancelled() }}
+        run: docker compose exec -T php docker/test-all.sh sqlite
+      - name: MariaDB
+        if: ${{ !cancelled() }}
+        run: docker compose exec -T php docker/test-all.sh mariadb
+      - name: PostgreSQL
+        if: ${{ !cancelled() }}
+        run: docker compose exec -T php docker/test-all.sh postgres
 
   static:
     name: phpstan and php-cs-fixer

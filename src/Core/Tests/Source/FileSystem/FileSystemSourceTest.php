@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Dpi\Graph\Tests\Source\FileSystem;
 
+use Doctrine\DBAL\DriverManager;
+use Dpi\Graph\Adapter\Bridge\Doctrine;
+use Dpi\Graph\AdapterGraphStore;
 use Dpi\Graph\Id;
 use Dpi\Graph\Node;
 use Dpi\Graph\Props;
@@ -164,6 +167,28 @@ final class FileSystemSourceTest extends TestCase
             new Source\FileSystem\LocalFileSystem('uploads', vfsStream::url('root/uploads'), new Source\FileSystem\FileIds('salt')),
             new Source\FileSystem\LocalFileSystem('uploads', vfsStream::url('root/storage'), new Source\FileSystem\FileIds('salt')),
         );
+    }
+
+    /**
+     * A file node read back from the store has the file's uri again.
+     */
+    public function testStoredNode(): void
+    {
+        $graph = new AdapterGraphStore(new Doctrine\SqlAdapter(DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true])));
+        $graph->ensureSchema();
+        Source\GraphSourceLoader::load(new Source\FileSystem\FileSystemSource($this->fileSystems()), $graph);
+
+        $stored = [];
+        foreach ($graph->nodes() as $node => $props) {
+            $stored[] = Source\FileSystem\LocalFileNode::fromStored($node->id(), $props);
+        }
+        $uris = array_map(static fn (Source\FileSystem\LocalFileNode $node): string => (string) $node->uri(), $stored);
+        sort($uris);
+
+        self::assertSame(['storage://hero.jpg', 'uploads://2026/10/report.pdf', 'uploads://hero.jpg'], $uris);
+        foreach ($stored as $node) {
+            self::assertSame($this->fileSystems()->node($node->uri())?->id(), $node->id());
+        }
     }
 
     public function testStoredNodeUri(): void

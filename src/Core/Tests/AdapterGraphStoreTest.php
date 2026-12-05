@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Dpi\Graph\Tests;
 
+use Doctrine\DBAL\DriverManager;
 use Dpi\Graph\Adapter;
+use Dpi\Graph\Adapter\Bridge\Doctrine;
 use Dpi\Graph\AdapterGraphStore;
 use Dpi\Graph\Algorithm;
 use Dpi\Graph\Filter;
@@ -38,6 +40,38 @@ final class AdapterGraphStoreTest extends TestCase
         self::assertInstanceOf(GraphStoreInterface::class, $this->store);
         self::assertTrue((new \ReflectionClass(AdapterGraphStore::class))->isFinal());
         self::assertInstanceOf(Adapter\GraphAdapterInterface::class, $this->adapter);
+    }
+
+    /**
+     * Search results and saved paths have the connection name of the store.
+     */
+    public function testSearchConnection(): void
+    {
+        $store = new AdapterGraphStore(new Doctrine\SqlAdapter(DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true])), 'main');
+        $store->ensureSchema();
+        $store->upsertNode(Id\NodeId::of('a'));
+        $store->upsertNode(Id\NodeId::of('b'));
+        $store->connect(Id\NodeId::of('a'), Id\NodeId::of('b'), Props\EdgeProps::of(['w' => 1]));
+        $store->savePath(Id\PathId::of('p'), Id\NodeId::list(['a', 'b']));
+
+        self::assertSame('main', $store->algorithm(Algorithm\FewestHops\FewestHops::class)->find(new Algorithm\FewestHops\FewestHopsQuery(
+            from: Id\NodeId::of('a'),
+            to: Id\NodeId::of('b'),
+        ))?->connection);
+        self::assertSame(['main'], array_map(static fn (Traversal\Path $path): ?string => $path->connection, $store->algorithm(Algorithm\CheapestPaths\CheapestPaths::class)->find(new Algorithm\CheapestPaths\CheapestPathsQuery(
+            from: Id\NodeId::of('a'),
+            to: Id\NodeId::of('b'),
+            weightProp: 'w',
+        ))));
+        self::assertSame('main', $store->algorithm(Algorithm\Reachable\Reachable::class)->find(new Algorithm\Reachable\ReachableQuery(
+            from: Id\NodeId::of('a'),
+        ))->connection);
+        self::assertSame('main', $store->loadPath(Id\PathId::of('p'))?->connection);
+        self::assertSame('main', $store->withNamespace(null)->connection);
+
+        self::assertNull((new AdapterGraphStore($this->adapter))->algorithm(Algorithm\Reachable\Reachable::class)->find(new Algorithm\Reachable\ReachableQuery(
+            from: Id\NodeId::of('a'),
+        ))->connection);
     }
 
     public function testWrites(): void
