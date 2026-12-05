@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Dpi\Graph\Source\FileSystem;
 
+use Symfony\Component\Filesystem\Path;
+use Symfony\Component\Finder\Finder;
+use Symfony\Component\Finder\SplFileInfo;
+
 /**
  * A directory on a local disk as one scheme, such as `uploads`.
  *
@@ -45,27 +49,23 @@ final readonly class LocalFileSystem implements FileSystemInterface
         if (!is_dir($this->root)) {
             return;
         }
-        $files = new \RecursiveIteratorIterator(
-            new \RecursiveCallbackFilterIterator(
-                new \RecursiveDirectoryIterator($this->root, \FilesystemIterator::SKIP_DOTS),
-                // Skip directories that the filter does not enter.
-                fn (\SplFileInfo $file): bool => $file->isDir() ? $this->filter->enters($this->path($file)) : $this->filter->includes($this->path($file)),
-            ),
-            \RecursiveIteratorIterator::LEAVES_ONLY,
-            \RecursiveIteratorIterator::CATCH_GET_CHILD,
-        );
+        $files = Finder::create()
+            ->files()
+            ->in($this->root)
+            ->ignoreDotFiles(false)
+            ->ignoreVCS(false)
+            ->ignoreUnreadableDirs()
+            // Prune directories that the filter does not enter.
+            ->filter(fn (SplFileInfo $file): bool => $file->isDir() ? $this->filter->enters(self::path($file)) : $this->filter->includes(self::path($file)), prune: true);
         foreach ($files as $file) {
-            \assert($file instanceof \SplFileInfo);
-            if ($file->isFile()) {
-                yield new FileInfo(new FileUri($this->scheme, $this->path($file)), (int) $file->getSize(), (int) $file->getMTime());
-            }
+            yield new FileInfo(new FileUri($this->scheme, self::path($file)), (int) $file->getSize(), (int) $file->getMTime());
         }
     }
 
     public function file(FileUri $uri): ?FileInfo
     {
         $this->check($uri);
-        $file = new \SplFileInfo($this->root . '/' . $uri->path);
+        $file = new \SplFileInfo(Path::join($this->root, $uri->path));
 
         return $file->isFile() && $this->filter->includes($uri->path) ? new FileInfo($uri, (int) $file->getSize(), (int) $file->getMTime()) : null;
     }
@@ -78,12 +78,12 @@ final readonly class LocalFileSystem implements FileSystemInterface
     }
 
     /**
-     * The path of a listed file, relative to the root, with `/` between
+     * Gets the path of a listed file, relative to the root, with `/` between
      * segments.
      */
-    private function path(\SplFileInfo $file): string
+    private static function path(SplFileInfo $file): string
     {
-        return str_replace('\\', '/', substr($file->getPathname(), strlen($this->root) + 1));
+        return Path::normalize($file->getRelativePathname());
     }
 
     private function check(FileUri $uri): void

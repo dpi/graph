@@ -49,8 +49,8 @@ final class AdapterGraphStoreTest extends TestCase
     {
         $store = new AdapterGraphStore(new Doctrine\SqlAdapter(DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true])), 'main');
         $store->ensureSchema();
-        $store->upsertNode(Id\NodeId::of('a'));
-        $store->upsertNode(Id\NodeId::of('b'));
+        $store->upsertNode(Id\NodeId::of('a'), Props\NodeProps::of());
+        $store->upsertNode(Id\NodeId::of('b'), Props\NodeProps::of());
         $store->connect(Id\NodeId::of('a'), Id\NodeId::of('b'), Props\EdgeProps::of(['w' => 1]));
         $store->savePath(Id\PathId::of('p'), Id\NodeId::list(['a', 'b']));
 
@@ -85,17 +85,17 @@ final class AdapterGraphStoreTest extends TestCase
 
     public function testArrayProps(): void
     {
-        $this->store->upsertNode(Id\NodeId::of('A'), ['n' => 1]);
+        $this->store->upsertNode(Id\NodeId::of('A'), Props\NodeProps::of(['n' => 1]));
         self::assertSame(['id' => 'A', 'props' => ['n' => 1]], $this->adapter->last());
 
-        $this->store->connect(Id\NodeId::of('A'), Id\NodeId::of('B'), ['w' => 2.5]);
+        $this->store->connect(Id\NodeId::of('A'), Id\NodeId::of('B'), Props\EdgeProps::of(['w' => 2.5]));
         self::assertSame(['from' => 'A', 'to' => 'B', 'props' => ['w' => 2.5]], $this->adapter->last());
 
-        $this->store->savePath(Id\PathId::of('p'), Id\NodeId::list(['A', 'B']), ['name' => 'P']);
+        $this->store->savePath(Id\PathId::of('p'), Id\NodeId::list(['A', 'B']), Props\Props::of(['name' => 'P']));
         self::assertSame(['name' => 'P'], $this->adapter->last()['props']);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->store->connect(Id\NodeId::of('A'), Id\NodeId::of('B'), ['from' => 'x']);
+        $this->store->connect(Id\NodeId::of('A'), Id\NodeId::of('B'), Props\EdgeProps::of(['from' => 'x']));
     }
 
     public function testDeletes(): void

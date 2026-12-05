@@ -22,7 +22,11 @@ use Dpi\Graph\Source;
  * The contract tests depend on the network layout, so change the network and
  * the tests together. Each test question has exactly one answer, never a tie.
  */
-#[AsGraphSource('demo', 'Demo data', 'A small road network between European cities, for trying a connection out.')]
+#[AsGraphSource(
+    name: 'demo',
+    label: 'Demo data',
+    description: 'A small road network between European cities, for trying a connection out.',
+)]
 final class DemoData implements GraphSourceInterface
 {
     /**

@@ -8,6 +8,7 @@ use Dpi\Graph\Adapter;
 use Dpi\Graph\AdapterGraphStore;
 use Dpi\Graph\Algorithm;
 use Dpi\Graph\Id;
+use Dpi\Graph\Props;
 use Dpi\Graph\Source;
 use Dpi\Graph\Support;
 use Dpi\Graph\Tests;
@@ -155,7 +156,7 @@ final class FileAdapterTest extends Tests\Contract\AbstractGraphAdapterContract
             from: Id\NodeId::of('ROM'),
             to: Id\NodeId::of('LON'),
         )));
-        $this->store->connect(Id\NodeId::of('ROM'), Id\NodeId::of('LON'));
+        $this->store->connect(Id\NodeId::of('ROM'), Id\NodeId::of('LON'), Props\EdgeProps::of());
 
         self::assertSame(Id\NodeId::list(['ROM', 'LON']), $this->store->algorithm(Algorithm\FewestHops\FewestHops::class)->find(new Algorithm\FewestHops\FewestHopsQuery(
             from: Id\NodeId::of('ROM'),

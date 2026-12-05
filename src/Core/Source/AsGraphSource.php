@@ -8,7 +8,7 @@ namespace Dpi\Graph\Source;
  * A graph source.
  *
  * An optional label and description describe the source in a UI:
- * `#[AsGraphSource('menus', 'Menus', '...')]`.
+ * `#[AsGraphSource(name: 'menus', label: 'Menus', description: '...')]`.
  */
 #[\Attribute(\Attribute::TARGET_CLASS)]
 final readonly class AsGraphSource

@@ -9,6 +9,7 @@ use Dpi\Graph\AdapterGraphStore;
 use Dpi\Graph\GraphStoreInterface;
 use Dpi\Graph\Id;
 use Dpi\Graph\Node;
+use Dpi\Graph\Props;
 use Dpi\Graph\Sync;
 use Dpi\Graph\Tests;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -78,9 +79,9 @@ final class SnapshotTest extends TestCase
 
     public function testManifestNodes(): void
     {
-        $this->store->upsertNode(Id\NodeId::of('X'), ['origins' => ['Z']]);
-        $this->store->upsertNode(Id\NodeId::of('W'));
-        $this->store->connect(Id\NodeId::of('X'), Id\NodeId::of('W'));
+        $this->store->upsertNode(Id\NodeId::of('X'), Props\NodeProps::of(['origins' => ['Z']]));
+        $this->store->upsertNode(Id\NodeId::of('W'), Props\NodeProps::of());
+        $this->store->connect(Id\NodeId::of('X'), Id\NodeId::of('W'), Props\EdgeProps::of());
 
         $snapshot = Sync\Snapshot::read($this->store, self::manifest('A', ['A', 'X', 'N']));
 
@@ -92,12 +93,12 @@ final class SnapshotTest extends TestCase
 
     public function testManifestEdges(): void
     {
-        $this->store->upsertNode(Id\NodeId::of('X'));
-        $this->store->upsertNode(Id\NodeId::of('Y'), ['origins' => ['Z']]);
-        $this->store->connect(Id\NodeId::of('X'), Id\NodeId::of('Y'), ['origins' => ['Z']]);
+        $this->store->upsertNode(Id\NodeId::of('X'), Props\NodeProps::of());
+        $this->store->upsertNode(Id\NodeId::of('Y'), Props\NodeProps::of(['origins' => ['Z']]));
+        $this->store->connect(Id\NodeId::of('X'), Id\NodeId::of('Y'), Props\EdgeProps::of(['origins' => ['Z']]));
         $manifest = self::manifest('A', ['A']);
-        $manifest->addEdge(Id\NodeId::of('X'), Id\NodeId::of('Y'));
-        $manifest->addEdge(Id\NodeId::of('A'), Id\NodeId::of('GONE'));
+        $manifest->addEdge(Id\NodeId::of('X'), Id\NodeId::of('Y'), Props\EdgeProps::of());
+        $manifest->addEdge(Id\NodeId::of('A'), Id\NodeId::of('GONE'), Props\EdgeProps::of());
 
         $snapshot = Sync\Snapshot::read($this->store, $manifest);
 
@@ -117,10 +118,10 @@ final class SnapshotTest extends TestCase
     private function origin(): void
     {
         foreach (['A' => ['A'], 'B' => ['A'], 'C' => ['A'], 'P' => ['A'], 'D' => ['Z'], 'E' => ['Z'], 'F' => ['A']] as $id => $origins) {
-            $this->store->upsertNode(Id\NodeId::of($id), 'B' === $id ? ['n' => 1, 'origins' => $origins] : ['origins' => $origins]);
+            $this->store->upsertNode(Id\NodeId::of($id), Props\NodeProps::of('B' === $id ? ['n' => 1, 'origins' => $origins] : ['origins' => $origins]));
         }
         foreach ([['A', 'B', 'A'], ['B', 'C', 'A'], ['P', 'A', 'A'], ['C', 'D', 'A'], ['B', 'E', 'Z'], ['D', 'F', 'A']] as [$from, $to, $origin]) {
-            $this->store->connect(Id\NodeId::of($from), Id\NodeId::of($to), ['origins' => [$origin]]);
+            $this->store->connect(Id\NodeId::of($from), Id\NodeId::of($to), Props\EdgeProps::of(['origins' => [$origin]]));
         }
     }
 
@@ -131,7 +132,7 @@ final class SnapshotTest extends TestCase
     {
         $manifest = new Sync\Manifest(Id\NodeId::of($origin));
         foreach ($nodes as $id) {
-            $manifest->addNode(new Node\Node(Id\NodeId::of($id)));
+            $manifest->addNode(new Node\Node(Id\NodeId::of($id)), Props\NodeProps::of());
         }
 
         return $manifest;

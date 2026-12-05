@@ -6,6 +6,7 @@ namespace Dpi\Graph\Tests\Sync;
 
 use Dpi\Graph\Id;
 use Dpi\Graph\Node;
+use Dpi\Graph\Props;
 use Dpi\Graph\Sync;
 use Dpi\Graph\Tests;
 use PHPUnit\Framework\Attributes\CoversTrait;
@@ -101,8 +102,8 @@ final class FromManifestsTest extends TestCase
     private static function link(string $id, string $to): Sync\Manifest
     {
         $manifest = new Sync\Manifest(Id\NodeId::of($id));
-        $manifest->addNode(new Node\Node(Id\NodeId::of($id)));
-        $manifest->addEdge(Id\NodeId::of($id), Id\NodeId::of($to), ['field' => 'ref']);
+        $manifest->addNode(new Node\Node(Id\NodeId::of($id)), Props\NodeProps::of());
+        $manifest->addEdge(Id\NodeId::of($id), Id\NodeId::of($to), Props\EdgeProps::of(['field' => 'ref']));
 
         return $manifest;
     }

@@ -11,8 +11,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Every YouTube and Vimeo URL form of a video gives the video and one canonical
- * URL.
+ * Every YouTube and Vimeo URL form gives the video and one canonical URL.
  *
  * Any other page gives the page URL in one standard form.
  */
@@ -160,5 +159,98 @@ final class RemoteUrlsTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
         Source\Remote\RemoteNode::fromStored(Id\NodeId::of('remote:youtube:dQw4w9WgXcQ'), Props\NodeProps::of(['provider' => 'youtube', 'resourceId' => 'other', 'url' => 'https://example.com']));
+    }
+
+    /**
+     * The edge cases that link checkers have met over the years.
+     *
+     * The link checkers are W3C Link Checker, LinkChecker, lychee,
+     * html-proofer, muffet and broken-link-checker.
+     *
+     * Each case is pinned as handled now. Where the handling differs from a
+     * browser or the URL standard, a `Gap:` comment says so. Only reserved
+     * names are used: `example.com`, `.org`, `.net`, `.test`, `.example`,
+     * 192.0.2.0/24 and 2001:db8::/32.
+     *
+     * @return iterable<string, array{0: string, 1: string|null}>
+     */
+    public static function edgeCases(): iterable
+    {
+        yield 'scheme in upper case' => ['HTTP://example.org/x', 'https://example.org/x'];
+        yield 'host in upper case, path keeps its case' => ['https://EXAMPLE.ORG/Path', 'https://example.org/Path'];
+        yield 'a trailing dot on the host' => ['https://example.org./x', 'https://example.org/x'];
+        yield 'user info' => ['https://user:secret@example.org/x', 'https://example.org/x'];
+        yield 'www, once' => ['https://www.www.example.org/x', 'https://www.example.org/x'];
+        yield 'another subdomain is kept' => ['https://www2.example.org/x', 'https://www2.example.org/x'];
+        yield 'an IPv4 address' => ['https://192.0.2.10/x', 'https://192.0.2.10/x'];
+        yield 'an IPv6 address and port' => ['https://[2001:db8::1]:8443/x', 'https://[2001:db8::1]:8443/x'];
+        yield 'an empty query' => ['https://example.org/x?', 'https://example.org/x'];
+        yield 'an empty pair' => ['https://example.org/x?&', 'https://example.org/x'];
+        yield 'repeated keys keep their order' => ['https://example.org/x?b=1&a=2&b=0', 'https://example.org/x?a=2&b=1&b=0'];
+        yield 'a plus in a query is as written' => ['https://example.org/x?q=a+b', 'https://example.org/x?q=a+b'];
+        yield 'tracking keys are lower case' => ['https://example.org/x?UTM_SOURCE=y', 'https://example.org/x?UTM_SOURCE=y'];
+        yield 'other keys are not tracking' => ['https://example.org/x?ref=feed&sessionid=1', 'https://example.org/x?ref=feed&sessionid=1'];
+        yield 'percent encoding, upper case' => ['https://example.org/caf%c3%a9', 'https://example.org/caf%C3%A9'];
+        yield 'unicode, encoded' => ['https://example.org/café', 'https://example.org/caf%C3%A9'];
+        yield 'a space, encoded' => ['https://example.org/a b', 'https://example.org/a%20b'];
+        yield 'an unreserved character, decoded' => ['https://example.org/%7Euser', 'https://example.org/~user'];
+        yield 'a plus in a path, encoded' => ['https://example.org/a+b', 'https://example.org/a%2Bb'];
+        yield 'an encoded slash stays one' => ['https://example.org/a%2Fb', 'https://example.org/a%2Fb'];
+        yield 'empty segments' => ['https://example.org//x', 'https://example.org/x'];
+        // Gap: `;`, `,`, `=` and the other sub-delimiters mean something to a
+        // server, so are encoded.
+        yield 'path parameters' => ['https://example.org/x;jsessionid=ABC', 'https://example.org/x%3Bjsessionid%3DABC'];
+        yield 'commas in a path' => ['https://img.example.net/w_100,h_50/a.jpg', 'https://img.example.net/w_100%2Ch_50/a.jpg'];
+        // Gap: a default port belongs to a scheme. 443 on http, or 80 on https,
+        // is another port.
+        yield 'the https port on http' => ['http://example.org:443/x', 'https://example.org/x'];
+        yield 'the http port on https' => ['https://example.org:80/x', 'https://example.org/x'];
+        // Gap: a hashbang (`#!`) is a page of a single page app, so every
+        // hashbang URL is the home page.
+        yield 'a hashbang' => ['https://app.example.net/#!/reports/7', 'https://app.example.net/'];
+
+        // As a browser reads the URL (the WHATWG URL Standard).
+        yield 'dot segments' => ['https://example.org/a/../b', 'https://example.org/b'];
+        yield 'an internationalised host' => ['https://bücher.example/', 'https://bücher.example/'];
+        yield 'its punycode, the same host' => ['https://xn--bcher-kva.example/', 'https://bücher.example/'];
+        yield 'a backslash for a slash' => ['https://example.org\\x', 'https://example.org/x'];
+        yield 'a newline inside, dropped' => ["https://example.org/ab\ncd", 'https://example.org/abcd'];
+        yield 'one slash after the scheme' => ['https:/example.org/x', 'https://example.org/x'];
+
+        yield 'not http' => ['ftp://files.example.net/x', null];
+        yield 'mail' => ['mailto:info@example.org', null];
+    }
+
+    /**
+     * The page of an external link.
+     */
+    #[DataProvider('edgeCases')]
+    public function testEdgeCase(string $link, ?string $url): void
+    {
+        self::assertSame($url, (new Source\Remote\RemoteUrls())->resource($link)?->url);
+    }
+
+    /**
+     * @return iterable<string, array{0: string, 1: string}>
+     */
+    public static function distinctPages(): iterable
+    {
+        yield 'paths of another case' => ['https://example.org/Path', 'https://example.org/path'];
+        yield 'an encoded slash and a slash' => ['https://example.org/a%2Fb', 'https://example.org/a/b'];
+        yield 'another value' => ['https://example.org/x?page=1', 'https://example.org/x?page=2'];
+        yield 'a subdomain' => ['https://shop.example.org/x', 'https://example.org/x'];
+        yield 'another port' => ['https://example.org:8443/x', 'https://example.org/x'];
+        yield 'index.html' => ['https://example.org/index.html', 'https://example.org/'];
+    }
+
+    /**
+     * Distinct pages are not merged.
+     */
+    #[DataProvider('distinctPages')]
+    public function testDistinctPages(string $a, string $b): void
+    {
+        $urls = new Source\Remote\RemoteUrls();
+
+        self::assertNotSame($urls->resource($a)?->id, $urls->resource($b)?->id);
     }
 }

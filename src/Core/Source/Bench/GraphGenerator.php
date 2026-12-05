@@ -20,7 +20,11 @@ use Random\Randomizer;
  *
  * Each edge comes from a hash of (seed, node, k), so the graph is the same on every run and backend.
  */
-#[Source\AsGraphSource('generated', 'Generated graph', 'A synthetic graph of any size, for benchmarks.')]
+#[Source\AsGraphSource(
+    name: 'generated',
+    label: 'Generated graph',
+    description: 'A synthetic graph of any size, for benchmarks.',
+)]
 final class GraphGenerator implements Source\GraphSourceInterface
 {
     public function __construct(

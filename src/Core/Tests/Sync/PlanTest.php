@@ -130,7 +130,7 @@ final class PlanTest extends TestCase
 
     public function testUnownedNode(): void
     {
-        $this->store->upsertNode(Id\NodeId::of('X'), ['kept' => true]);
+        $this->store->upsertNode(Id\NodeId::of('X'), Props\NodeProps::of(['kept' => true]));
 
         $plan = $this->sync(self::manifest('A', ['A' => [], 'X' => ['title' => 'X']]));
 
@@ -144,9 +144,9 @@ final class PlanTest extends TestCase
     {
         $manifest = self::manifest('A', ['A' => []]);
         $this->sync($manifest);
-        $this->store->upsertNode(Id\NodeId::of('Y'), ['n' => 1]);
-        $this->store->connect(Id\NodeId::of('A'), Id\NodeId::of('Y'));
-        $this->store->connect(Id\NodeId::of('Y'), Id\NodeId::of('A'), ['origins' => ['Z']]);
+        $this->store->upsertNode(Id\NodeId::of('Y'), Props\NodeProps::of(['n' => 1]));
+        $this->store->connect(Id\NodeId::of('A'), Id\NodeId::of('Y'), Props\EdgeProps::of());
+        $this->store->connect(Id\NodeId::of('Y'), Id\NodeId::of('A'), Props\EdgeProps::of(['origins' => ['Z']]));
 
         self::assertTrue($this->sync($manifest)->isEmpty(), 'Nodes and edges without the origin are left alone');
         self::assertEquals(['n' => 1], $this->nodes()['Y']);
@@ -175,7 +175,7 @@ final class PlanTest extends TestCase
 
     public function testSkipped(): void
     {
-        $this->store->upsertNode(Id\NodeId::of('EXISTS'));
+        $this->store->upsertNode(Id\NodeId::of('EXISTS'), Props\NodeProps::of());
 
         $plan = $this->sync(self::manifest('A', ['A' => []], [['A', 'GONE', ['field' => 'ref']], ['A', 'EXISTS']]));
 
@@ -256,10 +256,10 @@ final class PlanTest extends TestCase
     {
         $manifest = new Sync\Manifest(Id\NodeId::of($origin));
         foreach ($nodes as $id => $props) {
-            $manifest->addNode(new Node\Node(Id\NodeId::of($id)), $props);
+            $manifest->addNode(new Node\Node(Id\NodeId::of($id)), Props\NodeProps::of($props));
         }
         foreach ($edges as $edge) {
-            $manifest->addEdge(Id\NodeId::of($edge[0]), Id\NodeId::of($edge[1]), $edge[2] ?? []);
+            $manifest->addEdge(Id\NodeId::of($edge[0]), Id\NodeId::of($edge[1]), Props\EdgeProps::of($edge[2] ?? []));
         }
 
         return $manifest;

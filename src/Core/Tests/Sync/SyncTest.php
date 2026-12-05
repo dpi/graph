@@ -56,7 +56,7 @@ final class SyncTest extends TestCase
      */
     public function testNoChange(): void
     {
-        $this->graph->upsertNode(Id\NodeId::of('T'));
+        $this->graph->upsertNode(Id\NodeId::of('T'), Props\NodeProps::of());
         $this->sync($this->article(['label' => 'Hello']));
 
         $again = Sync\Plan::between(Sync\Snapshot::read($this->graph, $this->article(['label' => 'Hello'])), $this->article(['label' => 'Hello']));
@@ -70,7 +70,7 @@ final class SyncTest extends TestCase
      */
     public function testSnapshotManifest(): void
     {
-        $this->graph->upsertNode(Id\NodeId::of('T'));
+        $this->graph->upsertNode(Id\NodeId::of('T'), Props\NodeProps::of());
         $wanted = $this->article(['label' => 'Hello']);
         $this->sync($wanted);
 
@@ -85,7 +85,7 @@ final class SyncTest extends TestCase
      */
     public function testRemovedProperty(): void
     {
-        $this->graph->upsertNode(Id\NodeId::of('T'));
+        $this->graph->upsertNode(Id\NodeId::of('T'), Props\NodeProps::of());
         $this->graph->upsertNode(Id\NodeId::of('Y'), Props\NodeProps::of(['origins' => ['Y']]));
         $this->sync($this->article(['label' => 'Hello', 'published_fr' => true]));
         // an edge into A from another origin
@@ -128,9 +128,9 @@ final class SyncTest extends TestCase
     {
         foreach (['A', 'B'] as $origin) {
             $wanted = new Sync\Manifest(Id\NodeId::of($origin));
-            $wanted->addNode(new Node\Node(Id\NodeId::of($origin)));
-            $wanted->addNode(new Node\Node(Id\NodeId::of('remote:video')), ['url' => 'https://example.com/video']);
-            $wanted->addEdge(Id\NodeId::of($origin), Id\NodeId::of('remote:video'), ['field' => 'body']);
+            $wanted->addNode(new Node\Node(Id\NodeId::of($origin)), Props\NodeProps::of());
+            $wanted->addNode(new Node\Node(Id\NodeId::of('remote:video')), Props\NodeProps::of(['url' => 'https://example.com/video']));
+            $wanted->addEdge(Id\NodeId::of($origin), Id\NodeId::of('remote:video'), Props\EdgeProps::of(['field' => 'body']));
             $this->sync($wanted);
         }
         self::assertSame(Id\NodeId::list(['A', 'B']), Sync\Origins::of($this->graph->loadNode(Id\NodeId::of('remote:video'))->props ?? []));
@@ -156,9 +156,9 @@ final class SyncTest extends TestCase
         $this->graph->upsertNode(Id\NodeId::of('file:a'), Props\NodeProps::of(['present' => true, 'size' => 10]));
 
         $wanted = new Sync\Manifest(Id\NodeId::of('A'));
-        $wanted->addNode(new Node\Node(Id\NodeId::of('A')));
-        $wanted->addNode(new Node\Node(Id\NodeId::of('file:a')), ['uri' => 'public://a']);
-        $wanted->addEdge(Id\NodeId::of('A'), Id\NodeId::of('file:a'), ['field' => 'body']);
+        $wanted->addNode(new Node\Node(Id\NodeId::of('A')), Props\NodeProps::of());
+        $wanted->addNode(new Node\Node(Id\NodeId::of('file:a')), Props\NodeProps::of(['uri' => 'public://a']));
+        $wanted->addEdge(Id\NodeId::of('A'), Id\NodeId::of('file:a'), Props\EdgeProps::of(['field' => 'body']));
         $plan = $this->sync($wanted);
 
         self::assertSame([], $plan->nodes(Sync\ChangeType::Update)[0]->removes);
@@ -171,10 +171,10 @@ final class SyncTest extends TestCase
      */
     public function testEdgePropsReplaced(): void
     {
-        $this->graph->upsertNode(Id\NodeId::of('T'));
+        $this->graph->upsertNode(Id\NodeId::of('T'), Props\NodeProps::of());
         $this->sync($this->article(['label' => 'Hello']));
         $wanted = $this->article(['label' => 'Hello']);
-        $wanted->addEdge(Id\NodeId::of('A'), Id\NodeId::of('T'), ['field' => 'other']);
+        $wanted->addEdge(Id\NodeId::of('A'), Id\NodeId::of('T'), Props\EdgeProps::of(['field' => 'other']));
         // a property nothing wants any more
         $this->graph->connect(Id\NodeId::of('A'), Id\NodeId::of('T'), Props\EdgeProps::of(['latest' => true]));
 
@@ -195,7 +195,7 @@ final class SyncTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
 
-        (new Sync\Manifest(Id\NodeId::of('A')))->addNode(new Node\Node(Id\NodeId::of('A')), ['origins' => ['B']]);
+        (new Sync\Manifest(Id\NodeId::of('A')))->addNode(new Node\Node(Id\NodeId::of('A')), Props\NodeProps::of(['origins' => ['B']]));
     }
 
     /**
@@ -207,10 +207,10 @@ final class SyncTest extends TestCase
     private function article(array $props): Sync\Manifest
     {
         $wanted = new Sync\Manifest(Id\NodeId::of('A'));
-        $wanted->addNode(new Node\Node(Id\NodeId::of('A')), $props);
-        $wanted->addNode(new Node\Node(Id\NodeId::of('url:a')), ['url' => 'https://example.com/a']);
-        $wanted->addEdge(Id\NodeId::of('url:a'), Id\NodeId::of('A'), ['field' => 'canonical']);
-        $wanted->addEdge(Id\NodeId::of('A'), Id\NodeId::of('T'), ['field' => 'ref']);
+        $wanted->addNode(new Node\Node(Id\NodeId::of('A')), Props\NodeProps::of($props));
+        $wanted->addNode(new Node\Node(Id\NodeId::of('url:a')), Props\NodeProps::of(['url' => 'https://example.com/a']));
+        $wanted->addEdge(Id\NodeId::of('url:a'), Id\NodeId::of('A'), Props\EdgeProps::of(['field' => 'canonical']));
+        $wanted->addEdge(Id\NodeId::of('A'), Id\NodeId::of('T'), Props\EdgeProps::of(['field' => 'ref']));
 
         return $wanted;
     }

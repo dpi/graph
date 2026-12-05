@@ -1,6 +1,7 @@
 parameters:
 	level: 9
 	phpVersion: 80500
+	treatPhpDocTypesAsCertain: false
 	paths:
 		- ./src
 		- ./bench

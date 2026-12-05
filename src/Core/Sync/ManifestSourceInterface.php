@@ -25,7 +25,7 @@ interface ManifestSourceInterface extends Source\GraphSourceInterface
     public function manifests(): iterable;
 
     /**
-     * How to combine the properties of a node or edge with several origins.
+     * Strategy for combining the properties of a node or edge with several origins.
      */
     public function propsMerge(): PropsMergeInterface;
 }

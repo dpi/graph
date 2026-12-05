@@ -51,9 +51,9 @@ final class ManifestsTest extends TestCase
     {
         $video = static function (string $origin, array $props): Sync\Manifest {
             $manifest = new Sync\Manifest(Id\NodeId::of($origin));
-            $manifest->addNode(new Node\Node(Id\NodeId::of($origin)));
-            $manifest->addNode(new Node\Node(Id\NodeId::of('video')), $props);
-            $manifest->addEdge(Id\NodeId::of($origin), Id\NodeId::of('video'), ['field' => 'body']);
+            $manifest->addNode(new Node\Node(Id\NodeId::of($origin)), Props\NodeProps::of());
+            $manifest->addNode(new Node\Node(Id\NodeId::of('video')), Props\NodeProps::of($props));
+            $manifest->addEdge(Id\NodeId::of($origin), Id\NodeId::of('video'), Props\EdgeProps::of(['field' => 'body']));
 
             return $manifest;
         };
@@ -77,7 +77,7 @@ final class ManifestsTest extends TestCase
     {
         $menu = static function (): Sync\Manifest {
             $manifest = new Sync\Manifest(Id\NodeId::of('menu'));
-            $manifest->addNode(new Node\Node(Id\NodeId::of('menu')), ['label' => 'Main']);
+            $manifest->addNode(new Node\Node(Id\NodeId::of('menu')), Props\NodeProps::of(['label' => 'Main']));
 
             return $manifest;
         };
@@ -93,9 +93,9 @@ final class ManifestsTest extends TestCase
     {
         $edge = static function (string $origin, string $field): Sync\Manifest {
             $manifest = new Sync\Manifest(Id\NodeId::of($origin));
-            $manifest->addNode(new Node\Node(Id\NodeId::of('old')));
-            $manifest->addNode(new Node\Node(Id\NodeId::of('new')));
-            $manifest->addEdge(Id\NodeId::of('old'), Id\NodeId::of('new'), ['field' => $field]);
+            $manifest->addNode(new Node\Node(Id\NodeId::of('old')), Props\NodeProps::of());
+            $manifest->addNode(new Node\Node(Id\NodeId::of('new')), Props\NodeProps::of());
+            $manifest->addEdge(Id\NodeId::of('old'), Id\NodeId::of('new'), Props\EdgeProps::of(['field' => $field]));
 
             return $manifest;
         };
@@ -175,10 +175,10 @@ final class ManifestsTest extends TestCase
     private function article(string $id, string $to): Sync\Manifest
     {
         $manifest = new Sync\Manifest(Id\NodeId::of($id));
-        $manifest->addNode(new Node\Node(Id\NodeId::of($id)), ['label' => $id]);
-        $manifest->addNode(new Node\Node(Id\NodeId::of('url:' . $id)), ['url' => '/' . $id]);
-        $manifest->addEdge(Id\NodeId::of('url:' . $id), Id\NodeId::of($id), ['field' => 'canonical']);
-        $manifest->addEdge(Id\NodeId::of($id), Id\NodeId::of($to), ['field' => 'ref']);
+        $manifest->addNode(new Node\Node(Id\NodeId::of($id)), Props\NodeProps::of(['label' => $id]));
+        $manifest->addNode(new Node\Node(Id\NodeId::of('url:' . $id)), Props\NodeProps::of(['url' => '/' . $id]));
+        $manifest->addEdge(Id\NodeId::of('url:' . $id), Id\NodeId::of($id), Props\EdgeProps::of(['field' => 'canonical']));
+        $manifest->addEdge(Id\NodeId::of($id), Id\NodeId::of($to), Props\EdgeProps::of(['field' => 'ref']));
 
         return $manifest;
     }

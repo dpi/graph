@@ -163,7 +163,7 @@ abstract class AbstractGraphAdapterContract extends TestCase
         $other->drop();
         $other->ensureSchema();
         try {
-            $other->upsertNode($lon, ['name' => 'London']);
+            $other->upsertNode($lon, Props\NodeProps::of(['name' => 'London']));
             self::assertInstanceOf(Tests\Fixture\CityProps::class, $other->loadNode($lon)?->props, 'Another namespace keeps the props factory');
         } finally {
             $other->drop();
@@ -254,7 +254,7 @@ abstract class AbstractGraphAdapterContract extends TestCase
                 to: Id\NodeId::of('LON'),
                 maxHops: 0,
             )));
-            $b->upsertNode(Id\NodeId::of('LON'));
+            $b->upsertNode(Id\NodeId::of('LON'), Props\NodeProps::of());
             self::assertSame(Id\NodeId::list(['LON']), $b->algorithm(Algorithm\FewestHops\FewestHops::class)->find(new Algorithm\FewestHops\FewestHopsQuery(
                 from: Id\NodeId::of('LON'),
                 to: Id\NodeId::of('LON'),
@@ -452,13 +452,13 @@ abstract class AbstractGraphAdapterContract extends TestCase
         $this->store->upsertNode(Id\NodeId::of('LON'), Props\NodeProps::of(['id' => 'LON', 'name' => 'London again']));
         self::assertEqualsCanonicalizing(['country' => 'GB', 'name' => 'London again', 'population' => 8900000], $this->store->loadNode(Id\NodeId::of('LON'))?->props->toArray());
         $this->store->upsertNode(Id\NodeId::of('LON', 'uuid'), Props\NodeProps::of(['uuid' => 'LON']));
-        $this->store->upsertNode(Id\NodeId::of('PAR', 'uuid'));
+        $this->store->upsertNode(Id\NodeId::of('PAR', 'uuid'), Props\NodeProps::of());
         self::assertSame(['uuid' => 'LON'], $this->store->loadNode(Id\NodeId::of('LON', 'uuid'))?->props->toArray());
         self::assertSame(['uuid' => 'PAR'], $this->store->loadNode(Id\NodeId::of('PAR', 'uuid'))?->props->toArray());
         self::assertSame(['uuid' => 'PAR'], Node\Nodes::of($this->store->nodes(new Filter\Criteria\NodeCriteria(ids: [Id\NodeId::of('PAR', 'uuid')])))[Id\NodeId::of('PAR', 'uuid')]->toArray());
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->store->upsertNode(Id\NodeId::of('LON', '_qualifiedId'));
+        $this->store->upsertNode(Id\NodeId::of('LON', '_qualifiedId'), Props\NodeProps::of());
     }
 
     final public function testDefaultIdProperty(): void
@@ -481,7 +481,7 @@ abstract class AbstractGraphAdapterContract extends TestCase
         ))?->ids());
 
         $uuids->upsertNode(Id\NodeId::of('X'), Props\NodeProps::of(['name' => 'X by uuid']));
-        $uuids->connect(Id\NodeId::of('LON', 'id'), Id\NodeId::of('X'));
+        $uuids->connect(Id\NodeId::of('LON', 'id'), Id\NodeId::of('X'), Props\EdgeProps::of());
         self::assertSame([Id\NodeId::of('LON', 'id'), Id\NodeId::of('X')], $uuids->algorithm(Algorithm\FewestHops\FewestHops::class)->find(new Algorithm\FewestHops\FewestHopsQuery(
             from: Id\NodeId::of('LON', 'id'),
             to: Id\NodeId::of('X'),
@@ -1104,7 +1104,7 @@ abstract class AbstractGraphAdapterContract extends TestCase
 
     final public function testLoadNodeNoProps(): void
     {
-        $this->store->upsertNode(Id\NodeId::of('BARE'));
+        $this->store->upsertNode(Id\NodeId::of('BARE'), Props\NodeProps::of());
 
         $loaded = $this->store->loadNode(Id\NodeId::of('BARE'));
         self::assertNotNull($loaded);
@@ -1152,7 +1152,7 @@ abstract class AbstractGraphAdapterContract extends TestCase
         self::assertSame([], $this->nodeIds(new Filter\Criteria\NodeCriteria(ids: [])));
         self::assertCount(1, $this->nodeIds(new Filter\Criteria\NodeCriteria(ids: Id\NodeId::list(['LON', 'PAR']), limit: 1)));
 
-        $this->store->upsertNode(Id\NodeId::of('123'));
+        $this->store->upsertNode(Id\NodeId::of('123'), Props\NodeProps::of());
         self::assertSame(['123'], $this->nodeIds(new Filter\Criteria\NodeCriteria(ids: Id\NodeId::list(['123']))));
     }
 
@@ -1434,8 +1434,8 @@ abstract class AbstractGraphAdapterContract extends TestCase
      */
     private function addOddVias(): void
     {
-        $this->store->upsertNode(Id\NodeId::of('NUM'));
-        $this->store->upsertNode(Id\NodeId::of('LIST'));
+        $this->store->upsertNode(Id\NodeId::of('NUM'), Props\NodeProps::of());
+        $this->store->upsertNode(Id\NodeId::of('LIST'), Props\NodeProps::of());
         $this->store->connect(Id\NodeId::of('LON'), Id\NodeId::of('NUM'), Props\EdgeProps::of(['via' => 42]));
         $this->store->connect(Id\NodeId::of('LON'), Id\NodeId::of('LIST'), Props\EdgeProps::of(['via' => ['Gotthard Tunnel']]));
     }
@@ -1475,9 +1475,9 @@ abstract class AbstractGraphAdapterContract extends TestCase
 
     final public function testNoProps(): void
     {
-        $this->store->upsertNode(Id\NodeId::of('NEW'));
-        $this->store->connect(Id\NodeId::of('LON'), Id\NodeId::of('NEW'));
-        $this->store->connect(Id\NodeId::of('LON'), Id\NodeId::of('NEW'));
+        $this->store->upsertNode(Id\NodeId::of('NEW'), Props\NodeProps::of());
+        $this->store->connect(Id\NodeId::of('LON'), Id\NodeId::of('NEW'), Props\EdgeProps::of());
+        $this->store->connect(Id\NodeId::of('LON'), Id\NodeId::of('NEW'), Props\EdgeProps::of());
 
         self::assertSame(1, $this->store->algorithm(Algorithm\FewestHops\FewestHops::class)->find(new Algorithm\FewestHops\FewestHopsQuery(
             from: Id\NodeId::of('LON'),
@@ -1487,9 +1487,9 @@ abstract class AbstractGraphAdapterContract extends TestCase
 
     final public function testIdCaseAndNumeric(): void
     {
-        $this->store->upsertNode(Id\NodeId::of('lon'));
-        $this->store->upsertNode(Id\NodeId::of('123'));
-        $this->store->connect(Id\NodeId::of('lon'), Id\NodeId::of('123'));
+        $this->store->upsertNode(Id\NodeId::of('lon'), Props\NodeProps::of());
+        $this->store->upsertNode(Id\NodeId::of('123'), Props\NodeProps::of());
+        $this->store->connect(Id\NodeId::of('lon'), Id\NodeId::of('123'), Props\EdgeProps::of());
 
         self::assertSame(Id\NodeId::list(['lon', '123']), $this->store->algorithm(Algorithm\FewestHops\FewestHops::class)->find(new Algorithm\FewestHops\FewestHopsQuery(
             from: Id\NodeId::of('lon'),
@@ -1661,7 +1661,7 @@ abstract class AbstractGraphAdapterContract extends TestCase
 
         // a node with the same id is a new node: the old edges are gone, not
         // hidden
-        $this->store->upsertNode(Id\NodeId::of('MUC'));
+        $this->store->upsertNode(Id\NodeId::of('MUC'), Props\NodeProps::of());
         self::assertNull($this->store->algorithm(Algorithm\FewestHops\FewestHops::class)->find(new Algorithm\FewestHops\FewestHopsQuery(
             from: Id\NodeId::of('FRA'),
             to: Id\NodeId::of('MUC'),

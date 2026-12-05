@@ -40,29 +40,23 @@ final class Manifest implements \Countable
     }
 
     /**
-     * @param Props\NodePropsInterface|array<string,mixed> $props
-     *
      * @throws \InvalidArgumentException
      *   on invalid properties, or when the properties have `id` or `origins`
      */
-    public function addNode(Node\NodeInterface $node, Props\NodePropsInterface|array $props = []): void
+    public function addNode(Node\NodeInterface $node, Props\NodePropsInterface $props): void
     {
-        $props = is_array($props) ? Props\NodeProps::of($props) : $props;
         $props->assertNotReserved('id', Origins::PROP);
 
         $this->nodes[$node] = $this->nodes->has($node) ? $this->nodes[$node]->with($props) : $props;
     }
 
     /**
-     * @param Props\EdgePropsInterface|array<string,mixed> $props
-     *
      * @throws \InvalidArgumentException
      *   on invalid properties, or when the properties have `from`, `to` or
      *   `origins`
      */
-    public function addEdge(Id\NodeId $from, Id\NodeId $to, Props\EdgePropsInterface|array $props = []): void
+    public function addEdge(Id\NodeId $from, Id\NodeId $to, Props\EdgePropsInterface $props): void
     {
-        $props = is_array($props) ? Props\EdgeProps::of($props) : $props;
         $props->assertNotReserved(Origins::PROP);
         $id = Edge\Edge::of(new Node\Node($from), new Node\Node($to));
 

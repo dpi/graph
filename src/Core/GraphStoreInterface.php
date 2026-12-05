@@ -7,7 +7,6 @@ namespace Dpi\Graph;
 use Dpi\Graph\Edge\Edges;
 use Dpi\Graph\Node\Nodes;
 use Dpi\Graph\Props\EdgeProps;
-use Dpi\Graph\Props\NodeProps;
 
 interface GraphStoreInterface extends Algorithm\AlgorithmProviderInterface
 {
@@ -25,11 +24,8 @@ interface GraphStoreInterface extends Algorithm\AlgorithmProviderInterface
 
     /**
      * Creates or updates a node.
-     *
-     * @param Props\NodePropsInterface|array<string, mixed> $props
-     *   an array is converted to a NodeProps
      */
-    public function upsertNode(Id\NodeId $id, Props\NodePropsInterface|array $props = []): void;
+    public function upsertNode(Id\NodeId $id, Props\NodePropsInterface $props): void;
 
     /**
      * Loads a node with props, or returns null when the node does not exist.
@@ -71,13 +67,10 @@ interface GraphStoreInterface extends Algorithm\AlgorithmProviderInterface
      *
      * Note: the `from` and `to` props are reserved (EdgeProps::RESERVED).
      *
-     * @param Props\EdgePropsInterface|array<string, mixed> $props
-     *   an array becomes an EdgeProps
-     *
      * @throws \InvalidArgumentException
      *   when either node being connection does not exist
      */
-    public function connect(Id\NodeId $from, Id\NodeId $to, Props\EdgePropsInterface|array $props = []): void;
+    public function connect(Id\NodeId $from, Id\NodeId $to, Props\EdgePropsInterface $props): void;
 
     /**
      * Streams every edge, in no particular order, keyed by the Edge (the joining nodes).
@@ -109,12 +102,12 @@ interface GraphStoreInterface extends Algorithm\AlgorithmProviderInterface
      *
      * @param iterable<Id\NodeId> $nodeIds
      *   at least two ids of existing nodes
-     * @param Props\Props|array<string, mixed> $props
-     *   an array becomes Props
+     * @param Props\Props|null $props
+     *   null for a path without props
      *
      * @throws \InvalidArgumentException
      */
-    public function savePath(Id\PathId $id, iterable $nodeIds, Props\Props|array $props = []): void;
+    public function savePath(Id\PathId $id, iterable $nodeIds, ?Props\Props $props = null): void;
 
     /**
      * Loads a saved path: the path props, plus the current props of the edges between the steps.

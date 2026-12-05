@@ -23,6 +23,15 @@ final class FacetsTest extends TestCase
         self::assertNull((new Source\Facet\Facets())->first());
     }
 
+    public function testOf(): void
+    {
+        $review = self::facet(['type' => 'post', 'category' => 'review'], 'Review');
+        $facets = Source\Facet\Facets::of(self::facet(['type' => 'file'], 'File'), new Source\Facet\Facets($review), self::facet(['type' => 'post'], 'Post'));
+
+        self::assertSame(['File', 'Review', 'Post'], self::labels($facets));
+        self::assertTrue(Source\Facet\Facets::of()->isEmpty());
+    }
+
     public function testMerge(): void
     {
         $facets = new Source\Facet\Facets(

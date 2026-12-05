@@ -20,8 +20,8 @@ final readonly class FileUri implements \Stringable
 
     /**
      * @throws \InvalidArgumentException
-     *   when the scheme is not valid, or the path is empty or climbs above the
-     *   root with `..`
+     *   when the scheme is not valid, or the path is empty, contains a NUL byte
+     *   or climbs above the root with `..`
      */
     public function __construct(
         public string $scheme,
@@ -49,10 +49,15 @@ final readonly class FileUri implements \Stringable
      * trailing `/`, and no empty, `.` or `..` segments.
      *
      * @throws \InvalidArgumentException
-     *   when the path is empty, or climbs above the root with `..`
+     *   when the path is empty, contains a NUL byte, or climbs above the root
+     *   with `..`
      */
     public static function normalise(string $path): string
     {
+        // File system functions reject a path with a NUL byte.
+        if (str_contains($path, "\0")) {
+            throw new \InvalidArgumentException(sprintf('A file path may not contain a NUL byte, got "%s"', addcslashes($path, "\0")));
+        }
         $segments = [];
         foreach (explode('/', str_replace('\\', '/', $path)) as $segment) {
             if ('..' === $segment) {
