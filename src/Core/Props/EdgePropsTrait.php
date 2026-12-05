@@ -17,7 +17,8 @@ trait EdgePropsTrait
     {
         $value = $this->number($key);
 
-        return null !== $value && $value >= 0 && !is_nan($value) ? $value : null;
+        // NAN fails every comparison, so `>= 0` also turns NAN away
+        return null !== $value && $value >= 0 ? $value : null;
     }
 
     /**
