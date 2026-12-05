@@ -26,6 +26,9 @@
             },
             "src/DependencyInjection": {
                 "repo": "dpi/graph-dependency-injection"
+            },
+            "src/Console": {
+                "repo": "dpi/graph-console"
             }
         }
     }

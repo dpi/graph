@@ -72,4 +72,27 @@ final class SourceFinderTest extends TestCase
         $this->expectExceptionMessage('The "tiny" graph source is not a ' . Source\GraphSourceInterface::class);
         DependencyInjection\SourceFinder::find($sources, 'tiny');
     }
+
+    /**
+     * A known source name passes without building the source.
+     */
+    public function testCheck(): void
+    {
+        $sources = new ServiceLocator([
+            'tiny' => static fn (): never => throw new \LogicException('built'),
+        ]);
+
+        self::assertSame('tiny', DependencyInjection\SourceFinder::check($sources, 'tiny'));
+    }
+
+    public function testCheckUnknown(): void
+    {
+        $sources = new ServiceLocator([
+            'tiny' => static fn (): Double\TinySource => new Double\TinySource(),
+        ]);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The graph source must be one of [tiny], got "huge"');
+        DependencyInjection\SourceFinder::check($sources, 'huge');
+    }
 }

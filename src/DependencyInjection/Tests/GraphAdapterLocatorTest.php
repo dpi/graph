@@ -33,4 +33,28 @@ final class GraphAdapterLocatorTest extends TestCase
         $this->expectExceptionMessage('The "a" graph connection is not a ' . Adapter\GraphAdapterInterface::class);
         $locator->get('a');
     }
+
+    public function testNames(): void
+    {
+        $locator = new DependencyInjection\GraphAdapterLocator([
+            'a' => static fn (): Tests\Double\RecordingAdapter => new Tests\Double\RecordingAdapter(),
+            'b' => static fn (): Tests\Double\RecordingAdapter => new Tests\Double\RecordingAdapter(),
+        ]);
+
+        self::assertSame(['a', 'b'], $locator->names());
+    }
+
+    /**
+     * A numeric connection name is returned as a string.
+     */
+    public function testNamesNumeric(): void
+    {
+        // PHP stores the array key '1' as the int 1
+        // @phpstan-ignore argument.type
+        $locator = new DependencyInjection\GraphAdapterLocator([
+            '1' => static fn (): Tests\Double\RecordingAdapter => new Tests\Double\RecordingAdapter(),
+        ]);
+
+        self::assertSame(['1'], $locator->names());
+    }
 }

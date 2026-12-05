@@ -32,4 +32,13 @@ final class GraphAdapterLocator implements ServiceProviderInterface
 
         return $adapter;
     }
+
+    /**
+     * @return list<string>
+     *   the name of each connection
+     */
+    public function names(): array
+    {
+        return array_map(strval(...), array_keys($this->getProvidedServices()));
+    }
 }

@@ -25,6 +25,9 @@
         <testsuite name="dependency-injection">
             <directory>src/DependencyInjection/Tests</directory>
         </testsuite>
+        <testsuite name="console">
+            <directory>src/Console/Tests</directory>
+        </testsuite>
     </testsuites>
     <source ignoreSuppressionOfDeprecations="true">
         <include>
