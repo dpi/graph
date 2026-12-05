@@ -1,8 +1,18 @@
 <?php
 
+/*
+ * This file is part of dpi/graph.
+ *
+ * SPDX-License-Identifier: BSD-3-Clause
+ * License text: https://spdx.org/licenses/BSD-3-Clause.html
+ */
+
 declare(strict_types=1);
 
+use Dpi\Graph\Tools;
 use Dpi\NamespaceShortener\PhpCsFixer\NamespaceImportRootsFixer;
+
+require_once __DIR__ . '/tools/PhpCsFixer/LicenseHeaderFixer.php';
 
 $finder = PhpCsFixer\Finder::create()
   ->in([
@@ -28,7 +38,16 @@ $finder = PhpCsFixer\Finder::create()
 
 return (new PhpCsFixer\Config('Graph'))
     ->setRiskyAllowed(true)
-    ->registerCustomFixers([new NamespaceImportRootsFixer()])
+    ->registerCustomFixers([
+        new NamespaceImportRootsFixer(),
+        new Tools\PhpCsFixer\LicenseHeaderFixer(
+            root: __DIR__,
+            defaultLicense: 'BSD-3-Clause',
+            licenses: [
+                'src/Bridge/Drupal/' => 'AGPL-3.0-or-later',
+            ],
+        ),
+    ])
     ->setFinder($finder)
     ->setRules([
         'Dpi/namespace_import_roots' => [
@@ -38,6 +57,7 @@ return (new PhpCsFixer\Config('Graph'))
                 'Dpi\Graph\Bridge\Drupal as Bridge',
             ],
         ],
+        'Graph/license_header' => true,
         '@Symfony' => true,
         '@Symfony:risky' => true,
         'native_function_invocation' => false,
