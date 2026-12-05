@@ -1,0 +1,31 @@
+services:
+  playwright:
+    container_name: ddev-${DDEV_SITENAME}-playwright
+    image: mcr.microsoft.com/playwright:v1.63.0-noble
+    # Enables pnpm through Corepack, at the version in packageManager of browser/package.json.
+    command: sh -c 'corepack enable pnpm && exec sleep infinity'
+    init: true
+    # Chromium needs more shared memory than Docker's 64MB default.
+    ipc: host
+    working_dir: /work
+    environment:
+      BASE_URL: http://web
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
+      DRUPAL_USER: editor
+      DRUPAL_PASS: editor
+      # The number of browsers at once for the content specs (browser/playwright.config.ts). 6 was fastest on a
+      # 12-CPU machine. More workers only add contention in Drupal. Set PLAYWRIGHT_WORKERS in the environment of
+      # `ddev start`.
+      PLAYWRIGHT_WORKERS: ${PLAYWRIGHT_WORKERS:-6}
+    volumes:
+      - ../browser:/work
+      # Keeps the Linux node_modules out of the host bind mount. CI runs on Linux and sets the volume to
+      # ../browser/node_modules, to install the packages on the runner while the site builds.
+      - ${PLAYWRIGHT_NODE_MODULES:-playwright-node-modules}:/work/node_modules
+      - .:/mnt/ddev_config
+    labels:
+      com.ddev.site-name: ${DDEV_SITENAME}
+      com.ddev.approot: ${DDEV_APPROOT}
+
+volumes:
+  playwright-node-modules:

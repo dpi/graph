@@ -1,0 +1,240 @@
+name: drupal-site
+
+# Runs by hand only (Actions > drupal-site > Run workflow). To run the workflow on changes again, add back:
+#   push:
+#     paths: &paths
+#       - 'src/Core/**'
+#       - 'src/DependencyInjection/**'
+#       - 'src/Console/**'
+#       - 'src/Bridge/Drupal/**'
+#       - 'src/GraphModule/**'
+#       - 'frameworks/drupal/**'
+#       - '.github/workflows/drupal-site.yml'
+#   pull_request:
+#     paths: *paths
+on:
+  workflow_dispatch:
+
+jobs:
+  site:
+    name: site (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.5']
+    env:
+      BUILD_ON_HOST: 1
+      BASE_URL: http://127.0.0.1:8080
+      # The 4 runner CPUs also run PHP and the databases, so fewer browsers run at once than the default of 6.
+      PLAYWRIGHT_WORKERS: 4
+      LIBLBUG_VERSION: 0.19.1
+    defaults:
+      run:
+        working-directory: frameworks/drupal
+    services:
+      db:
+        image: mariadb:10.11
+        env:
+          MARIADB_DATABASE: db
+          MARIADB_USER: db
+          MARIADB_PASSWORD: db
+          MARIADB_ROOT_PASSWORD: root
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s --health-retries 20
+      falkordb:
+        image: falkordb/falkordb:latest
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo '127.0.0.1 db falkordb s3' | sudo tee -a /etc/hosts
+
+      # phpredis for FalkorDB. The PHP built-in server runs on the CLI, so these are the site settings too: OPcache,
+      # upload limits for the photos the suite uploads, and mail discarded (DDEV has Mailpit).
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: redis
+          tools: composer, pie
+          coverage: none
+          ini-values: >-
+            memory_limit=-1, opcache.enable_cli=1, upload_max_filesize=100M, post_max_size=100M,
+            sendmail_path=/bin/true
+
+      # Builds ext-ladybug as .ddev/web-build/Dockerfile.ladybug does (PIE, liblbug linked statically). The extension
+      # is cached per PHP version.
+      - id: ladybug-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/ladybug
+          key: ladybug-php${{ matrix.php }}-liblbug${{ env.LIBLBUG_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+      - name: Build ext-ladybug
+        if: steps.ladybug-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/liblbug" ~/ladybug
+          curl -fsSL "https://github.com/LadybugDB/ladybug/releases/download/v${LIBLBUG_VERSION}/liblbug-static-linux-$(uname -m)-compat.tar.gz" \
+            | tar xz -C "$RUNNER_TEMP/liblbug"
+          # Builds instead of installs. Installing writes to the extension directory, which needs sudo, and PIE does
+          # not use sudo without a terminal. The build stays in the PIE working directory.
+          pie build crazy-goat/ladybug-ext --enable-ladybug-static --with-liblbug="$RUNNER_TEMP/liblbug"
+          cp "$(find ~/.config/pie -path '*/crazy-goat/ladybug-ext/modules/ladybug.so' | head -n 1)" ~/ladybug/
+      - name: Enable ext-ladybug
+        run: |
+          echo "extension=$HOME/ladybug/ladybug.so" | sudo tee "$(php -r 'echo PHP_CONFIG_FILE_SCAN_DIR;')/99-ladybug.ini"
+          php -m | grep -qx ladybug
+
+      - id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ hashFiles('frameworks/drupal/composer.lock') }}
+          restore-keys: composer-
+      - run: composer install --no-interaction --no-progress
+
+      # Restores the site as build.sh --site and --browser leave the site:
+      # - the database.
+      # - the files: uploads, and config/sync, which the installer puts in the files directory.
+      # - the private files (private/).
+      # - settings.php, where the installer writes the database settings and hash salt.
+      #
+      # The cache key covers what builds the site: the Composer packages, the recipe and the modules the recipe
+      # installs, the Playwright suite and its packages, build.sh, and the PHP and MariaDB versions (the db service
+      # image). The graph module only reads the site, so the graph module code is not in the key. The graph is built
+      # afterwards, in every run.
+      - id: site-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/drupal-site
+          key: >-
+            drupal-site-php${{ matrix.php }}-mariadb10.11-${{ hashFiles(
+              'frameworks/drupal/composer.lock',
+              'frameworks/drupal/build.sh',
+              'frameworks/drupal/recipes/graph_dev/**',
+              'frameworks/drupal/web/modules/custom/*/*.info.yml',
+              'src/GraphModule/*.info.yml',
+              'frameworks/drupal/web/sites/default/settings.php',
+              'frameworks/drupal/browser/package.json',
+              'frameworks/drupal/browser/pnpm-lock.yaml',
+              'frameworks/drupal/browser/playwright.config.ts',
+              'frameworks/drupal/browser/lib/**',
+              'frameworks/drupal/browser/tests/**',
+              'frameworks/drupal/browser/fixtures/**'
+            ) }}
+      - name: Restore the site
+        if: steps.site-cache.outputs.cache-hit == 'true'
+        shell: bash
+        run: |
+          cp ~/drupal-site/settings.php web/sites/default/settings.php
+          rm -rf web/sites/default/files private
+          cp -R ~/drupal-site/files web/sites/default/files
+          cp -R ~/drupal-site/private private
+          gunzip -c ~/drupal-site/drupal.sql.gz | docker exec -i ${{ job.services.db.id }} mariadb -udb -pdb db
+      # The bucket of the s3:// scheme stores the headshots, so the bucket is part of the site. RustFS stores the bucket
+      # in ~/drupal-site, so the cache restores the bucket with the rest of the site.
+      #
+      # RustFS is started here instead of as a service, so RustFS starts on the restored data. RustFS runs as the
+      # runner user, so the cache can read the files RustFS writes. The settings match .ddev/docker-compose.s3.yaml.
+      - name: Start RustFS
+        shell: bash
+        run: |
+          mkdir -p ~/drupal-site/s3
+          docker run -d --name s3 --user "$(id -u):$(id -g)" -p 9000:9000 -v ~/drupal-site/s3:/data \
+            -e RUSTFS_ACCESS_KEY=graph -e RUSTFS_SECRET_KEY=graph-secret rustfs/rustfs:1.0.1
+          curl -fsS --retry 30 --retry-all-errors --retry-delay 1 -o /dev/null http://s3:9000/health
+
+      # Installs pnpm at the version in packageManager of package.json, then Node, which caches the pnpm store.
+      - uses: pnpm/action-setup@v4
+        if: steps.site-cache.outputs.cache-hit != 'true'
+        with:
+          package_json_file: frameworks/drupal/browser/package.json
+      - uses: actions/setup-node@v4
+        if: steps.site-cache.outputs.cache-hit != 'true'
+        with:
+          node-version-file: frameworks/drupal/browser/.nvmrc
+          cache: pnpm
+          cache-dependency-path: frameworks/drupal/browser/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        if: steps.site-cache.outputs.cache-hit != 'true'
+        working-directory: frameworks/drupal/browser
+      # Chromium is cached per Playwright version. The Chromium system libraries are installed every time.
+      - uses: actions/cache@v4
+        if: steps.site-cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('frameworks/drupal/browser/pnpm-lock.yaml') }}
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+        if: steps.site-cache.outputs.cache-hit != 'true'
+        working-directory: frameworks/drupal/browser
+
+      - name: Install the site
+        if: steps.site-cache.outputs.cache-hit != 'true'
+        run: ./build.sh --site
+      # Starts several PHP workers, so requests from the browsers are served in parallel.
+      - name: Start the web server
+        if: steps.site-cache.outputs.cache-hit != 'true'
+        working-directory: frameworks/drupal/web
+        run: |
+          PHP_CLI_SERVER_WORKERS=8 nohup php -S 127.0.0.1:8080 .ht.router.php > "$RUNNER_TEMP/php-server.log" 2>&1 &
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 -o /dev/null "$BASE_URL/user/login"
+      - name: Build the content model and the content in the browser
+        if: steps.site-cache.outputs.cache-hit != 'true'
+        run: ./build.sh --browser
+      # Saves the site before the graph is built in the database. Building the graph tests the graph module, so every
+      # run builds the graph. The bucket is already in ~/drupal-site (Start RustFS).
+      - name: Keep the site for the cache
+        if: steps.site-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          mkdir -p ~/drupal-site
+          docker exec ${{ job.services.db.id }} mariadb-dump -udb -pdb db | gzip > ~/drupal-site/drupal.sql.gz
+          cp web/sites/default/settings.php ~/drupal-site/settings.php
+          cp -R web/sites/default/files ~/drupal-site/files
+          cp -R private ~/drupal-site/private
+      - uses: actions/cache/save@v4
+        if: steps.site-cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/drupal-site
+          key: ${{ steps.site-cache.outputs.cache-primary-key }}
+
+      - name: The graph in Drupal's database
+        run: ./build.sh --graph
+
+      - name: The graph on FalkorDB
+        run: vendor/bin/dr graph:load falkordb --reset
+      # Writes the graph as JSON files to var/ (graph_dev.services.yml), for the artifact below.
+      - name: The graph as files
+        run: vendor/bin/dr graph:load file --reset
+      - name: The web server's log
+        if: failure()
+        # The log does not exist when a step before the web server step failed.
+        run: if [ -f "$RUNNER_TEMP/php-server.log" ]; then cat "$RUNNER_TEMP/php-server.log"; fi
+      # Exports the site database (the content, and the graph that `dr graph:load drupal` built in the database) and
+      # the graph files, to inspect what the build made. Runs even when a step above failed, with whatever the build
+      # completed.
+      - name: Export the database and the graph's files
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/export"
+          docker exec ${{ job.services.db.id }} mariadb-dump -udb -pdb db | gzip > "$RUNNER_TEMP/export/drupal.sql.gz"
+          for dir in var/graph; do
+            if [ -d "$dir" ]; then cp -R "$dir" "$RUNNER_TEMP/export/"; fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: graph-php${{ matrix.php }}
+          path: ${{ runner.temp }}/export
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report-php${{ matrix.php }}
+          path: frameworks/drupal/browser/report
+          if-no-files-found: ignore

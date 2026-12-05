@@ -1,0 +1,33 @@
+langcode: en
+status: true
+dependencies: {  }
+id: site
+label: Site
+connection: drupal
+namespace: null
+sources:
+  - filesystem
+  - drupal-entities
+  - drupal-menus
+  - drupal-blocks
+listeners:
+  - reference-field
+  - owner
+  - authorship
+  - layout-section
+  - linked-file
+  - media-embed
+  - entity-embed
+  - entity-props
+  - local-files
+  - flysystem-files
+  - remote-media
+  - linked-remote
+  - canonical-url
+  - path-alias
+  - redirect
+  - linked-url
+  - link-field
+  - front-page
+  - missing-entities
+updates: live

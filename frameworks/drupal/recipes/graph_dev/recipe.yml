@@ -1,0 +1,95 @@
+name: 'Graph development site'
+description: 'Sets up a site for developing and testing the graph module only. Enables the modules that the Playwright suite in browser/ builds on, the graph module, and graph_dev with the graph connections of the dev stack. Configuration uses simple config actions. The suite creates the content model through the UI.'
+type: Site
+install:
+  - field_ui
+  - datetime
+  - editor
+  - ckeditor5
+  - paragraphs
+  - media
+  - media_library
+  - language
+  - content_translation
+  - workflows
+  - content_moderation
+  - block_content
+  - taxonomy
+  - layout_builder
+  - embed
+  - entity_embed
+  - dynamic_entity_reference
+  - webform
+  - menu_ui
+  - menu_link_content
+  - help
+  # URL aliases on the content forms, and redirects from old URLs. The graph leads through these URLs to the pages.
+  - path
+  - redirect
+  # Adds the s3:// scheme (config/flysystem.filesystem.s3.yml). The Headshot media type uploads to the scheme.
+  - flysystem
+  - graph
+  - graph_dev
+  # Copies a media item that references the same file, not a copy of the file. 05-media-types enables cloning for
+  # media.
+  - entity_clone
+  - gin
+config:
+  # A recipe installs only the simple config of a module. '*' also installs the config entities that the module ships
+  # (e.g. the media library form mode, image styles), as enabling the module in the UI would. The Gin config entities
+  # are blocks (tabs, page title, breadcrumbs). One of the blocks needs Help, so Help is installed too.
+  import:
+    # Installed as dependencies of the modules below, so listed too.
+    file: '*'
+    image: '*'
+    views: '*'
+    field_ui: '*'
+    datetime: '*'
+    editor: '*'
+    ckeditor5: '*'
+    paragraphs: '*'
+    media: '*'
+    media_library: '*'
+    language: '*'
+    content_translation: '*'
+    content_moderation: '*'
+    block_content: '*'
+    taxonomy: '*'
+    # The Contact webform, which 10-webform embeds.
+    webform: '*'
+    # The admin listing of redirects, a view.
+    redirect: '*'
+    # The Graph tab preset graph.preset.default: what the Graph tab lists, and whether the tab shows the map.
+    graph: '*'
+    help: '*'
+    gin: '*'
+  actions:
+    system.theme:
+      simpleConfigUpdate:
+        admin: gin
+    node.settings:
+      simpleConfigUpdate:
+        use_admin_theme: true
+    # The front page until the browser suite makes a landing page the front page (10-front-page). The minimal profile
+    # uses /user/login, but the redirect module route normalizer would send /user/login to /. Once / is the landing
+    # page, the page cache would keep sending visitors to /, and a later login would find no form.
+    system.site:
+      simpleConfigUpdate:
+        page.front: /user
+    # base-urls lists the URLs of the site besides the URL that Drupal makes links with (the DDEV URL, from --uri): the
+    # browser suite URL (http://web) and localhost. A link in text to any of these URLs leads to the page.
+    #
+    # The default graph is graph.graph.site from this recipe. A recipe installs the graph module without the `site`
+    # graph of the module (graph_install()). Besides the features enabled by default, the recipe graph enables `owner`
+    # and `authorship`, because the browser suite editors (build.sh) make the revisions.
+    graph.settings:
+      simpleConfigUpdate:
+        default-graph: site
+        base-urls:
+          - 'https://graph.ddev.site/'
+          - 'http://web/'
+          - 'http://localhost/'
+    # Follows the light or dark colour scheme of the browser.
+    gin.settings:
+      simpleConfigUpdate:
+        enable_darkmode: auto

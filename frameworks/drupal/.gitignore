@@ -1,5 +1,7 @@
 # Composer-managed: rebuilt by `ddev composer install`.
 /vendor/
+/recipes/*
+!/recipes/graph_dev/
 /web/*
 !/web/sites/
 !/web/modules/
@@ -7,6 +9,9 @@
 !/web/modules/custom/
 /web/sites/*
 /web/sites/default/*
+/config
+# The private file system (build.sh).
+/private/
 web/sites/default/settings.php
 .editorconfig
 .gitattributes

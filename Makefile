@@ -32,6 +32,10 @@ test-all:
 test-symfony:
 	docker compose exec -w /app/frameworks/symfony php sh -c 'composer install --no-interaction --no-progress && vendor/bin/phpunit'
 
+# Rebuilds the frameworks/drupal/ dev site (DDEV) through the UI, then builds the graph.
+drupal-build:
+	cd frameworks/drupal && ./build.sh
+
 BENCH_NODES ?= 10000
 TAG ?= run_$(shell date +%Y%m%d_%H%M%S)
 .PHONY: bench

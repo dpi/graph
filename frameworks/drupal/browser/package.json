@@ -1,0 +1,11 @@
+{
+  "name": "graph-browser",
+  "private": true,
+  "scripts": {
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  },
+  "packageManager": "pnpm@10.22.0"
+}

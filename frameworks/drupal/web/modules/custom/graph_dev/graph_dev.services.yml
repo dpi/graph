@@ -1,0 +1,25 @@
+parameters:
+  graph.connections:
+    drupal: 'drupal://default'
+    mysql: 'mysql://app:secret@mariadb:3306/app?serverVersion=11.4.0-MariaDB&charset=utf8mb4'
+    postgres: 'postgresql://app:secret@postgres:5432/app?serverVersion=16&charset=utf8'
+    sqlite: 'sqlite:///%app.root%/../var/graph.db'
+    falkordb: 'falkordb://falkordb:6379/drupal'
+    neo4j: 'bolt://neo4j:secret-password@neo4j:7687'
+    valkey: 'valkey://valkey:6379/drupal'
+    ladybug: 'ladybug://%app.root%/../var/graph.lbdb'
+    file: 'file://%app.root%/../var/graph'
+
+services:
+  _defaults:
+    autoconfigure: true
+  Dpi\Graph\Source\File\FileSource:
+    arguments: ['%app.root%/../var/graph']
+
+  stream_wrapper.flysystem.s3:
+    class: Drupal\flysystem\StreamWrapper\FlysystemStreamWrapper
+    public: true
+    calls:
+      - [setFactory, ['@flysystem.filesystem_factory']]
+    tags:
+      - { name: stream_wrapper, scheme: s3 }

@@ -8,3 +8,4 @@ bench/results/
 .php-cs-fixer.cache
 .phpunit.result.cache
 var/
+frameworks/drupal/browser/.pnpm-store

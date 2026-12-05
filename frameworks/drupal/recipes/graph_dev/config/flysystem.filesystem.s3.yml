@@ -1,0 +1,24 @@
+# The s3:// scheme: the bucket `graph` on the dev stack RustFS (.ddev/docker-compose.s3.yaml, or the RustFS
+# container of the same name in CI). build.sh creates the bucket. The Headshot media type uploads to the bucket.
+#
+# The bucket is private, so Drupal serves the files (/flysystem/files/s3?file=…) and the browser never has to reach
+# the bucket. The credentials in this config are for the dev server only.
+langcode: en
+status: true
+dependencies: {}
+id: s3
+label: 'S3 (RustFS)'
+driver: s3
+public_url_base: ''
+writable: true
+config:
+  bucket: graph
+  region: us-east-1
+  prefix: ''
+  endpoint: 'http://s3:9000'
+  path_style_endpoint: true
+  send_chunked_body: false
+  default_visibility: private
+  credentials:
+    key: graph
+    secret: graph-secret
