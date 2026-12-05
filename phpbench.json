@@ -1,0 +1,60 @@
+{
+    "$schema": "./vendor/phpbench/phpbench/phpbench.schema.json",
+    "runner.bootstrap": "vendor/autoload.php",
+    "runner.path": "bench/PhpBench",
+    "runner.file_pattern": "*Bench.php",
+    "runner.progress": "dots",
+    "storage.xml_storage_path": "bench/data/phpbench",
+    "report.generators": {
+        "graph": {
+            "generator": "component",
+            "title": "Graph operations: warm calls, mode per call",
+            "partition": ["suite_tag", "benchmark_name"],
+            "components": [
+                {
+                    "component": "table_aggregate",
+                    "title": "{{ first(frame['benchmark_name']) }} {{ first(frame['suite_tag']) }}",
+                    "partition": ["variant_name"],
+                    "row": {
+                        "store": "first(partition['variant_name'])",
+                        "time": {
+                            "type": "expand",
+                            "partition": ["subject_name"],
+                            "cols": {
+                                "{{ key }}": "mode(partition['result_time_avg']) as milliseconds precision 2"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "graph-memory": {
+            "generator": "component",
+            "title": "Graph operations: PHP peak memory per iteration",
+            "partition": ["suite_tag", "benchmark_name"],
+            "components": [
+                {
+                    "component": "table_aggregate",
+                    "title": "{{ first(frame['benchmark_name']) }} {{ first(frame['suite_tag']) }}",
+                    "partition": ["variant_name"],
+                    "row": {
+                        "store": "first(partition['variant_name'])",
+                        "memory": {
+                            "type": "expand",
+                            "partition": ["subject_name"],
+                            "cols": {
+                                "{{ key }}": "max(partition['result_mem_peak']) as megabytes precision 1"
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "graph-spread": {
+            "generator": "expression",
+            "title": "Graph operations: spread across iterations",
+            "break": ["benchmark"],
+            "cols": ["subject", "set", "revs", "its", "mem_peak", "best", "mode", "worst", "rstdev"]
+        }
+    }
+}

@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Opens a GUI on one of the project's databases:
+#   bin/open-db mysql|postgres|sqlite|falkor|neo4j|drupal|drupal-sqlite|ddev-mysql|ddev-postgres|ddev-falkor|ddev-neo4j|ddev-valkey|ddev-s3
+# The compose stack (repo root):
+#   mysql / postgres: TablePlus on the compose servers. The host port is read from `docker compose port`,
+#     so MARIADB_PORT / POSTGRES_PORT overrides are followed.
+#   sqlite: TablePlus on a copy of the Symfony app's SQLite database, which compose keeps in the graph-files volume
+#     (/app/var/db/data.db): edits to the copy do not reach it.
+#   falkor: FalkorDB's own browser UI; TablePlus would only see the graph as an opaque Redis key.
+#   neo4j: Neo4j Browser; connect to bolt://localhost:7687 as neo4j / secret-password.
+# The DDEV Drupal site (frameworks/drupal/):
+#   drupal: TablePlus on Drupal's own MariaDB, where the drupal:// connection keeps its graph_* tables.
+#     DDEV publishes it on a random host port, read from `ddev describe`.
+#   drupal-sqlite: TablePlus on frameworks/drupal/var/graph.db (the sqlite connection in its settings.php).
+#   ddev-falkor: the browser UI of DDEV's own FalkorDB; connect to localhost:6379, graph "drupal".
+#   ddev-mysql / ddev-postgres / ddev-valkey: TablePlus on DDEV's MariaDB 11.4, PostgreSQL and Valkey, the graph_dev
+#     connections' servers. Each is published on a random host port, read from `docker port`.
+#   ddev-neo4j: Neo4j Browser on DDEV's Neo4j, connecting to its Bolt port on the host; neo4j / secret-password.
+#   ddev-s3: the RustFS console; graph / graph-secret.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+# The host port of a DDEV service's container port, as `docker port` prints it (127.0.0.1:55123)
+ddev_port() {
+    local site
+    site=$(sed -n 's/^name: //p' frameworks/drupal/.ddev/config.yaml)
+    docker port "ddev-${site}-$1" "$2" 2>/dev/null | head -n1 | grep . \
+        || { echo "ddev-${site}-$1 publishes no port $2: is the DDEV site running, and restarted since its ports were added? (cd frameworks/drupal && ddev restart)" >&2; exit 1; }
+}
+
+case "${1:-}" in
+    mysql|mariadb)
+        port=$(docker compose port mariadb 3306)
+        url="mysql://app:secret@127.0.0.1:${port##*:}/app"
+        ;;
+    postgres|postgresql|pgsql)
+        port=$(docker compose port postgres 5432)
+        url="postgresql://app:secret@127.0.0.1:${port##*:}/app"
+        ;;
+    sqlite)
+        db="${TMPDIR:-/tmp}/graph-sqlite-copy.db"
+        docker compose cp php:/app/var/db/data.db "$db" >/dev/null 2>&1 \
+            || { echo "/app/var/db/data.db does not exist yet: seed it with GRAPH_DEFAULT=sqlite" >&2; exit 1; }
+        open -a TablePlus "$db"
+        exit
+        ;;
+    falkor|falkordb)
+        port=$(docker compose port falkordb 3000)
+        open "http://localhost:${port##*:}"
+        exit
+        ;;
+    neo4j)
+        port=$(docker compose port neo4j 7474)
+        open "http://localhost:${port##*:}"
+        exit
+        ;;
+    drupal)
+        port=$(cd frameworks/drupal && ddev describe -j | jq -r '.raw.dbinfo.published_port')
+        [[ "$port" =~ ^[0-9]+$ ]] || { echo "No database port from ddev describe: is the DDEV site running? (cd frameworks/drupal && ddev start)" >&2; exit 1; }
+        url="mysql://db:db@127.0.0.1:${port}/db"
+        ;;
+    drupal-sqlite)
+        db="$PWD/drupal/var/graph.db"
+        [[ -f "$db" ]] || { echo "$db does not exist yet: build the graph with the sqlite connection" >&2; exit 1; }
+        open -a TablePlus "$db"
+        exit
+        ;;
+    ddev-falkor|ddev-falkordb)
+        open "https://graph.ddev.site:3200"
+        exit
+        ;;
+    ddev-mysql|ddev-mariadb)
+        port=$(ddev_port mariadb 3306)
+        url="mysql://app:secret@127.0.0.1:${port##*:}/app"
+        ;;
+    ddev-postgres|ddev-postgresql|ddev-pgsql)
+        port=$(ddev_port postgres 5432)
+        url="postgresql://app:secret@127.0.0.1:${port##*:}/app"
+        ;;
+    ddev-valkey)
+        port=$(ddev_port valkey 6379)
+        url="redis://127.0.0.1:${port##*:}"
+        ;;
+    ddev-neo4j)
+        http=$(ddev_port neo4j 7474)
+        bolt=$(ddev_port neo4j 7687)
+        open "http://localhost:${http##*:}/browser/?connectURL=bolt://neo4j@localhost:${bolt##*:}"
+        exit
+        ;;
+    ddev-s3)
+        open "https://graph.ddev.site:9001"
+        exit
+        ;;
+    *)
+        echo "usage: $0 mysql|postgres|sqlite|falkor|neo4j|drupal|drupal-sqlite|ddev-mysql|ddev-postgres|ddev-falkor|ddev-neo4j|ddev-valkey|ddev-s3" >&2
+        exit 1
+        ;;
+esac
+
+open -a TablePlus "${url}?statusColor=007F3D&env=local&name=graph%20${1}"

@@ -3,6 +3,7 @@ parameters:
 	phpVersion: 80500
 	paths:
 		- ./src
+		- ./bench
 	reportUnmatchedIgnoredErrors: true
 	ignoreErrors:
 		-

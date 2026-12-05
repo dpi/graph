@@ -4,12 +4,15 @@ on:
   push:
     paths: &paths
       - 'src/**'
+      - 'bench/**'
       - 'composer.json'
       - 'composer.lock'
       - 'phpunit.xml.dist'
       - 'phpunit.bootstrap.php'
       - 'phpstan.neon'
       - '.php-cs-fixer.dist.php'
+      - 'phpbench.json'
+      - 'tally.php'
       - 'compose.yaml'
       - 'docker/**'
       - '.github/workflows/graph.yml'
@@ -20,6 +23,7 @@ jobs:
   backends:
     name: Tests on SQLite, LadybugDB, MariaDB, PostgreSQL, FalkorDB, Neo4j and Valkey (PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -56,6 +60,7 @@ jobs:
   static:
     name: phpstan and php-cs-fixer
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       PHP_VERSION: '8.5'
     steps:

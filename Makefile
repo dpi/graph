@@ -17,3 +17,16 @@ test:
 test-all:
 	docker compose up -d --build --wait
 	docker compose exec php docker/test-all.sh
+
+BENCH_NODES ?= 10000
+TAG ?= run_$(shell date +%Y%m%d_%H%M%S)
+.PHONY: bench
+bench:
+	-docker compose exec -e BENCH_NODES=$(BENCH_NODES) php vendor/bin/phpbench run --tag=$(TAG) $(ARGS)
+	docker compose exec php vendor/bin/phpbench report --ref=$(TAG) --report=graph --report=graph-memory
+
+.PHONY: tally tally-accept
+tally:
+	docker compose run --rm --no-deps php tally run --output=var/tally $(ARGS)
+tally-accept:
+	docker compose run --rm --no-deps php tally accept var/tally

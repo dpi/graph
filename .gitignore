@@ -2,7 +2,9 @@ vendor/
 .env.local
 .phpunit.cache/
 .DS_Store
+bench/data/
 .idea
+bench/results/
 .php-cs-fixer.cache
 .phpunit.result.cache
 var/

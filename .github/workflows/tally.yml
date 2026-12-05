@@ -1,0 +1,26 @@
+name: tally
+
+on:
+  workflow_dispatch:
+
+jobs:
+  tally:
+    name: Tally (SQLite, LadybugDB)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PHP_VERSION: '8.5'
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build php
+      - name: tally
+        run: >-
+          docker compose run --rm --no-deps -T
+          -e GITHUB_ACTIONS -e GITHUB_RUN_ID -e GITHUB_REPOSITORY -e GITHUB_WORKSPACE=/app
+          php tally run --output=var/tally
+      # also when the run is cancelled or times out: the cases finished so far
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: tally-results
+          path: var/tally

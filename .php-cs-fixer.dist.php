@@ -5,6 +5,10 @@ use Dpi\NamespaceShortener\PhpCsFixer\NamespaceImportRootsFixer;
 $finder = PhpCsFixer\Finder::create()
   ->in([
       'src',
+      'bench',
+  ])
+  ->exclude([
+      'data',
   ]);
 
 return (new PhpCsFixer\Config('Graph'))
