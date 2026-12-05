@@ -45,6 +45,7 @@
         "dpi/graph-console": "self.version",
         "dpi/graph-core": "self.version",
         "dpi/graph-dependency-injection": "self.version",
+        "dpi/graph-drupal": "self.version",
         "dpi/graph-falkor-adapter": "self.version",
         "dpi/graph-ladybug-adapter": "self.version",
         "dpi/graph-neo4j-adapter": "self.version",
@@ -54,6 +55,9 @@
     "suggest": {
         "crazy-goat/ladybug-php": "The ladybug:// adapter (embedded LadybugDB; install its extension with `pie install crazy-goat/ladybug-ext`)",
         "doctrine/dbal": "The SQL adapter: mysql://, postgresql://, sqlite://",
+        "drupal/dynamic_entity_reference": "Dynamic entity reference fields as edges, to whichever entity type each item names (5.x)",
+        "drupal/entity_embed": "Content embedded in formatted text (<drupal-entity>) as edges",
+        "drupal/entity_reference_revisions": "Entity reference revisions fields (Paragraphs) as edges",
         "ext-redis": "The valkey:// adapter (phpredis; plain Valkey or Redis, no modules, so ElastiCache too)",
         "falkordb/falkordb-php": "The falkordb:// adapter (needs the phpredis extension and a FalkorDB server)",
         "laudis/neo4j-php-client": "The bolt:// adapter (pure PHP, Bolt; needs a Neo4j 5 server)",
@@ -62,6 +66,7 @@
     "autoload": {
         "psr-4": {
             "Dpi\\Graph\\": "src/Core/",
+            "Dpi\\Graph\\Bridge\\Drupal\\": "src/Bridge/Drupal/",
             "Dpi\\Graph\\Bundle\\GraphBundle\\": "src/Bundle/GraphBundle/",
             "Dpi\\Graph\\Console\\": "src/Console/",
             "Dpi\\Graph\\DependencyInjection\\": "src/DependencyInjection/"

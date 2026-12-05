@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dpi\Graph\Bridge\Drupal\Source\Load;
+
+use Dpi\Graph\Id;
+
+/**
+ * A loaded revision, whose history is looked up once for the whole chunk.
+ *
+ * The history says who made each earlier revision, in each language.
+ *
+ * @internal
+ */
+final readonly class AuthoredRevision
+{
+    /**
+     * @param Id\NodeId $from
+     *   the entity node id
+     * @param array<string, string> $languages
+     *   the translation that each language reads
+     *   (CollectRevisionEvent::translations()). A langcode, or
+     *   EdgeSet::LANGCODE_ALL, => the langcode of the translation.
+     */
+    public function __construct(
+        public Id\NodeId $from,
+        public int|string $id,
+        public int|string $revisionId,
+        public array $languages,
+        public bool $default,
+        public bool $latest,
+    ) {
+    }
+}

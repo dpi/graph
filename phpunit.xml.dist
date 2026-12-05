@@ -31,6 +31,10 @@
         <testsuite name="bundle">
             <directory>src/Bundle/GraphBundle/Tests</directory>
         </testsuite>
+        <testsuite name="drupal-bridge">
+            <!-- unit tests that need no Drupal classes; the rest run from frameworks/drupal/ -->
+            <directory>src/Bridge/Drupal/Tests/Unit</directory>
+        </testsuite>
     </testsuites>
     <source ignoreSuppressionOfDeprecations="true">
         <include>
@@ -40,6 +44,7 @@
             <directory>src/*/Tests</directory>
             <directory>src/*/*/Tests</directory>
             <directory>src/Core/Adapter/Bridge/*/Tests</directory>
+            <directory>src/Bridge/Drupal</directory>
         </exclude>
     </source>
 </phpunit>

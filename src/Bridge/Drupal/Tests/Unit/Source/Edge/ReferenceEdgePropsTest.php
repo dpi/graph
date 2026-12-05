@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dpi\Graph\Bridge\Drupal\Tests\Unit\Source\Edge;
+
+use Dpi\Graph\Bridge\Drupal as Bridge;
+use Dpi\Graph\Props;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\TestCase;
+
+#[CoversClass(Bridge\Source\Edge\ReferenceEdgeProps::class)]
+final class ReferenceEdgePropsTest extends TestCase
+{
+    /**
+     * A reference edge.
+     */
+    public function testEdge(): void
+    {
+        $props = Bridge\Source\Edge\References::edge(Bridge\Source\Edge\Relation::REFERENCE, 'field_tags', Bridge\Source\Edge\EdgeSet::LANGCODE_ALL, latest: false);
+
+        self::assertSame([Bridge\Source\Edge\Relation::REFERENCE], $props->relations);
+        self::assertSame(['field_tags'], $props->fields);
+        self::assertTrue($props->everyLanguage);
+        self::assertTrue($props->default);
+        self::assertFalse($props->latest);
+        self::assertSame(['reference:field_tags:*:default'], $props->references);
+
+        $read = Bridge\Source\Edge\ReferenceEdgeProps::of(Props\EdgeProps::of(['field' => 'field_a,,field_b', 'langcode' => 'en']));
+        self::assertSame([], $read->relations);
+        self::assertSame(['field_a', 'field_b'], $read->fields);
+        self::assertFalse($read->everyLanguage);
+        self::assertFalse($read->default, 'No revision is no default revision');
+        self::assertSame([], $read->references);
+    }
+
+    /**
+     * An edge that no field contains.
+     */
+    public function testEdgeNoField(): void
+    {
+        $props = Bridge\Source\Edge\References::edge(Bridge\Source\Edge\Relation::CANONICAL, null, 'en');
+
+        self::assertSame([Bridge\Source\Edge\Relation::CANONICAL], $props->relations);
+        self::assertSame([], $props->fields);
+        self::assertArrayNotHasKey('field', $props->toArray());
+        self::assertSame(['canonical::en:default+latest'], $props->references);
+    }
+
+    /**
+     * Reference edges merge.
+     */
+    public function testMerge(): void
+    {
+        $merged = Bridge\Source\Edge\References::edge(Bridge\Source\Edge\Relation::REFERENCE, 'field_a', 'en')->merge(Bridge\Source\Edge\References::edge(Bridge\Source\Edge\Relation::OWNER, 'uid', 'fr', default: false));
+
+        self::assertSame([Bridge\Source\Edge\Relation::REFERENCE, Bridge\Source\Edge\Relation::OWNER], $merged->relations);
+        self::assertSame(['field_a', 'uid'], $merged->fields);
+        self::assertSame(Bridge\Source\Edge\EdgeSet::LANGCODE_ALL, $merged->langcode);
+        self::assertTrue($merged->default);
+        self::assertTrue($merged->latest);
+        self::assertSame(['owner:uid:fr:latest', 'reference:field_a:en:default+latest'], $merged->references);
+    }
+
+    /**
+     * The list props of a relation.
+     */
+    public function testRelationLists(): void
+    {
+        $props = Bridge\Source\Edge\ReferenceEdgeProps::of(Props\EdgeProps::of(['relation' => 'component', 'region' => 'first,second', 'viewMode' => 'teaser', 'component' => 'body']));
+
+        self::assertSame(['first', 'second'], $props->regions);
+        self::assertSame(['teaser'], $props->viewModes);
+        self::assertSame(['body'], $props->components);
+    }
+}

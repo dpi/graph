@@ -1,0 +1,16 @@
+parameters:
+	level: 9
+	bootstrapFiles:
+		# DrupalServiceRegistrar services:
+		- phpstan-services.php
+	phpVersion: 80500
+	treatPhpDocTypesAsCertain: false
+	paths:
+		- ../../src/Bridge/Drupal
+	excludePaths:
+		- ../../src/Bridge/Drupal/Tests
+	ignoreErrors:
+		# Safe loses PHPStan's narrowing for some builtins:
+		-
+			identifier: theCodingMachineSafe.function
+			message: '#^Function (preg_match|preg_match_all|hrtime) is unsafe to use\.#'

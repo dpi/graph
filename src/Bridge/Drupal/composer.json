@@ -1,0 +1,47 @@
+{
+    "name": "dpi/graph-drupal",
+    "description": "Drupal, including entities, as a graph for dpi/graph-core.",
+    "type": "library",
+    "license": "AGPL-3.0-or-later",
+    "require": {
+        "php": ">=8.5",
+        "composer-runtime-api": "^2.2",
+        "doctrine/dbal": "^4.5",
+        "dpi/graph-console": "^0.1",
+        "dpi/graph-core": "^0.1",
+        "dpi/graph-dependency-injection": "^0.1",
+        "dpi/graph-sql-adapter": "^0.1",
+        "drupal/core": "^11.4",
+        "symfony/console": "^7.4",
+        "symfony/dependency-injection": "^7.4",
+        "symfony/event-dispatcher": "^7.4",
+        "symfony/event-dispatcher-contracts": "^3.5",
+        "symfony/filesystem": "^7.4 || ^8.0",
+        "symfony/stopwatch": "^7.4 || ^8.0",
+        "thecodingmachine/safe": "^3.4"
+    },
+    "suggest": {
+        "dpi/graph-falkor-adapter": "The falkordb:// adapter (needs the phpredis extension and a FalkorDB server)",
+        "dpi/graph-ladybug-adapter": "The ladybug:// adapter (embedded LadybugDB; needs ext-ladybug)",
+        "dpi/graph-neo4j-adapter": "The bolt:// adapter (needs a Neo4j 5 server)",
+        "dpi/graph-redis-adapter": "The valkey:// adapter (phpredis; plain Valkey or Redis, no modules, so ElastiCache too)",
+        "drupal/dynamic_entity_reference": "Dynamic entity reference fields as edges, to whichever entity type each item names (5.x)",
+        "drupal/entity_embed": "Content embedded in formatted text (<drupal-entity>) as edges",
+        "drupal/entity_reference_revisions": "Entity reference revisions fields (Paragraphs) as edges",
+        "drupal/flysystem": "Files of Flysystem schemes (an S3 bucket, say) as file nodes, through drupal/flysystem 3.x",
+        "drupal/redirect": "Redirects from old URLs as the site's URL nodes, leading on to the page they redirect to"
+    },
+    "autoload": {
+        "psr-4": {
+            "Dpi\\Graph\\Bridge\\Drupal\\": ""
+        },
+        "exclude-from-classmap": [
+            "/Tests/"
+        ]
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "0.1.x-dev"
+        }
+    }
+}

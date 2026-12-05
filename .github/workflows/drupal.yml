@@ -1,0 +1,47 @@
+name: drupal
+
+on:
+  push:
+    paths: &paths
+      - 'src/Core/**'
+      - 'src/DependencyInjection/**'
+      - 'src/Console/**'
+      - 'src/Bridge/Drupal/**'
+      - 'frameworks/drupal/**'
+      - '.github/workflows/drupal.yml'
+  pull_request:
+    paths: *paths
+
+jobs:
+  analyse:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frameworks/drupal
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          tools: composer
+          coverage: none
+      - id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ hashFiles('frameworks/drupal/composer.lock') }}
+          restore-keys: composer-
+      - run: composer install --no-interaction --no-progress --ignore-platform-req='ext-*'
+      # --error-format=github prints each error as a GitHub annotation, which
+      # shows the error on the matching line of the pull request diff. GitHub
+      # needs paths from the repository root, so sed rewrites the paths.
+      - name: phpstan
+        shell: bash
+        run: |
+          vendor/bin/phpstan analyse --no-progress --memory-limit=2G --error-format=github | sed "
+            # Absolute paths, for files outside frameworks/drupal/: remove the workspace.
+            s#file=$GITHUB_WORKSPACE/#file=#
+            # Relative paths, for files in frameworks/drupal/web/: add frameworks/drupal/.
+            s#file=web/#file=frameworks/drupal/web/#
+          "

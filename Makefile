@@ -6,6 +6,7 @@ lint-all:
 	@status=0; \
 	vendor/bin/phpstan analyse --no-progress --memory-limit=1G || status=1; \
 	vendor/bin/php-cs-fixer fix --allow-risky=yes --dry-run --diff || status=1; \
+	(cd frameworks/drupal && vendor/bin/phpstan analyse --no-progress --memory-limit=2G) || status=1; \
 	exit $$status
 
 code-coverage-local:

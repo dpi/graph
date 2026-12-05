@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dpi\Graph\Bridge\Drupal\DependencyInjection;
+
+use Dpi\Graph\Bridge\Drupal as Bridge;
+
+/**
+ * Represents a single Connection+Namespace combination.
+ *
+ * The settings the container uses to build services for a namespace of a connection.
+ */
+final readonly class NamespaceSettings
+{
+    /**
+     * @param string|null $namespace
+     *   null for the default namespace of the connection
+     * @param list<string> $listeners
+     *   the ids of the listeners enabled for the namespace
+     *   (EntityGraphListenersPass::LISTENER_CLASSES)
+     */
+    public function __construct(
+        public string $connection,
+        public ?string $namespace,
+        public array $listeners = [],
+    ) {
+    }
+
+    /**
+     * Gets the key for the connection and namespace, such as `postgres:foo`.
+     */
+    public function key(): string
+    {
+        return Bridge\Source\EntityGraphDispatcherLocator::key($this->connection, $this->namespace);
+    }
+}

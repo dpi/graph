@@ -5,6 +5,9 @@ parameters:
 	paths:
 		- ./src
 		- ./bench
+	excludePaths:
+		# needs drupal/core: analysed from frameworks/drupal/ (see frameworks/drupal/phpstan.neon)
+		- ./src/Bridge/Drupal
 	reportUnmatchedIgnoredErrors: true
 	ignoreErrors:
 		-
