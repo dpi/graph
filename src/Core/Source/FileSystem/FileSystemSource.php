@@ -16,7 +16,11 @@ use Dpi\Graph\Source;
  * The source has no edges. Other sources that link to a file create the edge,
  * and find the file node with FileSystems::node().
  */
-#[Source\AsGraphSource('filesystem', 'Files on disk', 'Each file in the file systems, such as local directories and Flysystem storage.')]
+#[Source\AsGraphSource(
+    name: 'filesystem',
+    label: 'Files on disk',
+    description: 'Each file in the file systems, such as local directories and Flysystem storage.',
+)]
 final readonly class FileSystemSource implements Source\GraphSourceInterface
 {
     public function __construct(

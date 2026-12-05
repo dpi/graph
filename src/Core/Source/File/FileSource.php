@@ -14,7 +14,11 @@ use Dpi\Graph\Source;
  * When given an adapter instead of a directory, the source reads the adapter
  * data. The bench uses this to reuse the graph of a file connection.
  */
-#[Source\AsGraphSource('json', 'JSON files', 'A graph saved as JSON files, by a file connection.')]
+#[Source\AsGraphSource(
+    name: 'json',
+    label: 'JSON files',
+    description: 'A graph saved as JSON files, by a file connection.',
+)]
 final class FileSource extends AbstractFileSource
 {
     protected static function format(): Adapter\File\FileFormat

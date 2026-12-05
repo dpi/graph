@@ -27,6 +27,17 @@ final readonly class Facets implements \IteratorAggregate, \Countable
     }
 
     /**
+     * Builds a list of facets from single facets and lists of facets, in order.
+     *
+     * Each Facets list is flattened into the new list. For example, of($a,
+     * new Facets($b, $c)) contains $a, $b and $c.
+     */
+    public static function of(Facet|self ...$facets): self
+    {
+        return new self()->with(...$facets);
+    }
+
+    /**
      * Returns these facets, then $facets.
      */
     #[\NoDiscard]

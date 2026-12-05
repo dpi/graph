@@ -27,6 +27,7 @@ final readonly class RemoteUrls
 
     public function __construct(RemoteProviderInterface ...$providers)
     {
+        // @todo actually provide a system in the container that populates $providers.
         $this->providers = [] === $providers ? [new YouTube(), new Vimeo()] : array_values($providers);
         $this->web = new Web();
     }

@@ -17,7 +17,7 @@ use Dpi\Graph\Support;
  * `resourceType`, `provider`, `resourceId`, the canonical `url`, and
  * `normalised`.
  */
-final readonly class RemoteNode implements Node\NodeInterface, \Stringable
+final readonly class RemoteNode implements Node\LinkTargetInterface, \Stringable
 {
     public const PREFIX = 'remote:';
 

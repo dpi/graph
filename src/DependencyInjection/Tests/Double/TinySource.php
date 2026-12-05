@@ -15,7 +15,7 @@ use Dpi\Graph\Source;
  *
  * Used by tests that only need a source to exist.
  */
-#[Source\AsGraphSource('tiny')]
+#[Source\AsGraphSource(name: 'tiny')]
 final class TinySource implements Source\GraphSourceInterface
 {
     public function nodeCount(): int

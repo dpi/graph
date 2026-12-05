@@ -52,9 +52,9 @@ final class AdapterGraphStore implements GraphStoreInterface
         $this->adapter->drop();
     }
 
-    public function upsertNode(Id\NodeId $id, Props\NodePropsInterface|array $props = []): void
+    public function upsertNode(Id\NodeId $id, Props\NodePropsInterface $props): void
     {
-        $this->adapter->upsertNode($id, $this->nodeProps($id, is_array($props) ? Props\NodeProps::of($props) : $props));
+        $this->adapter->upsertNode($id, $this->nodeProps($id, $props));
     }
 
     public function loadNode(Id\NodeId $id): ?Node\NodeWithProps
@@ -74,9 +74,9 @@ final class AdapterGraphStore implements GraphStoreInterface
         return $this->adapter->deleteNode($id);
     }
 
-    public function connect(Id\NodeId $from, Id\NodeId $to, Props\EdgePropsInterface|array $props = []): void
+    public function connect(Id\NodeId $from, Id\NodeId $to, Props\EdgePropsInterface $props): void
     {
-        $this->adapter->connect($from, $to, is_array($props) ? Props\EdgeProps::of($props) : $props);
+        $this->adapter->connect($from, $to, $props);
     }
 
     public function edges(?Filter\Criteria\EdgeCriteriaInterface $criteria = null): iterable
@@ -91,9 +91,9 @@ final class AdapterGraphStore implements GraphStoreInterface
         return $this->adapter->disconnect($from, $to);
     }
 
-    public function savePath(Id\PathId $id, iterable $nodeIds, Props\Props|array $props = []): void
+    public function savePath(Id\PathId $id, iterable $nodeIds, ?Props\Props $props = null): void
     {
-        $props = Props\Props::of($props);
+        $props ??= Props\Props::of();
         $props->assertNotReserved('id');
         $nodeIds = iterator_to_array($nodeIds, false);
         if (count($nodeIds) < 2) {

@@ -246,11 +246,13 @@
             "dist": {
                 "type": "path",
                 "url": "../../src/Core",
-                "reference": "f563203e6e34430e5a62aee4b9eef3871f3998bf"
+                "reference": "01653a2051f556db23232af7198f554bc8312704"
             },
             "require": {
                 "php": ">=8.5",
                 "psr/cache": "^2 || ^3",
+                "symfony/filesystem": "^7.4 || ^8.0",
+                "symfony/finder": "^7.4 || ^8.0",
                 "symfony/stopwatch": "^7.4 || ^8.0",
                 "thecodingmachine/safe": "^3.4"
             },

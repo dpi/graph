@@ -155,7 +155,7 @@ final class GraphServiceRegistrarTest extends TestCase
         $store = $container->get(GraphStoreInterface::class);
         self::assertInstanceOf(AdapterGraphStore::class, $store);
         $store->ensureSchema();
-        $store->upsertNode(Id\NodeId::of('x'));
+        $store->upsertNode(Id\NodeId::of('x'), Props\NodeProps::of());
 
         $adapters = $container->get(DependencyInjection\GraphAdapterLocator::class);
         self::assertInstanceOf(DependencyInjection\GraphAdapterLocator::class, $adapters);
@@ -185,7 +185,7 @@ final class GraphServiceRegistrarTest extends TestCase
         $store = $container->get(GraphStoreInterface::class);
         self::assertInstanceOf(AdapterGraphStore::class, $store);
         $store->ensureSchema();
-        $store->upsertNode(Id\NodeId::of('x'));
+        $store->upsertNode(Id\NodeId::of('x'), Props\NodeProps::of());
 
         $adapters = $container->get(DependencyInjection\GraphAdapterLocator::class);
         self::assertInstanceOf(DependencyInjection\GraphAdapterLocator::class, $adapters);
@@ -258,9 +258,9 @@ final class GraphServiceRegistrarTest extends TestCase
         $store = self::compiled(['sqlite' => 'sqlite:///:memory:'])->get(GraphStoreInterface::class);
         self::assertInstanceOf(GraphStoreInterface::class, $store);
         $store->ensureSchema();
-        $store->upsertNode(Id\NodeId::of('a'));
+        $store->upsertNode(Id\NodeId::of('a'), Props\NodeProps::of());
         $store->upsertNode(Id\NodeId::of('b'), Props\NodeProps::of(['name' => 'B']));
-        $store->connect(Id\NodeId::of('a'), Id\NodeId::of('b'));
+        $store->connect(Id\NodeId::of('a'), Id\NodeId::of('b'), Props\EdgeProps::of());
 
         self::assertInstanceOf(Node\Node::class, $store->algorithm(Algorithm\Reachable\Reachable::class)->find(new Algorithm\Reachable\ReachableQuery(
             from: Id\NodeId::of('a'),
@@ -287,9 +287,9 @@ final class GraphServiceRegistrarTest extends TestCase
 
         foreach ([$store, $store->withNamespace('registrar_test')] as $graph) {
             $graph->ensureSchema();
-            $graph->upsertNode(Id\NodeId::of('a'));
+            $graph->upsertNode(Id\NodeId::of('a'), Props\NodeProps::of());
             $graph->upsertNode(Id\NodeId::of('b'), Props\NodeProps::of(['name' => 'B']));
-            $graph->connect(Id\NodeId::of('a'), Id\NodeId::of('b'));
+            $graph->connect(Id\NodeId::of('a'), Id\NodeId::of('b'), Props\EdgeProps::of());
 
             $reached = $graph->algorithm(Algorithm\Reachable\Reachable::class)->find(new Algorithm\Reachable\ReachableQuery(
                 from: Id\NodeId::of('a'),
@@ -313,9 +313,9 @@ final class GraphServiceRegistrarTest extends TestCase
 
         foreach ([$store, $store->withNamespace('registrar_test')] as $graph) {
             $graph->ensureSchema();
-            $graph->upsertNode(Id\NodeId::of('a'));
-            $graph->upsertNode(Id\NodeId::of('b'), ['name' => 'B']);
-            $graph->connect(Id\NodeId::of('a'), Id\NodeId::of('b'), ['distanceKm' => 3]);
+            $graph->upsertNode(Id\NodeId::of('a'), Props\NodeProps::of());
+            $graph->upsertNode(Id\NodeId::of('b'), Props\NodeProps::of(['name' => 'B']));
+            $graph->connect(Id\NodeId::of('a'), Id\NodeId::of('b'), Props\EdgeProps::of(['distanceKm' => 3]));
 
             $b = $graph->loadNode(Id\NodeId::of('b'))?->props;
             self::assertInstanceOf(Tests\Fixture\CityProps::class, $b);
@@ -335,7 +335,7 @@ final class GraphServiceRegistrarTest extends TestCase
         $store = self::compiled(['sqlite' => 'sqlite:///:memory:'])->get(GraphStoreInterface::class);
         self::assertInstanceOf(GraphStoreInterface::class, $store);
         $store->ensureSchema();
-        $store->upsertNode(Id\NodeId::of('a'), ['name' => 'A']);
+        $store->upsertNode(Id\NodeId::of('a'), Props\NodeProps::of(['name' => 'A']));
 
         self::assertInstanceOf(Props\NodeProps::class, $store->loadNode(Id\NodeId::of('a'))?->props);
     }
