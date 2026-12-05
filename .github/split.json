@@ -17,6 +17,9 @@
             },
             "src/Core/Adapter/Bridge/Ladybug": {
                 "repo": "dpi/graph-ladybug-adapter"
+            },
+            "src/Core/Adapter/Bridge/Neo4j": {
+                "repo": "dpi/graph-neo4j-adapter"
             }
         }
     }

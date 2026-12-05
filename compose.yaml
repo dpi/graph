@@ -11,12 +11,15 @@ services:
       - composer-cache:/root/.composer/cache
     environment:
       # what `docker/test-all.sh` and the app's .env would otherwise set
+      NEO4J_URL: bolt://neo4j:secret-password@neo4j:7687
       GRAPH_TEST_DATABASE_URL: "mysql://app:secret@mariadb:3306/app"
       FALKORDB_TEST_HOST: falkordb
+      NEO4J_TEST_URL: bolt://neo4j:secret-password@neo4j:7687
     depends_on:
       mariadb: { condition: service_healthy }
       postgres: { condition: service_healthy }
       falkordb: { condition: service_healthy }
+      neo4j: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "test", "-f", "/app/vendor/autoload.php"]
       interval: 5s
@@ -33,6 +36,25 @@ services:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       retries: 12
+
+  neo4j:
+    image: neo4j:5-community
+    environment:
+      NEO4J_AUTH: neo4j/secret-password    # the password must be at least 8 characters
+      NEO4J_server_memory_heap_max__size: 1G
+      NEO4J_server_memory_pagecache_size: 512M
+      NEO4J_db_transaction_timeout: 30s     # Neo4j has no default limit: a runaway query would run forever
+      NEO4J_PLUGINS: '["apoc"]'             # APOC core: Neo4jAdapter uses apoc.algo.dijkstra when it is installed
+    ports:
+      - "7687:7687"   # Bolt, what PHP connects to
+      - "7474:7474"   # browser UI: http://localhost:7474
+    volumes:
+      - neo4j-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p secret-password 'RETURN 1' >/dev/null 2>&1"]
+      interval: 5s
+      retries: 30
+      start_period: 20s
 
   mariadb:
     image: mariadb:11.4
@@ -63,4 +85,5 @@ services:
 
 volumes:
   falkordb-data:
+  neo4j-data:
   composer-cache:

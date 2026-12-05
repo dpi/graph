@@ -12,6 +12,7 @@
     "suggest": {
         "dpi/graph-falkor-adapter": "The falkordb:// adapter (needs the phpredis extension and a FalkorDB server)",
         "dpi/graph-ladybug-adapter": "The ladybug:// adapter (embedded LadybugDB; needs ext-ladybug)",
+        "dpi/graph-neo4j-adapter": "The bolt:// adapter (needs a Neo4j 5 server)",
         "dpi/graph-sql-adapter": "The SQL adapter: mysql://, postgresql://, sqlite://",
         "league/flysystem": "FlysystemFileSystem: a Flysystem v3 file system (an S3 bucket, say) as a scheme of files"
     },

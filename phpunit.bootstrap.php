@@ -18,6 +18,7 @@ Doctrine\Deprecations\Deprecation::withoutDeduplication();
 foreach ([
     'GRAPH_TEST_DATABASE_URL' => sprintf('mysql://app:secret@127.0.0.1:%s/app', getenv('MARIADB_PORT') ?: '3306'),
     'FALKORDB_TEST_HOST' => '127.0.0.1',
+    'NEO4J_TEST_URL' => 'bolt://neo4j:secret-password@127.0.0.1:7687',
 ] as $name => $default) {
     if (false === getenv($name)) {
         putenv("{$name}={$default}");
