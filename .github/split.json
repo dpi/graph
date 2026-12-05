@@ -20,6 +20,9 @@
             },
             "src/Core/Adapter/Bridge/Neo4j": {
                 "repo": "dpi/graph-neo4j-adapter"
+            },
+            "src/Core/Adapter/Bridge/Redis": {
+                "repo": "dpi/graph-redis-adapter"
             }
         }
     }

@@ -41,6 +41,7 @@
     "suggest": {
         "crazy-goat/ladybug-php": "The ladybug:// adapter (embedded LadybugDB; install its extension with `pie install crazy-goat/ladybug-ext`)",
         "doctrine/dbal": "The SQL adapter: mysql://, postgresql://, sqlite://",
+        "ext-redis": "The valkey:// adapter (phpredis; plain Valkey or Redis, no modules, so ElastiCache too)",
         "falkordb/falkordb-php": "The falkordb:// adapter (needs the phpredis extension and a FalkorDB server)",
         "laudis/neo4j-php-client": "The bolt:// adapter (pure PHP, Bolt; needs a Neo4j 5 server)",
         "league/flysystem": "FlysystemFileSystem: a Flysystem v3 file system (an S3 bucket, say) as a scheme of files"

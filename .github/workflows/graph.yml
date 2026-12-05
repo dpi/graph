@@ -18,7 +18,7 @@ on:
 
 jobs:
   backends:
-    name: Tests on SQLite, LadybugDB, MariaDB, PostgreSQL, FalkorDB and Neo4j (PHP ${{ matrix.php }})
+    name: Tests on SQLite, LadybugDB, MariaDB, PostgreSQL, FalkorDB, Neo4j and Valkey (PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -49,6 +49,9 @@ jobs:
       - name: Neo4j
         if: ${{ !cancelled() }}
         run: docker compose exec -T php docker/test-all.sh neo4j
+      - name: Valkey
+        if: ${{ !cancelled() }}
+        run: docker compose exec -T php docker/test-all.sh valkey
 
   static:
     name: phpstan and php-cs-fixer

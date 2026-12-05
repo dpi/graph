@@ -1,16 +1,17 @@
 #!/bin/sh
 set -e
 cd /app
-[ $# -gt 0 ] || set -- common sqlite ladybug mariadb postgres falkordb neo4j
+[ $# -gt 0 ] || set -- common sqlite ladybug mariadb postgres falkordb neo4j valkey
 for backend in "$@"; do
   case $backend in
-    common)   echo "== Not backend-specific"; vendor/bin/paratest --no-progress --exclude-group sql --exclude-group ladybug --exclude-group falkordb --exclude-group neo4j ;;
+    common)   echo "== Not backend-specific"; vendor/bin/paratest --no-progress --exclude-group sql --exclude-group ladybug --exclude-group falkordb --exclude-group neo4j --exclude-group valkey ;;
     sqlite)   echo "== SQLite";     GRAPH_TEST_DATABASE_URL='sqlite:///:memory:'                        vendor/bin/paratest --no-progress --group sql ;;
     ladybug)  echo "== LadybugDB";  vendor/bin/paratest --no-progress --group ladybug ;;
     mariadb)  echo "== MariaDB";    GRAPH_TEST_DATABASE_URL='mysql://app:secret@mariadb:3306/app'       vendor/bin/paratest --no-progress --group sql ;;
     postgres) echo "== PostgreSQL"; GRAPH_TEST_DATABASE_URL='postgresql://app:secret@postgres:5432/app' vendor/bin/paratest --no-progress --group sql ;;
     falkordb) echo "== FalkorDB";   FALKORDB_TEST_HOST=falkordb                                         vendor/bin/paratest --no-progress --group falkordb ;;
     neo4j)    echo "== Neo4j";      NEO4J_TEST_URL='bolt://neo4j:secret-password@neo4j:7687'             vendor/bin/paratest --no-progress --group neo4j ;;
-    *)        echo "Unknown backend \"$backend\": common, sqlite, ladybug, mariadb, postgres, falkordb or neo4j" >&2; exit 1 ;;
+    valkey)   echo "== Valkey";     VALKEY_TEST_HOST=valkey VALKEY_CLUSTER_TEST_SEED=valkey-cluster:7000 vendor/bin/paratest --no-progress --group valkey ;;
+    *)        echo "Unknown backend \"$backend\": common, sqlite, ladybug, mariadb, postgres, falkordb, neo4j or valkey" >&2; exit 1 ;;
   esac
 done
