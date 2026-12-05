@@ -15,6 +15,7 @@ return (new PhpCsFixer\Config('Graph'))
         'Dpi/namespace_import_roots' => [
             'roots' => [
                 'Dpi\Graph\*',
+                'Dpi\Graph\Adapter\Bridge\*',
                 'Dpi\Graph\Bridge\Drupal as Bridge',
             ],
         ],

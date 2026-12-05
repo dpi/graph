@@ -115,7 +115,11 @@ final class FileAdapter implements Adapter\GraphAdapterInterface, Adapter\Storag
     #[\NoDiscard]
     public function withNamespace(?string $namespace): static
     {
-        return new self($this->root, $this->format, $namespace)
+        return new self(
+            directory: $this->root,
+            format: $this->format,
+            namespace: $namespace,
+        )
             |> $this->keepPropsFactory(...)
             |> $this->keepNodeFactory(...)
             |> $this->keepIdProperty(...);
@@ -128,7 +132,11 @@ final class FileAdapter implements Adapter\GraphAdapterInterface, Adapter\Storag
     #[\NoDiscard]
     public function withIdProperty(?string $property): static
     {
-        $adapter = new self($this->root, $this->format, $this->namespace)
+        $adapter = new self(
+            directory: $this->root,
+            format: $this->format,
+            namespace: $this->namespace,
+        )
             |> $this->keepPropsFactory(...)
             |> $this->keepNodeFactory(...);
 

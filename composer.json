@@ -11,20 +11,32 @@
     },
     "require-dev": {
         "brianium/paratest": "^7.8.5",
+        "crazy-goat/ladybug-php": "^0.5",
+        "doctrine/dbal": "^4.5",
         "dpi/namespace-shortener-php-cs-fixer": "^1.0",
+        "falkordb/falkordb-php": "^0.2.0",
         "friendsofphp/php-cs-fixer": "^3.95.27",
+        "laudis/neo4j-php-client": "^3.6.1",
         "league/flysystem": "^3.30",
         "league/flysystem-memory": "^3.30",
         "mikey179/vfsstream": "^1.6.12",
+        "phpbench/phpbench": "^1.7",
         "phpstan/extension-installer": "^1.4.3",
         "phpstan/phpstan": "^2.2.16",
         "phpstan/phpstan-deprecation-rules": "^2.0.5",
         "phpstan/phpstan-strict-rules": "^2.0.12",
+        "phpstan/tally": "^1.0",
         "phpunit/phpunit": "^11.5.56",
+        "symfony/cache": "^7.4",
         "thecodingmachine/phpstan-safe-rule": "^1.4.7"
     },
     "replace": {
-        "dpi/graph-core": "self.version"
+        "dpi/graph-core": "self.version",
+        "dpi/graph-falkor-adapter": "self.version",
+        "dpi/graph-ladybug-adapter": "self.version",
+        "dpi/graph-neo4j-adapter": "self.version",
+        "dpi/graph-redis-adapter": "self.version",
+        "dpi/graph-sql-adapter": "self.version"
     },
     "suggest": {
         "league/flysystem": "FlysystemFileSystem: a Flysystem v3 file system (an S3 bucket, say) as a scheme of files"

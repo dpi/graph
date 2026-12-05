@@ -1588,6 +1588,39 @@ abstract class AbstractGraphAdapterContract extends TestCase
         self::assertTrue($path->edges[0]->props['open']);
     }
 
+    /**
+     * Importing an edge that is already stored merges the edge props.
+     *
+     * Every imported edge is already stored, so the import adds no edge.
+     */
+    final public function testImportExistingEdges(): void
+    {
+        $edges = $this->adapter->counts()->edges();
+        $this->store->import(Node\Nodes::fromArray([]), Tests\Fixture\Edges::of([
+            ['LON', 'PAR', ['distanceKm' => 1, 'reimported' => true]],
+            ['PAR', 'LYS', ['minutes' => 1]],
+        ]));
+
+        self::assertSame($edges, $this->adapter->counts()->edges());
+        $lonPar = $this->store->algorithm(Algorithm\FewestHops\FewestHops::class)->find(new Algorithm\FewestHops\FewestHopsQuery(
+            from: Id\NodeId::of('LON'),
+            to: Id\NodeId::of('PAR'),
+        ))?->edges[0]->props;
+        self::assertNotNull($lonPar);
+        self::assertEquals(1, $lonPar['distanceKm']);
+        self::assertTrue($lonPar['reimported']);
+        // kept from the stored edge
+        self::assertEquals(330, $lonPar['minutes']);
+        self::assertSame('Channel Tunnel', $lonPar['via']);
+        $parLys = $this->store->algorithm(Algorithm\FewestHops\FewestHops::class)->find(new Algorithm\FewestHops\FewestHopsQuery(
+            from: Id\NodeId::of('PAR'),
+            to: Id\NodeId::of('LYS'),
+        ))?->edges[0]->props;
+        self::assertNotNull($parLys);
+        self::assertEquals(1, $parLys['minutes']);
+        self::assertEquals(465, $parLys['distanceKm']);
+    }
+
     final public function testImportUnknownNode(): void
     {
         $this->expectException(\InvalidArgumentException::class);
