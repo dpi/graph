@@ -8,7 +8,8 @@
  * - took: the milliseconds the section's queries took in all, or NULL when the search was not profiled.
  * - connection: the connection searched, when the store knows its name; NULL otherwise.
  * - search: with per row timings, the search's own: its time (time) and its query (query); NULL otherwise.
- * - unlisted: how many were found but are not listed, as the user cannot view those or those were deleted.
+ * - unlisted: how many were found but are not listed, as the user cannot view those.
+ * - missingListed: whether the nodes of missing entities are listed. When not listed, those are counted in unlisted.
  *
  * @see \Drupal\graph\Ui\Pinto\GraphTabSection
  */
@@ -19,6 +20,7 @@
   connection: 'string|null',
   search: 'array{time: string, query: string}|null',
   unlisted: 'int',
+  missingListed: 'bool',
 } %}
 {{ table }}
 {% if took is not null %}
@@ -35,6 +37,10 @@
 {% endif %}
 {% if unlisted > 0 %}
   <p>
-    {% trans %}One more is not listed: you cannot view it, or it was deleted after the graph was built.{% plural unlisted %}{{ count }} more are not listed: you cannot view them, or they were deleted after the graph was built.{% endtrans %}
+    {% if missingListed %}
+      {% trans %}One more is not listed, as you cannot view it.{% plural unlisted %}{{ count }} more are not listed, as you cannot view them.{% endtrans %}
+    {% else %}
+      {% trans %}One more is not listed: you cannot view it, or it no longer exists.{% plural unlisted %}{{ count }} more are not listed: you cannot view them, or they no longer exist.{% endtrans %}
+    {% endif %}
   </p>
 {% endif %}

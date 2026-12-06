@@ -30,7 +30,10 @@ final class GraphTabSection {
    * @param array{time: string, query: string}|null $search
    *   With per row timings, the time and query of the search. NULL otherwise.
    * @param int $unlisted
-   *   How many nodes were found but are not listed, because the user cannot view them or they were deleted.
+   *   How many nodes were found but are not listed, because the user cannot view the nodes.
+   * @param bool $missingListed
+   *   Whether the nodes of missing entities are listed (GraphSettings::$missingEntitiesListed). When not listed, the
+   *   nodes of missing entities are counted in $unlisted.
    */
   public function __construct(
     public readonly string|\Stringable $title,
@@ -39,6 +42,7 @@ final class GraphTabSection {
     public readonly ?string $connection,
     public readonly ?array $search,
     public readonly int $unlisted,
+    public readonly bool $missingListed,
   ) {
   }
 

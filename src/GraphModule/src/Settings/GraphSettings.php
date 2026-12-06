@@ -15,6 +15,7 @@ use Drupal\Core\Routing\RequestContext;
  * The settings cover:
  * - how much the Graph tab profiles the queries (GraphProfiling).
  * - whether the Graph tab shows the node props.
+ * - whether the Graph tab lists the nodes of missing entities.
  * - how the map is displayed.
  * - the base URLs the site is reached at.
  * - how the module buttons show what they do (GraphButtonStyle).
@@ -49,6 +50,17 @@ final class GraphSettings {
    */
   public bool $propertiesEnabled {
     get => $this->config()->get('properties') !== FALSE;
+  }
+
+  /**
+   * Whether the Graph tab lists the nodes of entities that no longer exist.
+   *
+   * An entity is missing when the entity was deleted after the graph was built, or when the `missing-entities` feature
+   * stores a reference to an entity that does not exist. Enabled, such a node is listed by entity type and id, for
+   * example `Media 12 (missing)`. Disabled, such a node is counted as not listed. Default: enabled.
+   */
+  public bool $missingEntitiesListed {
+    get => $this->config()->get('list-missing-entities') !== FALSE;
   }
 
   /**
