@@ -21,8 +21,9 @@ on:
 
 jobs:
   backends:
-    name: Tests on SQLite, LadybugDB, MariaDB, PostgreSQL, FalkorDB, Neo4j and Valkey (PHP ${{ matrix.php }})
-    runs-on: ubuntu-latest
+    name: Tests on SQLite, LadybugDB, MariaDB, PostgreSQL, FalkorDB, Neo4j, Valkey and YouTrackDB (PHP ${{ matrix.php }})
+    # arm64: YouTrackDB's image is arm64 only (compose.yaml), and emulated the server is too slow for the tests
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -56,6 +57,9 @@ jobs:
       - name: Valkey
         if: ${{ !cancelled() }}
         run: docker compose exec -T php docker/test-all.sh valkey
+      - name: YouTrackDB
+        if: ${{ !cancelled() }}
+        run: docker compose exec -T php docker/test-all.sh youtrackdb
 
   static:
     name: phpstan and php-cs-fixer

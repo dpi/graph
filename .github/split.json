@@ -24,6 +24,9 @@
             "src/Core/Adapter/Bridge/Redis": {
                 "repo": "dpi/graph-redis-adapter"
             },
+            "src/Core/Adapter/Bridge/YouTrackDb": {
+                "repo": "dpi/graph-youtrackdb-adapter"
+            },
             "src/DependencyInjection": {
                 "repo": "dpi/graph-dependency-injection"
             },

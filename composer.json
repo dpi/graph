@@ -36,6 +36,7 @@
         "phpstan/phpstan-symfony": "^2.0.20",
         "phpstan/tally": "^1.0",
         "phpunit/phpunit": "^11.5.56",
+        "phrity/websocket": "^4.0",
         "symfony/cache": "^7.4",
         "symfony/yaml": "^7.4.18",
         "thecodingmachine/phpstan-safe-rule": "^1.4.7"
@@ -50,7 +51,8 @@
         "dpi/graph-ladybug-adapter": "self.version",
         "dpi/graph-neo4j-adapter": "self.version",
         "dpi/graph-redis-adapter": "self.version",
-        "dpi/graph-sql-adapter": "self.version"
+        "dpi/graph-sql-adapter": "self.version",
+        "dpi/graph-youtrackdb-adapter": "self.version"
     },
     "suggest": {
         "crazy-goat/ladybug-php": "The ladybug:// adapter (embedded LadybugDB; install its extension with `pie install crazy-goat/ladybug-ext`)",
@@ -61,7 +63,8 @@
         "ext-redis": "The valkey:// adapter (phpredis; plain Valkey or Redis, no modules, so ElastiCache too)",
         "falkordb/falkordb-php": "The falkordb:// adapter (needs the phpredis extension and a FalkorDB server)",
         "laudis/neo4j-php-client": "The bolt:// adapter (pure PHP, Bolt; needs a Neo4j 5 server)",
-        "league/flysystem": "FlysystemFileSystem: a Flysystem v3 file system (an S3 bucket, say) as a scheme of files"
+        "league/flysystem": "FlysystemFileSystem: a Flysystem v3 file system (an S3 bucket, say) as a scheme of files",
+        "phrity/websocket": "The youtrackdb:// adapter (pure PHP: a YouTrackDB 0.5 server's Gremlin WebSocket)"
     },
     "autoload": {
         "psr-4": {

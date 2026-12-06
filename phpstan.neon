@@ -16,3 +16,9 @@ parameters:
 		-
 			identifier: theCodingMachineSafe.function
 			message: '#^Function (preg_match|preg_match_all|hrtime) is unsafe to use\.#'
+		# Kept native in GraphBinary's reader, which unpacks a few bytes per value at an offset: Safe's variant made
+		# decoding a response 15-20% slower. The native fails only on a bad format, which is a constant there.
+		-
+			identifier: theCodingMachineSafe.function
+			message: '#^Function unpack is unsafe to use\.#'
+			path: src/Core/Adapter/Bridge/YouTrackDb/GraphBinary.php

@@ -20,6 +20,7 @@ use Dpi\Graph\Adapter\Bridge\Falkor;
 use Dpi\Graph\Adapter\Bridge\Ladybug;
 use Dpi\Graph\Adapter\Bridge\Neo4j;
 use Dpi\Graph\Adapter\Bridge\Redis;
+use Dpi\Graph\Adapter\Bridge\YouTrackDb;
 use Dpi\Graph\Algorithm;
 use Dpi\Graph\GraphStoreInterface;
 use Dpi\Graph\Id;
@@ -59,6 +60,7 @@ final class Stores
     private const GRAPH = [
         'falkordb',
         'neo4j',
+        'youtrackdb',
     ];
 
     /**
@@ -135,6 +137,7 @@ final class Stores
             'falkordb' => new Falkor\FalkorAdapter(\FalkorDB\FalkorDB::connect(['host' => 'falkordb', 'port' => 6379, 'context' => [], 'readTimeout' => 600.0]), "bench-{$nodes}"),
             'neo4j' => new Neo4j\Neo4jAdapter(Neo4j\Neo4jClientFactory::create(self::env('NEO4J_URL') ?? 'bolt://neo4j:secret-password@neo4j:7687')),
             'ladybug' => new Ladybug\LadybugAdapter((new \Ladybug\Database(self::embeddedFile($dir, 'ladybug', $nodes), self::ladybugConfig()))->connect()),
+            'youtrackdb' => new YouTrackDb\YouTrackDbAdapter(new YouTrackDb\GremlinClient('youtrackdb', 8182, 'root', 'secret', 600.0), "bench-{$nodes}"),
             'valkey' => new Redis\RedisAdapter(self::valkey(), "bench-{$nodes}", Redis\Search::from($variant ?? 'lua')),
             default => match ($variant) {
                 'full' => new Doctrine\SqlAdapter(self::connection($db, $nodes, $dir), null, Doctrine\Loading::Full),
