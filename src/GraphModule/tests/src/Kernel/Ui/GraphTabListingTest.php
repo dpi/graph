@@ -187,6 +187,47 @@ final class GraphTabListingTest extends GraphTabTestBase {
   }
 
   /**
+   * Tests that an entity deleted after the graph was built is listed as missing.
+   */
+  public function testMissing(): void {
+    $unlisted = $this->section($this->article, 'uses')->unlisted;
+    $id = $this->image->id();
+    $this->image->delete();
+
+    self::assertSame([
+      ['Article', 'Content type', 'Content type'],
+      [\sprintf('Media %s (missing)', $id), 'Image (Media)', 'Hero'],
+      // The path goes on through the missing media, labelled by bundle.
+      ['hero.jpg', 'File (File)', 'Hero › Image › Thumbnail, Image'],
+    ], $this->rows($this->article, 'uses'));
+    // The missing media is listed, so the unlisted count does not change.
+    self::assertSame($unlisted, $this->section($this->article, 'uses')->unlisted);
+  }
+
+  /**
+   * Tests that disabling the setting counts a missing entity as not listed.
+   */
+  public function testMissingDisabled(): void {
+    $unlisted = $this->section($this->article, 'uses')->unlisted;
+    $this->image->delete();
+
+    $form_state = (new FormState())->setValues(['list-missing-entities' => NULL]);
+    $this->container->get('form_builder')->submitForm(GraphSettingsForm::class, $form_state);
+    self::assertSame([], $form_state->getErrors());
+    self::assertFalse($this->config('graph.settings')->get('list-missing-entities'));
+    self::assertFalse($this->container->get(GraphSettings::class)->missingEntitiesListed);
+    $this->assertConfigSchemaByName('graph.settings');
+
+    self::assertSame([
+      ['Article', 'Content type', 'Content type'],
+      ['hero.jpg', 'File (File)', 'Hero › Image › Thumbnail, Image'],
+    ], $this->rows($this->article, 'uses'));
+    $section = $this->section($this->article, 'uses');
+    self::assertSame($unlisted + 1, $section->unlisted);
+    self::assertStringContainsString('or they no longer exist', $this->html($section()));
+  }
+
+  /**
    * Tests that a webform embedded in the text of a page is listed like an entity.
    *
    * The webform is a config entity. The webform is listed in what the page uses, by label, linked to the webform page.

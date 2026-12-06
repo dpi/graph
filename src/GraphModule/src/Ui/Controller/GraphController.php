@@ -218,6 +218,7 @@ final class GraphController implements ContainerInjectionInterface {
       // With per row timings, the timing of the search, next to the timings of the rows.
       search: $profiled ? ['time' => $this->time($usages->search), 'query' => $usages->search->query] : NULL,
       unlisted: $unlisted,
+      missingListed: $this->settings->missingEntitiesListed,
     );
   }
 

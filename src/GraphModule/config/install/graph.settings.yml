@@ -1,6 +1,7 @@
 ui: true
 profiling: totals
 properties: false
+list-missing-entities: true
 tab-count-badges: false
 neighborhood:
   hops: 1

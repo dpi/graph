@@ -26,6 +26,7 @@ use Dpi\Graph\GraphStoreInterface;
 use Dpi\Graph\Id;
 use Dpi\Graph\Props;
 use Dpi\Graph\Source;
+use Safe\Exceptions\FilesystemException;
 
 use function Safe\mkdir;
 
@@ -240,7 +241,14 @@ final class Stores
     {
         $dir = self::env('BENCH_DB_DIR') ?? __DIR__ . '/data';
         if (!is_dir($dir)) {
-            mkdir($dir, 0o777, true);
+            try {
+                mkdir($dir, 0o777, true);
+            } catch (FilesystemException $e) {
+                // Another process created the directory first.
+                if (!is_dir($dir)) {
+                    throw $e;
+                }
+            }
         }
 
         return $dir;
