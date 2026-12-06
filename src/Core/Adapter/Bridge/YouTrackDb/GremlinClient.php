@@ -19,13 +19,18 @@ use WebSocket\Middleware\CloseHandler;
 use WebSocket\Middleware\PingResponder;
 
 /**
- * A connection to a YouTrackDB server (a Gremlin Server). Sends traversals as bytecode in GraphBinary messages over a
- * WebSocket, one request at a time.
+ * A connection to a YouTrackDB server, which is a Gremlin Server.
+ *
+ * Traversals are sent as bytecode in GraphBinary messages over a WebSocket,
+ * one request at a time.
  */
 final class GremlinClient
 {
     /**
-     * The server's default `maxContentLength`: the largest request (a traversal and its arguments) the server takes.
+     * The largest request the server accepts, in bytes.
+     *
+     * The value is the default `maxContentLength` of Gremlin Server. A request
+     * contains a traversal and the traversal arguments.
      */
     public const MAX_REQUEST_BYTES = 65_536;
 
@@ -35,7 +40,7 @@ final class GremlinClient
     private const AUTHENTICATE = 407;
 
     /**
-     * YouTrackDB's processor for server commands (databases and system users).
+     * The YouTrackDB processor for server commands, such as creating a database.
      */
     private const SERVER_COMMANDS = 'ytdbServerCommands';
 
@@ -60,7 +65,8 @@ final class GremlinClient
      *
      * @return list<mixed>
      *
-     * @throws GremlinException when the server reports an error
+     * @throws GremlinException
+     *   when the server reports an error
      */
     public function traverse(string $database, GremlinTraversal $traversal): array
     {
@@ -68,12 +74,15 @@ final class GremlinClient
     }
 
     /**
-     * Runs the traversal in the database and yields results as batches arrive, so a large result is never held whole.
-     * A new request made while a stream is open first reads the rest of that stream into memory.
+     * Runs the traversal in the database and yields results as batches arrive.
+     *
+     * A large result is never kept in memory whole. A new request made while a
+     * stream is open first reads the rest of the open stream into memory.
      *
      * @return \Generator<int, mixed>
      *
-     * @throws GremlinException when the server reports an error, as the results are taken
+     * @throws GremlinException
+     *   when the server reports an error, as the results are taken
      */
     public function stream(string $database, GremlinTraversal $traversal): \Generator
     {
@@ -81,8 +90,9 @@ final class GremlinClient
         while (true) {
             $batch = $set->take();
             if ([] !== $batch) {
-                // A request made during this batch may read the rest of the stream into memory. The loop then takes
-                // those results from memory.
+                // A request made during this batch may read the rest of the
+                // stream into memory. The loop then takes those results from
+                // memory.
                 foreach ($batch as $result) {
                     yield $result;
                 }
@@ -100,13 +110,14 @@ final class GremlinClient
     }
 
     /**
-     * The databases on the server, without the server's system database.
+     * Lists the databases on the server, except the system database.
      *
      * @return list<string>
      */
     public function databases(): array
     {
-        return array_values(array_filter($this->request('ytdb-server-command-list-databases', self::SERVER_COMMANDS, []), is_string(...)));
+        return array_filter($this->request('ytdb-server-command-list-databases', self::SERVER_COMMANDS, []), is_string(...))
+            |> array_values(...);
     }
 
     public function exists(string $database): bool
@@ -114,10 +125,6 @@ final class GremlinClient
         return true === ($this->request('ytdb-server-command-exists', self::SERVER_COMMANDS, ['ytdb-database-name-parameter' => $database])[0] ?? false);
     }
 
-    /**
-     * Creates the database on disk, with the client's user as admin. Throws GremlinException when the database exists
-     * (the server's create-if-missing command is broken in 0.5.0-beta).
-     */
     public function create(string $database): void
     {
         $this->request('ytdb-server-command-create-database', self::SERVER_COMMANDS, [
@@ -133,6 +140,8 @@ final class GremlinClient
     }
 
     /**
+     * Sends a request and reads every batch of the response.
+     *
      * @param array<string, mixed> $args
      *
      * @return list<mixed>
@@ -168,8 +177,10 @@ final class GremlinClient
     }
 
     /**
-     * Reads the next message for the current request: a batch of results, the last batch, an error, or a request for
-     * credentials.
+     * Reads the next message for the current request.
+     *
+     * The message is a batch of results, the last batch, an error, or a request
+     * for credentials.
      */
     private function readBatch(ResultSet $set): void
     {
@@ -196,6 +207,8 @@ final class GremlinClient
     }
 
     /**
+     * Wraps a result in a list, unless the result is already a list.
+     *
      * @return list<mixed>
      */
     private static function listOf(mixed $result): array
@@ -214,7 +227,9 @@ final class GremlinClient
     }
 
     /**
-     * Reads the next binary message. Pings and close frames are handled here.
+     * Reads the next binary message.
+     *
+     * The client middleware answers pings and close frames.
      */
     private function receive(): string
     {
@@ -224,7 +239,7 @@ final class GremlinClient
             } while (!$message instanceof Binary);
         } catch (ExceptionInterface $e) {
             [$this->client, $this->reading] = [null, null];
-            throw new GremlinException("Lost the connection to YouTrackDB at {$this->host}:{$this->port}, or it took longer than {$this->timeout} s to answer: {$e->getMessage()}", 0, $e);
+            throw new GremlinException("Lost the connection to YouTrackDB at {$this->host}:{$this->port}, or the server did not answer within {$this->timeout} s: {$e->getMessage()}", 0, $e);
         }
 
         return $message->getContent();

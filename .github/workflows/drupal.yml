@@ -80,7 +80,6 @@ jobs:
 
   tests:
     name: tests (PHP ${{ matrix.php }})
-    # arm64: YouTrackDB's image is arm64 only, and emulated the server is too slow for the tests
     runs-on: ubuntu-24.04-arm
     strategy:
       fail-fast: false

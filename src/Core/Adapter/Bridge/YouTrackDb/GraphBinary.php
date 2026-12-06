@@ -14,8 +14,7 @@ namespace Dpi\Graph\Adapter\Bridge\YouTrackDb;
 use Dpi\Graph\Support;
 
 /**
- * TinkerPop's GraphBinary 1.0, the serialization a YouTrackDB server speaks by default, which no PHP package
- * implements. Writes requests and reads responses, for only the types the adapter uses.
+ * Writes Gremlin requests and reads responses in GraphBinary 1.0.
  *
  * See https://tinkerpop.apache.org/docs/3.7.0/dev/io/#graphbinary
  */
@@ -38,11 +37,14 @@ final class GraphBinary
     private const TRAVERSER = 0x21;
     private const BOOLEAN = 0x27;
     private const UNSPECIFIED_NULL = 0xFE;
-
-    private const VALUE_NULL = 0x01;
     private const CUSTOM = 0x00;
     private const BYTECODE = 0x15;
     private const P = 0x1E;
+
+    /**
+     * The value flag for a null value.
+     */
+    private const VALUE_NULL = 0x01;
 
     /**
      * YouTrackDB's custom type for a record id: a short collection and a long position.
@@ -50,9 +52,12 @@ final class GraphBinary
     private const RECORD_ID = 'ytdb.RecordId';
 
     /**
-     * Writes a request message, prefixed with the MIME type, as Gremlin Server expects in a binary WebSocket frame.
+     * Writes a request message, prefixed with the MIME type.
      *
-     * @param string $requestId 16 bytes
+     * Gremlin Server expects the MIME type prefix in a binary WebSocket frame.
+     *
+     * @param string $requestId
+     *   16 bytes
      * @param array<string, mixed> $args
      */
     public static function request(string $requestId, string $op, string $processor, array $args): string
@@ -72,7 +77,8 @@ final class GraphBinary
     /**
      * Writes a fully qualified value: the type code, a value flag, and the value.
      *
-     * @throws \InvalidArgumentException for a value of a type that the adapter never sends
+     * @throws \InvalidArgumentException
+     *   for a value of a type that the adapter never sends
      */
     public static function write(mixed $value): string
     {
@@ -90,7 +96,7 @@ final class GraphBinary
             $value instanceof MergeMatch => chr(self::MAP) . "\0" . self::match($value),
             $value instanceof GremlinTraversal => chr(self::BYTECODE) . "\0" . self::bytecode($value),
             $value instanceof P => chr(self::P) . "\0" . self::string($value->name) . self::items($value->values),
-            $value instanceof Token => $value->type . "\0" . self::write($value->name),
+            $value instanceof Token => $value->typeCode . "\0" . self::write($value->name),
             default => throw new \InvalidArgumentException('GraphBinary cannot write a ' . get_debug_type($value)),
         };
     }
@@ -100,7 +106,8 @@ final class GraphBinary
      *
      * @return array{code: int, message: ?string, attributes: array<array-key, mixed>, result: mixed}
      *
-     * @throws \UnexpectedValueException when the bytes are not a response message, or end early
+     * @throws \UnexpectedValueException
+     *   when the bytes are not a response message, or end early
      */
     public static function response(string $bytes): array
     {
@@ -159,7 +166,9 @@ final class GraphBinary
     }
 
     /**
-     * Writes a traversal's steps, then the traversal's sources (none, because the server's `g` is the source).
+     * Writes the traversal steps, then the traversal sources.
+     *
+     * The list of sources is empty, because the `g` on the server is the source.
      */
     private static function bytecode(GremlinTraversal $traversal): string
     {
@@ -172,7 +181,10 @@ final class GraphBinary
     }
 
     /**
-     * Writes the entries of a MergeMatch: T.label, Direction.from and Direction.to (OUT and IN), and the properties.
+     * Writes the map entries of a MergeMatch.
+     *
+     * The entries are T.label, then Direction.from (OUT) and Direction.to (IN)
+     * when set, then the properties.
      */
     private static function match(MergeMatch $match): string
     {
@@ -191,9 +203,10 @@ final class GraphBinary
     /**
      * Reads a fully qualified value at $at, and moves $at past the value.
      *
-     * The reads index the bytes directly rather than slicing the string, because a response is read one value at a
-     * time, at about 100 bytes per value. The check that the message is long enough comes once, at the end
-     * (response()). Until then, an index past the end reads as a zero byte.
+     * The reads index the bytes directly instead of slicing the string, because
+     * a response is read one value at a time, at about 100 bytes per value. The
+     * check that the message is long enough runs once, at the end of
+     * response(). Until then, an index past the end reads as a zero byte.
      */
     private static function read(string $bytes, int &$at): mixed
     {
@@ -211,7 +224,7 @@ final class GraphBinary
         $at += 2;
 
         switch ($type) {
-            // Handled here directly, because most values are strings.
+            // Reads strings here directly, because most values are strings.
             case self::STRING:
                 $length = unpack('N', $bytes, $at)[1] ?? null;
                 $at += 4 + (is_int($length) ? $length : 0);
@@ -241,7 +254,7 @@ final class GraphBinary
             case self::DIRECTION:
                 return Support\Value::string(self::read($bytes, $at));
             case self::TRAVERSER:
-                // Skip the bulk, which is one here, because a lone traverser's value is read once.
+                // Skips the bulk, which is one for a traverser outside a list.
                 self::long($bytes, $at);
 
                 return self::read($bytes, $at);
@@ -251,14 +264,17 @@ final class GraphBinary
     }
 
     /**
-     * Reads a custom type: the type's name, the type info (YouTrackDB's types have none), then the value's length and
-     * bytes. A record id is read as a RecordId. Any other type (such as the record id of a record not yet committed)
-     * is read as null.
+     * Reads a custom type.
+     *
+     * A custom type is the type name, the type info, then the value length and
+     * the value bytes. The YouTrackDB custom types have no type info. A record
+     * id is read as a RecordId. Any other custom type is read as null, for
+     * example the record id of a record not yet committed.
      */
     private static function custom(string $bytes, int &$at): ?RecordId
     {
         $name = self::string_($bytes, $at);
-        // Skip the type info: a length, which is zero.
+        // Skips the type info, which is a length of zero.
         $at += self::int($bytes, $at);
         $length = self::int($bytes, $at);
         $value = $at;
@@ -269,7 +285,10 @@ final class GraphBinary
         $collection = (ord($bytes[$value] ?? "\0") << 8) | ord($bytes[$value + 1] ?? "\0");
         $value += 2;
 
-        return new RecordId($collection > 0x7FFF ? $collection - 0x10000 : $collection, self::long($bytes, $value));
+        return RecordId::of(
+            collection: $collection > 0x7FFF ? $collection - 0x10000 : $collection,
+            position: self::long($bytes, $value),
+        );
     }
 
     /**
@@ -284,7 +303,8 @@ final class GraphBinary
     }
 
     /**
-     * Reads a big-endian long: eight bytes, two's complement, like PHP's ints.
+     * Reads a big-endian long: eight bytes, two's complement, the same as a PHP
+     * int.
      */
     private static function long(string $bytes, int &$at): int
     {
@@ -295,11 +315,13 @@ final class GraphBinary
     }
 
     /**
+     * Gets the float from an unpack() result.
+     *
      * @param array<mixed>|false $unpacked
      */
     private static function float(array|false $unpacked): float
     {
-        return false !== $unpacked && is_float($unpacked[1] ?? null) ? $unpacked[1] : throw new \UnexpectedValueException('GraphBinary: a float that is not one');
+        return false !== $unpacked && is_float($unpacked[1] ?? null) ? $unpacked[1] : throw new \UnexpectedValueException('GraphBinary: the value is not a float');
     }
 
     private static function string_(string $bytes, int &$at): string
@@ -311,7 +333,10 @@ final class GraphBinary
     }
 
     /**
-     * Reads a list. A traverser in a list stands for the traverser's value, repeated as many times as the bulk.
+     * Reads a list.
+     *
+     * A traverser in a list stands for the traverser value, repeated as many
+     * times as the bulk.
      *
      * @return list<mixed>
      */
@@ -333,7 +358,9 @@ final class GraphBinary
     }
 
     /**
-     * Reads a map. A string key, the common case, is read here directly, without read().
+     * Reads a map.
+     *
+     * A string key, the common case, is read here directly, without read().
      *
      * @return array<array-key, mixed>
      */
@@ -341,7 +368,7 @@ final class GraphBinary
     {
         $map = [];
         for ($n = self::int($bytes, $at); $n > 0; --$n) {
-            // A string that is not null.
+            // Reads a string key that is not null.
             if ("\x03\0" === substr($bytes, $at, 2)) {
                 $length = unpack('N', $bytes, $at + 2)[1] ?? null;
                 $at += 6 + (is_int($length) ? $length : 0);

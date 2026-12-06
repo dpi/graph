@@ -30,27 +30,40 @@ final readonly class P
      */
     public static function within(array $values): self
     {
-        return new self('within', $values);
+        return new self(
+            name: 'within',
+            values: $values,
+        );
     }
 
     /**
-     * @param string|list<mixed> $values the values, or a side effect's key
+     * @param string|list<mixed> $values
+     *   the values, or the key of a side effect
      */
     public static function without(string|array $values): self
     {
-        return new self('without', is_string($values) ? [$values] : $values);
+        return new self(
+            name: 'without',
+            values: is_string($values) ? [$values] : $values,
+        );
     }
 
     /**
-     * A comparison: eq, lt, lte, gt or gte.
+     * Creates a comparison: eq, lt, lte, gt or gte.
      */
     public static function compare(string $name, mixed $value): self
     {
-        return new self($name, [$value]);
+        return new self(
+            name: $name,
+            values: [$value],
+        );
     }
 
     public static function neq(mixed $value): self
     {
-        return new self('neq', [$value]);
+        return new self(
+            name: 'neq',
+            values: [$value],
+        );
     }
 }

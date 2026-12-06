@@ -12,11 +12,17 @@ declare(strict_types=1);
 namespace Dpi\Graph\Adapter\Bridge\YouTrackDb;
 
 /**
- * A Gremlin traversal, built as bytecode: each method call adds a step. For example,
- * `GremlinTraversal::g()->V()->has('Node', '_qualifiedId', $id)` is `g.V().has('Node', '_qualifiedId', id)`, and
- * `__::out()` is `__.out()` (see AnonymousTraversal).
+ * A Gremlin traversal, built as bytecode.
  *
- * An argument is any value that GraphBinary writes. The server parses no script, so values are never escaped.
+ * Each method call adds a step. For example,
+ * `GremlinTraversal::g()->V()->has('Node', '_qualifiedId', $id)` is
+ * `g.V().has('Node', '_qualifiedId', id)`, and `AnonymousTraversal::out()` is
+ * `__.out()`.
+ *
+ * An argument is any value that GraphBinary writes. The server parses no
+ * script, so values are never escaped.
+ *
+ * @phpstan-type GremlinStep array{0: string, 1: list<mixed>}
  *
  * @method self V(mixed ...$ids)
  * @method self E(mixed ...$ids)
@@ -74,14 +80,30 @@ namespace Dpi\Graph\Adapter\Bridge\YouTrackDb;
 final class GremlinTraversal
 {
     /**
-     * @var list<array{0: string, 1: list<mixed>}> each step's name and arguments
+     * @var list<GremlinStep>
+     *   the name and arguments of each step
      */
     private array $steps = [];
 
+    private function __construct()
+    {
+    }
+
     /**
-     * The traversal source, `g`. The first step must be a start step (V(), E(), inject(), mergeV(), call()).
+     * Starts a traversal from the traversal source, `g`.
+     *
+     * The first step must be a start step: V(), E(), inject(), mergeV() or
+     * call().
      */
     public static function g(): self
+    {
+        return new self();
+    }
+
+    /**
+     * Starts an anonymous traversal, `__`, for AnonymousTraversal.
+     */
+    public static function anonymous(): self
     {
         return new self();
     }
@@ -97,7 +119,7 @@ final class GremlinTraversal
     }
 
     /**
-     * @return list<array{0: string, 1: list<mixed>}>
+     * @return list<GremlinStep>
      */
     public function steps(): array
     {

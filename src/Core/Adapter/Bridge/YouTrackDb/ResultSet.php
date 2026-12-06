@@ -12,10 +12,12 @@ declare(strict_types=1);
 namespace Dpi\Graph\Adapter\Bridge\YouTrackDb;
 
 /**
- * The results of one request, filled as batches arrive: results not yet taken, whether the last batch has come, and
- * any error the server reported.
+ * The results of one Gremlin request, filled as batches arrive.
  *
- * @internal GremlinClient's
+ * The result set contains the results not yet taken, whether the last batch
+ * has arrived, and any error the server reported.
+ *
+ * @internal used by GremlinClient
  */
 final class ResultSet
 {
@@ -29,7 +31,8 @@ final class ResultSet
     public ?GremlinException $error = null;
 
     /**
-     * @param string $requestId 16 bytes
+     * @param string $requestId
+     *   16 bytes
      */
     public function __construct(
         public readonly string $requestId,

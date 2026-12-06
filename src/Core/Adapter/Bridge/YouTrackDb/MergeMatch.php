@@ -12,19 +12,53 @@ declare(strict_types=1);
 namespace Dpi\Graph\Adapter\Bridge\YouTrackDb;
 
 /**
- * The lookup map for mergeV() or mergeE(): the label, the properties to match, and for an edge, the record ids of
- * both nodes. GraphBinary writes these as T.label, Direction.from and Direction.to.
+ * A lookup map for mergeV() or mergeE().
+ *
+ * The map contains the label and the properties to match. An edge map also
+ * contains the record ids of the start node and the end node. GraphBinary
+ * writes the label as T.label, and the record ids as Direction.from and
+ * Direction.to.
  */
 final readonly class MergeMatch
 {
     /**
      * @param array<string, mixed> $props
      */
-    public function __construct(
+    private function __construct(
         public string $label,
-        public array $props = [],
-        public ?RecordId $from = null,
-        public ?RecordId $to = null,
+        public array $props,
+        public ?RecordId $from,
+        public ?RecordId $to,
     ) {
+    }
+
+    /**
+     * Creates a lookup map for mergeV().
+     *
+     * @param array<string, mixed> $props
+     */
+    public static function node(string $label, array $props): self
+    {
+        return new self(
+            label: $label,
+            props: $props,
+            from: null,
+            to: null,
+        );
+    }
+
+    /**
+     * Creates a lookup map for mergeE().
+     *
+     * @param array<string, mixed> $props
+     */
+    public static function edge(string $label, RecordId $from, RecordId $to, array $props = []): self
+    {
+        return new self(
+            label: $label,
+            props: $props,
+            from: $from,
+            to: $to,
+        );
     }
 }

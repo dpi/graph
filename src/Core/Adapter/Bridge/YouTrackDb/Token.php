@@ -12,64 +12,88 @@ declare(strict_types=1);
 namespace Dpi\Graph\Adapter\Bridge\YouTrackDb;
 
 /**
- * A value of a TinkerPop enum (T, Direction, Merge, Scope). GraphBinary writes the enum's type code and the value's
- * name.
+ * A value of a TinkerPop enum, such as T.label.
+ *
+ * The enums are T, Direction, Merge and Scope. GraphBinary writes the enum type
+ * code and the value name.
  */
 final readonly class Token
 {
     /**
-     * @param string $type the type code, a byte
+     * @param string $typeCode
+     *   the enum type code, one byte
      */
     private function __construct(
-        public string $type,
+        public string $typeCode,
         public string $name,
     ) {
     }
 
     /**
-     * T.label, as a key in a mergeV() or mergeE() lookup map.
+     * Creates T.label, a key in a mergeV() or mergeE() lookup map.
      */
     public static function label(): self
     {
-        return new self("\x20", 'label');
+        return new self(
+            typeCode: "\x20",
+            name: 'label',
+        );
     }
 
     /**
-     * T.id, as an argument to by().
+     * Creates T.id, an argument to by().
      */
     public static function id(): self
     {
-        return new self("\x20", 'id');
+        return new self(
+            typeCode: "\x20",
+            name: 'id',
+        );
     }
 
     /**
-     * Direction.from (OUT): the start node in a mergeE() lookup.
+     * Creates Direction.from (OUT), the start node in a mergeE() lookup.
      */
     public static function from(): self
     {
-        return new self("\x18", 'OUT');
+        return new self(
+            typeCode: "\x18",
+            name: 'OUT',
+        );
     }
 
     /**
-     * Direction.to (IN): the end node in a mergeE() lookup.
+     * Creates Direction.to (IN), the end node in a mergeE() lookup.
      */
     public static function to(): self
     {
-        return new self("\x18", 'IN');
+        return new self(
+            typeCode: "\x18",
+            name: 'IN',
+        );
     }
 
     public static function onCreate(): self
     {
-        return new self("\x2E", 'onCreate');
+        return new self(
+            typeCode: "\x2E",
+            name: 'onCreate',
+        );
     }
 
     public static function onMatch(): self
     {
-        return new self("\x2E", 'onMatch');
+        return new self(
+            typeCode: "\x2E",
+            name: 'onMatch',
+        );
     }
 
     public static function local(): self
     {
-        return new self("\x1F", 'local');
+        return new self(
+            typeCode: "\x1F",
+            name: 'local',
+        );
     }
 }

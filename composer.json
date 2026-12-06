@@ -64,7 +64,7 @@
         "falkordb/falkordb-php": "The falkordb:// adapter (needs the phpredis extension and a FalkorDB server)",
         "laudis/neo4j-php-client": "The bolt:// adapter (pure PHP, Bolt; needs a Neo4j 5 server)",
         "league/flysystem": "FlysystemFileSystem: a Flysystem v3 file system (an S3 bucket, say) as a scheme of files",
-        "phrity/websocket": "The youtrackdb:// adapter (pure PHP: a YouTrackDB 0.5 server's Gremlin WebSocket)"
+        "phrity/websocket": "The youtrackdb:// adapter (YouTrackDB)"
     },
     "autoload": {
         "psr-4": {

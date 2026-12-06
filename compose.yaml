@@ -103,18 +103,14 @@ services:
       retries: 30
       start_period: 20s
 
-  # YouTrackDB's server: a Gremlin Server, WebSocket and GraphBinary, what YouTrackDbAdapter (youtrackdb://) talks to.
-  # The root password is read from secrets/root_password only, so the file is written before the server starts.
-  # Each weekly build of the image is for one architecture only, amd64 one week and arm64 another, so the tag is pinned
-  # to an arm64 build: native on Apple silicon and on CI's arm runner (graph.yml).
   youtrackdb:
     image: youtrackdb/youtrackdb-server:0.5.0-beta-2026-12-05
     platform: linux/arm64
     entrypoint: ["sh", "-c", "mkdir -p /opt/ytdb-server/secrets && printf secret > /opt/ytdb-server/secrets/root_password && exec /docker-entrypoint.sh"]
     environment:
-      YOUTRACKDB_OPTS_MEMORY: "-Xms512m -Xmx1g"   # 2 GB of heap by default
+      YOUTRACKDB_OPTS_MEMORY: "-Xms512m -Xmx1g"
     ports:
-      - "${YOUTRACKDB_PORT:-8182}:8182"   # Gremlin Server's WebSocket
+      - "${YOUTRACKDB_PORT:-8182}:8182"
     volumes:
       - youtrackdb-data:/opt/ytdb-server/databases
     healthcheck:

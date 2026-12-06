@@ -1450,7 +1450,7 @@
                 "dpi/graph-neo4j-adapter": "The bolt:// adapter (needs a Neo4j 5 server)",
                 "dpi/graph-redis-adapter": "The valkey:// adapter (phpredis; plain Valkey or Redis, no modules, so ElastiCache too)",
                 "dpi/graph-sql-adapter": "The SQL adapter: mysql://, postgresql://, sqlite://",
-                "dpi/graph-youtrackdb-adapter": "The youtrackdb:// adapter (pure PHP: a YouTrackDB 0.5 server's Gremlin WebSocket)",
+                "dpi/graph-youtrackdb-adapter": "The youtrackdb:// adapter (YouTrackDB)",
                 "league/flysystem": "FlysystemFileSystem: a Flysystem v3 file system (an S3 bucket, say) as a scheme of files"
             },
             "type": "library",
@@ -1548,7 +1548,7 @@
                 "dpi/graph-ladybug-adapter": "The ladybug:// adapter (embedded LadybugDB; needs ext-ladybug)",
                 "dpi/graph-neo4j-adapter": "The bolt:// adapter (needs a Neo4j 5 server)",
                 "dpi/graph-redis-adapter": "The valkey:// adapter (phpredis; plain Valkey or Redis, no modules, so ElastiCache too)",
-                "dpi/graph-youtrackdb-adapter": "The youtrackdb:// adapter (pure PHP: a YouTrackDB 0.5 server's Gremlin WebSocket)",
+                "dpi/graph-youtrackdb-adapter": "The youtrackdb:// adapter (YouTrackDB)",
                 "drupal/dynamic_entity_reference": "Dynamic entity reference fields as edges, to whichever entity type each item names (5.x)",
                 "drupal/entity_embed": "Content embedded in formatted text (<drupal-entity>) as edges",
                 "drupal/entity_reference_revisions": "Entity reference revisions fields (Paragraphs) as edges",

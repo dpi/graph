@@ -1,6 +1,6 @@
 {
     "name": "dpi/graph-youtrackdb-adapter",
-    "description": "The YouTrackDB adapter for dpi/graph-core: youtrackdb:// connections to a YouTrackDB 0.5 server's Gremlin WebSocket, in pure PHP",
+    "description": "The YouTrackDB adapter for dpi/graph-core: youtrackdb:// connections to a YouTrackDB server.",
     "type": "library",
     "license": "BSD-3-Clause",
     "require": {

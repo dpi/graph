@@ -14,18 +14,20 @@ namespace Dpi\Graph\Adapter\Bridge\YouTrackDb;
 use Dpi\Graph\Adapter;
 use Dpi\Graph\Algorithm;
 use Dpi\Graph\Filter;
-use Dpi\Graph\Filter\Terminals;
 use Dpi\Graph\Id;
 use Dpi\Graph\Node;
 use Dpi\Graph\Props;
 use Dpi\Graph\Support;
 use Dpi\Graph\Traversal;
-use Dpi\Graph\Traversal\Path;
 
 /**
- * A GraphAdapterInterface backed by YouTrackDB, through the database's Gremlin Server (GremlinClient). Every query is
- * a Gremlin traversal, sent as bytecode. Searches read the graph two hops per request (explore()), and the default
- * algorithms search in PHP.
+ * A GraphAdapterInterface backed by YouTrackDB.
+ *
+ * Queries go to the Gremlin Server of YouTrackDB (GremlinClient). Every query
+ * is a Gremlin traversal, sent as bytecode. Searches read the graph two hops
+ * per request (explore()), and the default algorithms search in PHP.
+ *
+ * @phpstan-import-type EdgeRow from Adapter\Query\EdgeQuery
  */
 final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\Storage\NodeFactoryAwareInterface, Adapter\Storage\PropsFactoryAwareInterface, Algorithm\Search\Source\SearchSourceInterface
 {
@@ -35,28 +37,37 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     use Algorithm\AlgorithmProviderTrait;
 
     /**
-     * The pattern for a namespace, which ends the database name: <database>__<namespace>.
+     * The pattern for a namespace.
+     *
+     * The namespace ends the database name: <database>__<namespace>.
      */
     private const NAMESPACE = '/^[A-Za-z0-9_-]{1,64}$/';
     private const NAMESPACE_RULE = 'up to 64 letters, digits, "_" or "-"';
 
     /**
-     * The most rows per write request. A request holds fewer rows when the rows would exceed REQUEST_BYTES.
+     * The most rows per write request.
+     *
+     * A request contains fewer rows when the rows would exceed REQUEST_BYTES.
      */
     private const IMPORT_CHUNK = 500;
 
     /**
-     * The most bytes of rows per write request: below GremlinClient::MAX_REQUEST_BYTES, leaving room for the traversal.
+     * The most bytes of rows per write request.
+     *
+     * The value is below GremlinClient::MAX_REQUEST_BYTES, to leave room for
+     * the traversal.
      */
     private const REQUEST_BYTES = 48_000;
 
     /**
-     * How many node ids one read sends, in a has(..., within()).
+     * The most node ids per read request, in a has(..., within()).
      */
     private const READ_CHUNK = 1000;
 
     /**
-     * The schema: classes, properties and indexes. `EDGE` is quoted because EDGE is a YQL keyword.
+     * The schema: classes, properties and indexes.
+     *
+     * `EDGE` is quoted because EDGE is a YQL keyword.
      */
     private const SCHEMA = [
         'CREATE CLASS Node IF NOT EXISTS EXTENDS V',
@@ -70,8 +81,11 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     ];
 
     /**
-     * @param string $database the default namespace's database; another namespace uses <database>__<namespace>
-     * @param string|null $namespace see withNamespace()
+     * @param string $database
+     *   the database for the default namespace. A namespace uses
+     *   <database>__<namespace>.
+     * @param string|null $namespace
+     *   see withNamespace()
      */
     public function __construct(
         private readonly GremlinClient $client,
@@ -82,7 +96,9 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * Creates the database when the database is missing, then the schema (which may already exist).
+     * Creates the database when the database is missing, then the schema.
+     *
+     * The schema commands skip classes, properties and indexes that exist.
      */
     public function ensureSchema(): void
     {
@@ -100,11 +116,22 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * A namespace is a separate database on the same server: <database>__<namespace>.
+     * Gets an adapter for the namespace.
+     *
+     * Each namespace is a separate database on the server:
+     * <database>__<namespace>.
      */
+    #[\NoDiscard]
     public function withNamespace(?string $namespace): static
     {
-        return $this->keepIdProperty($this->keepNodeFactory($this->keepPropsFactory(new self($this->client, $this->database, $namespace))));
+        return new self(
+            client: $this->client,
+            database: $this->database,
+            namespace: $namespace,
+        )
+            |> $this->keepPropsFactory(...)
+            |> $this->keepNodeFactory(...)
+            |> $this->keepIdProperty(...);
     }
 
     public function acceptsNamespace(string $namespace): bool
@@ -121,7 +148,9 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * Zero when the database does not exist.
+     * Counts the nodes and edges in the namespace database.
+     *
+     * Both counts are zero when the database does not exist.
      */
     public function counts(): Adapter\GraphCounts
     {
@@ -155,9 +184,12 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * Streams the nodes for the ids (one chunk at a time), or every node. Tests and paging run in PHP
-     * (NodeQuery::select()), and edge tests use edges(). The server does not sort strings by bytes, so ordered results
-     * are read whole and sorted in PHP. An ordered page of every node reads only the ids first, then the page's nodes.
+     * Streams the nodes for the ids (one chunk at a time), or every node.
+     *
+     * Tests and paging run in PHP (NodeQuery::select()), and edge tests use
+     * edges(). The server does not sort strings by bytes, so ordered results
+     * are read whole and sorted in PHP. An ordered page of every node reads
+     * only the ids first, then the nodes on the page.
      */
     public function nodes(?Filter\Criteria\NodeCriteriaInterface $criteria = null): iterable
     {
@@ -185,7 +217,8 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
         }
         if ($query->ordered()) {
             $rows = iterator_to_array($rows);
-            // A qualified id contains a colon, so PHP never turns the key into an int.
+            // A qualified id contains a colon, so PHP never turns the key into
+            // an int.
             uksort($rows, strcmp(...));
         }
 
@@ -197,12 +230,13 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * In one request: finds a saved path through the node, or else drops the node.
+     * Drops the node in one request, unless a saved path goes through the node.
      */
     public function deleteNode(Id\NodeId $nodeId): bool
     {
         $id = $this->storageIds()->qualified($nodeId);
-        // Dropping the node would drop the STEPs of a saved path through the node, which would leave a shorter path.
+        // Dropping the node would drop the STEP edges of a saved path through
+        // the node, which would leave a shorter path.
         $result = $this->query(GremlinTraversal::g()->V()->has('Node', Adapter\Storage\StorageIds::QUALIFIED_ID_PROPERTY, $id)->choose(
             AnonymousTraversal::in('STEP'),
             AnonymousTraversal::in('STEP')->limit(1)->values('id'),
@@ -216,7 +250,9 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * In one request: finds or creates the edge between the two nodes, and sets the properties.
+     * Finds or creates the edge from $fromId to $toId in one request.
+     *
+     * The edge properties are set in the same request.
      */
     public function connect(Id\NodeId $fromId, Id\NodeId $toId, Props\EdgePropsInterface $props): void
     {
@@ -233,9 +269,12 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * Streams edges, one chunk of nodes at a time: the edges of the ids' start nodes, of the start nodes, into the end
-     * nodes, or every edge. Tests and paging run in PHP (EdgeQuery::select()), except a plain limit on unordered edges,
-     * which the server applies. Ordered edges are read whole and sorted in PHP.
+     * Streams the edges that match the criteria, one chunk of nodes at a time.
+     *
+     * The edges are read from the start nodes of the edge ids, from the start
+     * nodes, into the end nodes, or from every node. Tests and paging run in
+     * PHP (EdgeQuery::select()). The server applies a plain limit on unordered
+     * edges. Ordered edges are read whole and sorted in PHP.
      */
     public function edges(?Filter\Criteria\EdgeCriteriaInterface $criteria = null): iterable
     {
@@ -271,7 +310,8 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * Merges the path's vertex, drops the old STEPs, then adds a STEP to each node.
+     * Merges the SavedPath vertex, drops the old STEP edges, then adds a STEP
+     * edge to each node.
      */
     public function savePath(Id\PathId $pathId, array $nodeIds, Props\Props $props): void
     {
@@ -282,13 +322,14 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
         }
 
         $this->query(
-            GremlinTraversal::g()->mergeV(new MergeMatch('SavedPath', ['id' => $pathId->value]))
-                ->option(Token::onCreate(), new MergeMatch('SavedPath', ['id' => $pathId->value, ...$props->toArray()]))
+            GremlinTraversal::g()->mergeV(MergeMatch::node('SavedPath', ['id' => $pathId->value]))
+                ->option(Token::onCreate(), MergeMatch::node('SavedPath', ['id' => $pathId->value, ...$props->toArray()]))
                 ->option(Token::onMatch(), (object) $props->toArray())
                 ->sideEffect(AnonymousTraversal::outE('STEP')->drop())
                 ->count(),
         );
-        // A vertex created in a request has a temporary id until the request commits, so read the id afterwards.
+        // A vertex created in a request has a temporary id until the request
+        // commits, so the id is read in a separate request.
         $path = $this->query(GremlinTraversal::g()->V()->has('SavedPath', 'id', $pathId->value)->id())[0] ?? null;
         if (!$path instanceof RecordId) {
             throw new \UnexpectedValueException("Saved path '{$pathId}' was not stored");
@@ -296,7 +337,7 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
 
         $steps = [];
         foreach ($ids as $seq => $id) {
-            $steps[] = ['match' => new MergeMatch('STEP', ['seq' => $seq], $path, $records[$id])];
+            $steps[] = ['match' => MergeMatch::edge('STEP', $path, $records[$id], ['seq' => $seq])];
         }
         foreach ($this->chunks($steps) as $chunk) {
             $this->query(GremlinTraversal::g()->inject(...$chunk)->mergeE(AnonymousTraversal::select('match'))->count());
@@ -359,7 +400,9 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * Merges duplicates before sending a batch, and the last copy wins, as in AbstractCypherAdapter::import().
+     * Merges duplicates before a batch is sent, and the last copy wins.
+     *
+     * Duplicates are merged the same way as in AbstractCypherAdapter::import().
      */
     public function import(iterable $nodes, iterable $edges): void
     {
@@ -386,18 +429,24 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * Reads the graph two hops per request: each request reads the frontier's edges, and the neighbours' edges, kept
-     * for the next hop. Reads only what the search needs: each edge's end node, the edge properties the scope reads,
-     * and the node properties that the filter and the terminals test. The first request also reads the start node, to
-     * check the node exists and to test the node against the filter.
+     * Reads the graph two hops per request.
+     *
+     * Each request reads the edges of the frontier nodes, and the edges of the
+     * neighbours, which are kept for the next hop. Only the data the search
+     * needs is read: the end node of each edge, the edge properties the scope
+     * reads, and the node properties that the filter and the terminals test.
+     * The first request also reads the start node, to check the node exists
+     * and to test the node against the filter.
      */
     public function explore(string $from, int $maxHops, Algorithm\Search\SearchScope $scope): Algorithm\Search\Exploration\ExplorationInterface
     {
         $nodeKeys = $scope->nodeFields();
         $endKeys = [] === $nodeKeys ? null : $nodeKeys;
-        // node => [the node's properties, the node's edges], read ahead of the hop that steps from the node
+        // Node id => [node properties, node edges], read ahead of the hop from
+        // the node.
         $read = [];
-        // node => the properties the filter tests, read with the edges into the node
+        // Node id => the properties the filter tests, read with the edges into
+        // the node.
         $endProps = [];
         $depth = 0;
 
@@ -434,7 +483,8 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
 
                 return $rows;
             },
-            // With no properties to test (terminals that pass no node, say), every node passes with no properties.
+            // Every node passes with no properties when there are no properties
+            // to test, for example with terminals that pass no node.
             static function (array $ids) use (&$endProps, $endKeys): array {
                 return null === $endKeys ? array_fill_keys($ids, []) : array_intersect_key($endProps, array_flip($ids));
             },
@@ -448,10 +498,17 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * Adds a has() for each condition the server can apply the same way PHP does (or more loosely): equality with a
-     * scalar, membership in a list of scalars, and comparison with a number. PHP tests every condition again, so the
-     * server only has to avoid dropping rows that pass. `!=` (which a missing property passes) and string comparisons
-     * (the server orders strings differently) are left to PHP.
+     * Adds a has() step for each condition that the server can apply.
+     *
+     * The server applies a condition the same way as PHP, or more loosely, for
+     * these conditions:
+     * - Equality with a scalar.
+     * - Membership in a list of scalars.
+     * - Comparison with a number.
+     *
+     * PHP tests every condition again, so the server only has to keep every row
+     * that passes. PHP alone tests `!=`, which a missing property passes, and
+     * string comparisons, because the server orders strings differently.
      *
      * @param list<Filter\Condition> $conditions
      */
@@ -475,7 +532,9 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * The full data of the nodes and edges a search found, in one request: every node, with the edges out of the node.
+     * Loads the full data of the nodes and edges that a search found.
+     *
+     * One request reads every node, with the edges out of the node.
      *
      * @param list<string> $ids
      * @param list<array{0: string, 1: string}> $edges
@@ -504,7 +563,7 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * Runs a traversal in the namespace's database.
+     * Runs a traversal in the namespace database.
      *
      * @return list<mixed>
      */
@@ -514,7 +573,7 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * The namespace's database.
+     * Gets the database name for the namespace.
      */
     private function name(): string
     {
@@ -522,7 +581,9 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * Runs a traversal in the namespace's database and streams the results (GremlinClient::stream()).
+     * Runs a traversal in the namespace database and streams the results.
+     *
+     * See GremlinClient::stream().
      *
      * @return \Generator<int, mixed>
      */
@@ -532,9 +593,12 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * Streams the stored properties of each id in $ids that is a node, one chunk at a time.
+     * Streams the stored properties of each id in $ids that is a node.
      *
-     * @param list<string> $ids qualified ids
+     * The ids are read one chunk at a time.
+     *
+     * @param list<string> $ids
+     *   qualified ids
      *
      * @return \Generator<int, array<string,mixed>>
      */
@@ -546,7 +610,7 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * Streams the stored properties of the traversal's nodes.
+     * Streams the stored properties of the nodes in the traversal.
      *
      * @return \Generator<int, array<string,mixed>>
      */
@@ -558,7 +622,9 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * Turns node maps into rows for NodeQuery::select(): qualified id => properties without the qualified id
+     * Turns node maps into rows for NodeQuery::select().
+     *
+     * Each row is qualified id => properties without the qualified id
      * (propsOf()).
      *
      * @param iterable<array<string,mixed>> $maps
@@ -575,11 +641,13 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * The record ids of the ids in $ids that are nodes.
+     * Gets the record ids of the ids in $ids that are nodes.
      *
-     * @param list<string> $ids qualified ids
+     * @param list<string> $ids
+     *   qualified ids
      *
-     * @return array<string, RecordId> qualified id => record id
+     * @return array<string, RecordId>
+     *   qualified id => record id
      */
     private function recordIds(array $ids): array
     {
@@ -597,15 +665,20 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * Streams the edges out of the nodes in $ids (into the nodes, with Direction::In), or of every node when $ids is
-     * null, one chunk of nodes at a time (see adjacency()).
+     * Streams the edges out of the nodes in $ids, one chunk of nodes at a time.
      *
-     * @param list<string>|null $ids qualified ids
+     * With Direction::In, the edges into the nodes are streamed instead. When
+     * $ids is null, the edges of every node are streamed. See adjacency().
+     *
+     * @param list<string>|null $ids
+     *   qualified ids
      * @param list<string>|null $keys
      * @param list<string>|null $endKeys
-     * @param list<Filter\Condition> $tests see narrowed()
+     * @param list<Filter\Condition> $tests
+     *   see narrowed()
      *
-     * @return \Generator<int, array{0: string, 1: string, 2: array<string,mixed>, 3: array<string,mixed>}> [from, to, properties, the other end's properties]
+     * @return \Generator<int, array{0: string, 1: string, 2: array<string,mixed>, 3: array<string,mixed>}>
+     *   [from, to, edge properties, properties of the other end]
      */
     private function edgeRows(?array $ids, Traversal\Direction $direction = Traversal\Direction::Out, ?array $keys = null, ?array $endKeys = null, array $tests = []): \Generator
     {
@@ -618,22 +691,34 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * Streams each node in $ids (every node when null) with the node's edges, one chunk of nodes at a time. Grouping
-     * edges by node means each node id is read once.
+     * Streams each node in $ids with the node edges, one chunk of nodes at a
+     * time.
      *
-     * For each edge, reads the edge properties in $keys (null: all; empty: none, and only the edge's other node is
-     * read), and the other node's properties in $endKeys (null: none). With $nodeProps, also reads the node's own
-     * properties: all (true), or the given keys.
+     * When $ids is null, every node is streamed. Grouping edges by node means
+     * each node id is read once.
      *
-     * @param list<string>|null $ids qualified ids
+     * For each edge, the edge properties in $keys are read. When $keys is
+     * null, all edge properties are read. When $keys is empty, no edge
+     * properties are read, only the other node of the edge. The properties of
+     * the other node in $endKeys are read too, or none when $endKeys is null.
+     * $nodeProps also reads the properties of the node itself: all (true), or
+     * the given keys.
+     *
+     * @param list<string>|null $ids
+     *   qualified ids
      * @param list<string>|null $keys
      * @param list<string>|null $endKeys
      * @param list<string>|bool $nodeProps
-     * @param bool $neighbours also read the nodes the edges reach, with their edges: a search's next hop, in the same
-     *                         request
-     * @param list<Filter\Condition> $tests edge conditions; the server applies those the server supports (narrowed())
+     * @param bool $neighbours
+     *   whether to also read the nodes the edges reach, with the edges of those
+     *   nodes, in the same request. This is the next hop of a search.
+     * @param list<Filter\Condition> $tests
+     *   edge conditions. The server applies the conditions it supports
+     *   (narrowed()).
      *
-     * @return \Generator<int, array{0: string, 1: array<string,mixed>|null, 2: list<array{0: string, 1: array<string,mixed>, 2: array<string,mixed>}>}> [node, its properties, [other end, edge properties, the other end's properties]...]
+     * @return \Generator<int, array{0: string, 1: array<string,mixed>|null, 2: list<array{0: string, 1: array<string,mixed>, 2: array<string,mixed>}>}>
+     *   [node, node properties, [other end, edge properties, properties of the
+     *   other end]...]
      */
     private function adjacency(?array $ids, Traversal\Direction $direction = Traversal\Direction::Out, ?array $keys = null, ?array $endKeys = null, array|bool $nodeProps = false, bool $neighbours = false, array $tests = []): \Generator
     {
@@ -683,9 +768,9 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * Up to $limit edges, from any nodes, in no order.
+     * Streams up to $limit edges, from any nodes, in no order.
      *
-     * @return \Generator<int, array{0: string, 1: string, 2: array<string,mixed>}> [from, to, properties]
+     * @return \Generator<int, EdgeRow>
      */
     private function someEdgeRows(int $limit): \Generator
     {
@@ -698,9 +783,12 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * Upserts nodes with mergeV() by qualified id, and sets the properties, including the id (StorageIds::idProps()).
+     * Upserts nodes with mergeV() by qualified id, and sets the properties.
      *
-     * @param array<string, array<string,mixed>> $nodes qualified id => properties
+     * The properties include the id (StorageIds::idProps()).
+     *
+     * @param array<string, array<string,mixed>> $nodes
+     *   qualified id => properties
      */
     private function mergeNodes(array $nodes): void
     {
@@ -708,8 +796,8 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
         foreach ($nodes as $id => $props) {
             $props = [...$props, ...Adapter\Storage\StorageIds::idProps($id)];
             $rows[] = [
-                'match' => new MergeMatch('Node', [Adapter\Storage\StorageIds::QUALIFIED_ID_PROPERTY => $id]),
-                'create' => new MergeMatch('Node', [Adapter\Storage\StorageIds::QUALIFIED_ID_PROPERTY => $id, ...$props]),
+                'match' => MergeMatch::node('Node', [Adapter\Storage\StorageIds::QUALIFIED_ID_PROPERTY => $id]),
+                'create' => MergeMatch::node('Node', [Adapter\Storage\StorageIds::QUALIFIED_ID_PROPERTY => $id, ...$props]),
                 'props' => (object) $props,
             ];
         }
@@ -719,7 +807,10 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * @param array<string, array{0: string, 1: string, 2: array<string,mixed>}> $edges unique edges
+     * Looks up the record ids of the edge nodes, then upserts the edges.
+     *
+     * @param array<string, EdgeRow> $edges
+     *   unique edges
      */
     private function importEdges(array $edges): void
     {
@@ -737,16 +828,17 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     /**
      * Upserts edges with mergeE() by the record ids of both nodes, and sets the properties.
      *
-     * @param list<array{0: string, 1: string, 2: array<string,mixed>}> $edges
-     * @param array<string, RecordId> $records the record id of every node at either end
+     * @param list<EdgeRow> $edges
+     * @param array<string, RecordId> $records
+     *   the record id of every node at either end
      */
     private function mergeEdges(array $edges, array $records): void
     {
         $rows = [];
         foreach ($edges as [$from, $to, $props]) {
             $rows[] = [
-                'match' => new MergeMatch('EDGE', [], $records[$from], $records[$to]),
-                'create' => new MergeMatch('EDGE', $props, $records[$from], $records[$to]),
+                'match' => MergeMatch::edge('EDGE', $records[$from], $records[$to]),
+                'create' => MergeMatch::edge('EDGE', $records[$from], $records[$to], $props),
                 'props' => (object) $props,
             ];
         }
@@ -756,8 +848,12 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * A mergeV() or mergeE() over rows of {match, create, props}. `create` makes a missing element, and `props` is set
-     * on an existing element. The option traversals start from the element, so each traversal reads the row by label.
+     * Adds the options to a mergeV() or mergeE() over rows of {match, create,
+     * props}.
+     *
+     * `create` makes a missing element, and `props` is set on an existing
+     * element. The option traversals start from the element, so each option
+     * traversal reads the row by label.
      */
     private static function merge(GremlinTraversal $traversal): GremlinTraversal
     {
@@ -768,7 +864,10 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * Splits rows into chunks of at most IMPORT_CHUNK rows and REQUEST_BYTES bytes (as GraphBinary writes the rows).
+     * Splits rows into chunks of at most IMPORT_CHUNK rows and REQUEST_BYTES
+     * bytes.
+     *
+     * The bytes are counted as GraphBinary writes the rows.
      *
      * @template R
      *
@@ -795,7 +894,10 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * @param list<mixed> $results the results of `fold().sideEffect(unfold().drop()).count(local)`
+     * Checks whether a drop traversal dropped any element.
+     *
+     * @param list<mixed> $results
+     *   the results of `fold().sideEffect(unfold().drop()).count(local)`
      */
     private static function dropped(array $results): bool
     {
@@ -803,7 +905,7 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * An element map's properties, without T.id and T.label.
+     * Gets the properties of an element map, without T.id and T.label.
      *
      * @param array<array-key, mixed> $map
      *
@@ -818,12 +920,15 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * Builds a node from the node's stored properties, which include the qualified id and the id.
+     * Builds a node from the stored node properties.
+     *
+     * The stored properties include the qualified id and the id.
      *
      * @template T of Node\NodeInterface
      *
      * @param array<string,mixed> $map
-     * @param class-string<T>|null $class the class the node must be, or null for any
+     * @param class-string<T>|null $class
+     *   the class the node must be, or null for any
      *
      * @return Node\NodeWithProps<T>
      */
@@ -835,7 +940,9 @@ final class YouTrackDbAdapter implements Adapter\GraphAdapterInterface, Adapter\
     }
 
     /**
-     * A node's stored properties without the qualified id, and without `id` when the id is in `id`, as in
+     * Gets the stored node properties without the qualified id.
+     *
+     * `id` is also removed when the node id is stored in `id`, the same as in
      * AbstractCypherAdapter::propsOf().
      *
      * @param array<string,mixed> $map

@@ -12,8 +12,9 @@ declare(strict_types=1);
 namespace Dpi\Graph\Adapter\Bridge\YouTrackDb;
 
 /**
- * Gremlin's `__`: the start of an anonymous traversal, which is a traversal passed to a step, as in `by(__.out())`.
- * Import AnonymousTraversal as `__`. Then `__::out('EDGE')` is a GremlinTraversal whose first step is out('EDGE').
+ * Starts anonymous Gremlin traversals, such as `__.out()`.
+ *
+ * An anonymous traversal is passed to a step, as in `by(__.out())`.
  *
  * @mixin GremlinTraversal
  */
@@ -24,6 +25,6 @@ final class AnonymousTraversal
      */
     public static function __callStatic(string $step, array $args): GremlinTraversal
     {
-        return new GremlinTraversal()->__call($step, $args);
+        return GremlinTraversal::anonymous()->__call($step, $args);
     }
 }

@@ -37,9 +37,12 @@ final class YouTrackDbAdapterTest extends Tests\Contract\AbstractGraphAdapterCon
     }
 
     /**
-     * GraphBinary carries every type as sent: ints as longs, floats as doubles, NAN and INF too.
+     * Import keeps value types.
+     *
+     * GraphBinary sends every value with the type: ints as longs, and floats as
+     * doubles, including NAN and INF.
      */
-    public function testImportKeepsValueTypes(): void
+    public function testImportValueTypes(): void
     {
         $props = ['i' => 3, 'f' => 12.0, 'tenth' => 0.1, 'big' => \PHP_INT_MAX, 'b' => false, 's' => 'é/"x', 'l' => [1, 2], 'inf' => \INF];
         $this->store->import(Node\Nodes::fromArray(['T1' => $props + ['nan' => \NAN], 'T2' => []]), Tests\Fixture\Edges::of([['T1', 'T2', ['w' => 1.0]]]));
@@ -51,7 +54,7 @@ final class YouTrackDbAdapterTest extends Tests\Contract\AbstractGraphAdapterCon
         self::assertNotNull($path);
         $stored = array_intersect_key($path->nodes[0]->props->toArray(), $props);
         ksort($props);
-        // YouTrackDB keeps no property order
+        // YouTrackDB keeps no property order.
         ksort($stored);
         self::assertSame($props, $stored);
         self::assertNan($path->nodes[0]->props['nan']);
@@ -59,10 +62,13 @@ final class YouTrackDbAdapterTest extends Tests\Contract\AbstractGraphAdapterCon
     }
 
     /**
-     * nodes() streams. A request made while a stream is open, or after a stream was left part-way, first reads the rest
-     * of the stream, and the stream then yields the rest from memory.
+     * Requests while a stream is open.
+     *
+     * nodes() streams. A request made while a stream is open, or after a stream
+     * was left part-way, first reads the rest of the stream. The stream then
+     * yields the rest from memory.
      */
-    public function testRequestsWhileAStreamIsOpen(): void
+    public function testRequestDuringStream(): void
     {
         $this->store->import(Node\Nodes::fromArray(array_fill_keys(array_map(static fn (int $i): string => "S{$i}", range(1, 300)), [])), []);
         $all = array_map(strval(...), Node\Nodes::of($this->store->nodes())->ids());
@@ -70,7 +76,7 @@ final class YouTrackDbAdapterTest extends Tests\Contract\AbstractGraphAdapterCon
         $seen = [];
         foreach ($this->store->nodes() as $node => $props) {
             $seen[] = (string) $node->id();
-            // another request, mid-stream
+            // Makes another request mid-stream.
             self::assertNotNull($this->store->loadNode(Id\NodeId::of('LON')));
         }
         sort($all);
@@ -78,7 +84,7 @@ final class YouTrackDbAdapterTest extends Tests\Contract\AbstractGraphAdapterCon
         self::assertSame($all, $seen);
 
         foreach ($this->store->nodes() as $ignored) {
-            // left part-way
+            // Leaves the stream part-way.
             break;
         }
         self::assertCount(count($all), Node\Nodes::of($this->store->nodes())->ids());

@@ -1,12 +1,7 @@
-# YouTrackDB, for the graph_dev youtrackdb connection and the graph module's Kernel tests (YOUTRACKDB_TEST_URL in
-# phpunit.xml.dist), like the monorepo compose stack's: the server is a Gremlin Server, WebSocket and GraphBinary.
-# The root password is read from secrets/root_password only, so the file is written before the server starts.
-# Reached from the web container at youtrackdb://root:secret@youtrackdb:8182; published on the host on a random port
-# (8182 is the root stack's YouTrackDB).
 services:
   youtrackdb:
     container_name: ddev-${DDEV_SITENAME}-youtrackdb
-    image: youtrackdb/youtrackdb-server:0.5.0-beta-2026-12-05   # an arm64 build, as compose.yaml's
+    image: youtrackdb/youtrackdb-server:0.5.0-beta-2026-12-05
     platform: linux/arm64
     entrypoint: ["sh", "-c", "mkdir -p /opt/ytdb-server/secrets && printf secret > /opt/ytdb-server/secrets/root_password && exec /docker-entrypoint.sh"]
     expose:
@@ -14,7 +9,6 @@ services:
     ports:
       - "127.0.0.1::8182"
     environment:
-      # small: the tests' graphs are tiny, and in CI YouTrackDB shares the runner with the site and the browsers
       YOUTRACKDB_OPTS_MEMORY: "-Xms256m -Xmx512m"
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8182'"]
