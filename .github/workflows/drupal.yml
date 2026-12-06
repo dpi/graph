@@ -80,7 +80,7 @@ jobs:
 
   tests:
     name: tests (PHP ${{ matrix.php }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     strategy:
       fail-fast: false
       matrix:
@@ -116,12 +116,20 @@ jobs:
           -e NEO4J_db_transaction_timeout=30s
           -e 'NEO4J_PLUGINS=["apoc"]'
           neo4j:5-community
+      # Started as Neo4j is, to write the root password file first, and waited for just before the tests. Settings as
+      # .ddev/docker-compose.youtrackdb.yaml.
+      - name: Start YouTrackDB
+        run: >-
+          docker run -d --name youtrackdb -p 8182:8182
+          -e 'YOUTRACKDB_OPTS_MEMORY=-Xms256m -Xmx512m'
+          --entrypoint sh youtrackdb/youtrackdb-server:0.5.0-beta-2026-12-05
+          -c 'mkdir -p /opt/ytdb-server/secrets && printf secret > /opt/ytdb-server/secrets/root_password && exec /docker-entrypoint.sh'
       - name: Start RustFS
         run: >-
           docker run -d --name s3 -p 9000:9000
           -e RUSTFS_ACCESS_KEY=graph -e RUSTFS_SECRET_KEY=graph-secret
           rustfs/rustfs:1.0.1
-      - run: echo '127.0.0.1 falkordb neo4j valkey s3' | sudo tee -a /etc/hosts
+      - run: echo '127.0.0.1 falkordb neo4j valkey youtrackdb s3' | sudo tee -a /etc/hosts
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -165,9 +173,14 @@ jobs:
         run: |
           PHP_CLI_SERVER_WORKERS=8 nohup php -S 127.0.0.1:8080 .ht.router.php > "$RUNNER_TEMP/php-server.log" 2>&1 &
           curl -fsS --retry 10 --retry-connrefused --retry-delay 1 -o /dev/null "$SIMPLETEST_BASE_URL/core/misc/drupal.js"
-      - name: Wait for RustFS and Neo4j
+      - name: Wait for RustFS, YouTrackDB and Neo4j
         run: |
           curl -fsS --retry 30 --retry-all-errors --retry-delay 1 -o /dev/null http://s3:9000/health
+          for i in $(seq 60); do
+            docker exec youtrackdb bash -c 'exec 3<>/dev/tcp/127.0.0.1/8182' 2>/dev/null && break
+            [ "$i" = 60 ] && { docker logs youtrackdb; exit 1; }
+            sleep 2
+          done
           for _ in $(seq 60); do
             docker exec neo4j cypher-shell -u neo4j -p secret-password 'RETURN 1' > /dev/null 2>&1 && exit 0
             sleep 2

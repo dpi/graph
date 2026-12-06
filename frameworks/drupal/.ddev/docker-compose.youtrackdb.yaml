@@ -1,0 +1,19 @@
+services:
+  youtrackdb:
+    container_name: ddev-${DDEV_SITENAME}-youtrackdb
+    image: youtrackdb/youtrackdb-server:0.5.0-beta-2026-12-05
+    platform: linux/arm64
+    entrypoint: ["sh", "-c", "mkdir -p /opt/ytdb-server/secrets && printf secret > /opt/ytdb-server/secrets/root_password && exec /docker-entrypoint.sh"]
+    expose:
+      - "8182"
+    ports:
+      - "127.0.0.1::8182"
+    environment:
+      YOUTRACKDB_OPTS_MEMORY: "-Xms256m -Xmx512m"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8182'"]
+      interval: 5s
+      retries: 24
+    labels:
+      com.ddev.site-name: ${DDEV_SITENAME}
+      com.ddev.approot: ${DDEV_APPROOT}

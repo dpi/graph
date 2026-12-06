@@ -56,6 +56,7 @@ final class ModeratedRevisionsTest extends KernelTestBase {
     'falkordb' => 'FALKORDB_TEST_URL',
     'ladybug' => 'LADYBUG_TEST_URL',
     'valkey' => 'VALKEY_TEST_URL',
+    'youtrackdb' => 'YOUTRACKDB_TEST_URL',
   ];
 
   protected static $modules = [

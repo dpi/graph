@@ -17,6 +17,7 @@
         "dpi/graph-neo4j-adapter": "The bolt:// adapter (needs a Neo4j 5 server)",
         "dpi/graph-redis-adapter": "The valkey:// adapter (phpredis; plain Valkey or Redis, no modules, so ElastiCache too)",
         "dpi/graph-sql-adapter": "The SQL adapter: mysql://, postgresql://, sqlite://",
+        "dpi/graph-youtrackdb-adapter": "The youtrackdb:// adapter (YouTrackDB)",
         "league/flysystem": "FlysystemFileSystem: a Flysystem v3 file system (an S3 bucket, say) as a scheme of files"
     },
     "autoload": {

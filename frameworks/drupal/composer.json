@@ -51,6 +51,7 @@
         "dpi/graph-neo4j-adapter": "@dev",
         "dpi/graph-redis-adapter": "@dev",
         "dpi/graph-sql-adapter": "@dev",
+        "dpi/graph-youtrackdb-adapter": "@dev",
         "dpi/pinto": "@beta",
         "drupal/core-composer-scaffold": "^11.4",
         "drupal/core-project-message": "^11.4",

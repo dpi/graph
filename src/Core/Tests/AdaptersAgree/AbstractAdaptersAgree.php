@@ -18,6 +18,7 @@ use Dpi\Graph\Adapter\Bridge\Falkor;
 use Dpi\Graph\Adapter\Bridge\Ladybug;
 use Dpi\Graph\Adapter\Bridge\Neo4j;
 use Dpi\Graph\Adapter\Bridge\Redis;
+use Dpi\Graph\Adapter\Bridge\YouTrackDb;
 use Dpi\Graph\AdapterGraphStore;
 use Dpi\Graph\Filter;
 use Dpi\Graph\Id;
@@ -37,9 +38,9 @@ use PHPUnit\Framework\TestCase;
  * tie-breaking.
  *
  * The adapters compared are SQLite (each loading strategy), files and Neo4j;
- * and FalkorDB, Valkey (each search) and LadybugDB when phpredis and
- * ext-ladybug are loaded. The graph goes in a separate namespace, dropped
- * afterwards.
+ * YouTrackDB unless YOUTRACKDB_TEST_URL is empty; and FalkorDB, Valkey (each
+ * search) and LadybugDB when phpredis and ext-ladybug are loaded. The graph
+ * goes in a separate namespace, dropped afterwards.
  *
  * The questions are split over several classes, because paratest runs each
  * class in one process.
@@ -79,6 +80,10 @@ abstract class AbstractAdaptersAgree extends TestCase
             'file' => new Adapter\File\FileAdapter(sys_get_temp_dir() . '/adapters-agree-never-saved'),
             'neo4j' => new Neo4j\Neo4jAdapter(Neo4j\Neo4jClientFactory::create(Tests\Env::require('NEO4J_TEST_URL'))),
         ];
+        // an empty YOUTRACKDB_TEST_URL: no YouTrackDB server to compare (CI)
+        if (null !== Tests\Env::get('YOUTRACKDB_TEST_URL')) {
+            $adapters['youtrackdb'] = YouTrackDb\Tests\YouTrackDbAdapterTest::adapter();
+        }
         // these two need an extension; without the extension the two adapters
         // sit the comparison out
         if (extension_loaded('redis')) {

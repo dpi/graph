@@ -16,3 +16,7 @@ parameters:
 		-
 			identifier: theCodingMachineSafe.function
 			message: '#^Function (preg_match|preg_match_all|hrtime) is unsafe to use\.#'
+		-
+			identifier: theCodingMachineSafe.function
+			message: '#^Function unpack is unsafe to use\.#'
+			path: src/Core/Adapter/Bridge/YouTrackDb/GraphBinary.php
