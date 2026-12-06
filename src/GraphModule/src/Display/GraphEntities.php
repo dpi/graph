@@ -19,6 +19,7 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\Url;
 use Drupal\graph\Settings\GraphFacets;
+use Drupal\graph\Settings\GraphSettings;
 use Drupal\graph\Ui\GraphTabAccess;
 use Drupal\graph\Ui\Pinto as UiPinto;
 
@@ -45,6 +46,7 @@ final class GraphEntities implements Bridge\Map\NodeVisibility {
     private readonly GraphFacets $facets,
     private readonly FileUrlGeneratorInterface $fileUrlGenerator,
     private readonly AccountInterface $currentUser,
+    private readonly GraphSettings $settings,
   ) {
   }
 
@@ -72,6 +74,9 @@ final class GraphEntities implements Bridge\Map\NodeVisibility {
       }
     }
     foreach (Bridge\Entity\EntityIdSet::of($entityIds)->byType() as $entityTypeId => $ids) {
+      if (!$this->entityTypeManager->hasDefinition($entityTypeId)) {
+        continue;
+      }
       $this->entityTypeManager->getStorage($entityTypeId)->loadMultiple($ids);
     }
   }
@@ -79,10 +84,12 @@ final class GraphEntities implements Bridge\Map\NodeVisibility {
   /**
    * Checks whether the user can view a node.
    *
-   * An entity node, or a section, is viewable when the user can view the entity. Any other node is always viewable.
+   * An entity node, or a section, is viewable when the user can view the entity. A node of a missing entity is viewable
+   * when the settings list missing entities (GraphSettings::$missingEntitiesListed), so a broken reference is listed.
+   * Any other node is always viewable.
    */
   public function viewable(Node\NodeInterface $node): bool {
-    return !$node instanceof Bridge\Node\EntityNodeInterface || $this->viewableEntity($node) !== NULL;
+    return !$node instanceof Bridge\Node\EntityNodeInterface || $this->listedMissing($node) || $this->viewableEntity($node) !== NULL;
   }
 
   /**
@@ -110,6 +117,10 @@ final class GraphEntities implements Bridge\Map\NodeVisibility {
       return $this->nonEntityLink($node, $props);
     }
 
+    if ($this->listedMissing($node)) {
+      return ['#plain_text' => $this->missingText($node)];
+    }
+
     $entity = $this->viewableEntity($node);
 
     return match (TRUE) {
@@ -128,6 +139,9 @@ final class GraphEntities implements Bridge\Map\NodeVisibility {
   public function text(Node\NodeInterface $node, Props\NodePropsInterface $props): string {
     if (!$node instanceof Bridge\Node\EntityNodeInterface) {
       return self::nonEntityLabel($node, $props);
+    }
+    if ($this->listedMissing($node)) {
+      return $this->missingText($node);
     }
 
     $entity = $this->viewableEntity($node);
@@ -270,11 +284,11 @@ final class GraphEntities implements Bridge\Map\NodeVisibility {
   /**
    * Checks whether the user can do an operation on a node.
    *
-   * An entity node needs an entity the user can view, and the entity access allows the operation. Any other node needs
-   * the permission.
+   * An entity node needs an entity the user can view, and the entity access allows the operation. A node of a missing
+   * entity, when the settings list missing entities, and any other node, needs the permission.
    */
   private function allows(Node\NodeInterface $node, string $operation, string $permission): bool {
-    if (!$node instanceof Bridge\Node\EntityNodeInterface) {
+    if (!$node instanceof Bridge\Node\EntityNodeInterface || $this->listedMissing($node)) {
       return $this->currentUser->hasPermission($permission);
     }
 
@@ -285,10 +299,51 @@ final class GraphEntities implements Bridge\Map\NodeVisibility {
    * Gets the entity of a node, or of the layout that contains a section, when the user can view the entity.
    */
   private function viewableEntity(Bridge\Node\EntityNodeInterface $node): ?EntityInterface {
-    // The storage keeps loaded entities, so a preloaded entity is not loaded again.
-    $entity = $this->entityTypeManager->getStorage($node->drupalEntity->entityTypeId)->load($node->drupalEntity->id);
+    $entity = $this->entity($node);
 
     return $entity?->access('view') ? $entity : NULL;
+  }
+
+  /**
+   * Checks whether the entity of a node no longer exists, or the entity type is no longer defined.
+   *
+   * The graph keeps a node of a deleted entity until the graph is built again. With the `missing-entities` feature, the
+   * graph also keeps a node for each reference to an entity that does not exist.
+   */
+  private function missing(Bridge\Node\EntityNodeInterface $node): bool {
+    return $this->entity($node) === NULL;
+  }
+
+  /**
+   * Checks whether a node is of a missing entity, and the settings list missing entities.
+   */
+  private function listedMissing(Bridge\Node\EntityNodeInterface $node): bool {
+    return $this->settings->missingEntitiesListed && $this->missing($node);
+  }
+
+  /**
+   * Loads the entity of a node, or of the layout that contains a section.
+   */
+  private function entity(Bridge\Node\EntityNodeInterface $node): ?EntityInterface {
+    $entityId = $node->drupalEntity;
+    if (!$this->entityTypeManager->hasDefinition($entityId->entityTypeId)) {
+      return NULL;
+    }
+
+    // The storage keeps loaded entities, so a preloaded entity is not loaded again.
+    return $this->entityTypeManager->getStorage($entityId->entityTypeId)->load($entityId->id);
+  }
+
+  /**
+   * Gets the text of a node of a missing entity, by entity type and id.
+   *
+   * For example `Media 12 (missing)`.
+   */
+  private function missingText(Bridge\Node\EntityNodeInterface $node): string {
+    $entityId = $node->drupalEntity;
+    $type = $this->entityTypeManager->getDefinition($entityId->entityTypeId, FALSE)?->getLabel() ?? $entityId->entityTypeId;
+
+    return (string) $this->t('@type @id (missing)', ['@type' => $type, '@id' => $entityId->id]);
   }
 
   /**

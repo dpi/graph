@@ -17,6 +17,9 @@ graph.settings:
     properties:
       type: boolean
       label: "Whether the Graph tab shows the node's properties, as the graph stores them, in a table under Uses"
+    list-missing-entities:
+      type: boolean
+      label: 'Whether the Graph tab lists the nodes of entities that no longer exist, by entity type and id'
     tab-count-badges:
       type: boolean
       label: "Whether the counts in the label of an entity's Graph tab show as badges, not in brackets"

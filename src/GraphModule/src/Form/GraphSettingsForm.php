@@ -146,6 +146,12 @@ final class GraphSettingsForm extends ConfigFormBase {
       '#description' => $this->t("The counts in the label of an entity's Graph tab, for a preset whose <em>Graph tab label</em> has counts, as a circle with the number in, not in brackets. Disabled, the label is <em>Graph (2, 5)</em>."),
       '#config_target' => 'graph.settings:tab-count-badges',
     ];
+    $form['tab']['list-missing-entities'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('List missing entities'),
+      '#description' => $this->t('Lists references to entities that no longer exist, such as a deleted media item, by entity type and id, for example <em>Media 12 (missing)</em>. Disabled, these references are counted as not listed.'),
+      '#config_target' => 'graph.settings:list-missing-entities',
+    ];
     $form['tab']['properties'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Properties'),
