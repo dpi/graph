@@ -5,8 +5,22 @@ COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 COPY --from=ghcr.io/php/pie:bin /pie /usr/local/bin/pie
 ADD https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/
 
+# The PECL releases of APCu and phpredis do not build on PHP 8.6, so the PHP 8.6 image builds both
+# from the upstream development branches. The branches are installed with PIE. install-php-extensions
+# builds from package.xml, which fails for both branches. PECL rejects the APCu -dev version, and the
+# phpredis archive does not contain the liblzf files that package.xml lists.
+ARG PHP_VERSION
 RUN chmod +x /usr/local/bin/install-php-extensions \
- && install-php-extensions pdo_mysql pdo_pgsql redis apcu \
+ && if [ "$PHP_VERSION" = 8.6 ]; then \
+      install-php-extensions pdo_mysql pdo_pgsql \
+      && apt-get update -qq && apt-get install -y -qq --no-install-recommends $PHPIZE_DEPS libtool unzip \
+      && pie install phpredis/phpredis:dev-develop \
+      && pie install apcu/apcu:dev-master \
+      && php -m | grep -qx redis \
+      && php -m | grep -qx apcu; \
+    else \
+      install-php-extensions pdo_mysql pdo_pgsql redis apcu; \
+    fi \
  && apt-get update -qq && apt-get install -y -qq --no-install-recommends git unzip \
  && rm -rf /var/lib/apt/lists/*
 
@@ -15,7 +29,6 @@ RUN chmod +x /usr/local/bin/install-php-extensions \
 # crashes a dynamically linked liblbug has on Linux. liblbug is pinned because the client accepts
 # only the 0.19 series. Build needs a C/C++ toolchain ($PHPIZE_DEPS) and the static archive.
 # ext-ladybug does not build on PHP 8.6 yet, so the PHP 8.6 image is built without ext-ladybug.
-ARG PHP_VERSION
 ARG LIBLBUG_VERSION=0.19.1
 RUN [ "$PHP_VERSION" = 8.6 ] || { apt-get update -qq && apt-get install -y -qq --no-install-recommends $PHPIZE_DEPS \
  && mkdir /tmp/liblbug \
