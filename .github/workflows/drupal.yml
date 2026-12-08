@@ -139,13 +139,15 @@ jobs:
           coverage: none
           ini-values: memory_limit=-1, opcache.enable_cli=1
 
+      # ext-ladybug does not build on PHP 8.6 yet, so PHP 8.6 runs without LadybugDB.
       - id: ladybug-cache
+        if: matrix.php != '8.6'
         uses: actions/cache@v4
         with:
           path: ~/ladybug
           key: ladybug-php${{ matrix.php }}-liblbug${{ env.LIBLBUG_VERSION }}-${{ runner.os }}-${{ runner.arch }}
       - name: Build ext-ladybug
-        if: steps.ladybug-cache.outputs.cache-hit != 'true'
+        if: matrix.php != '8.6' && steps.ladybug-cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/liblbug" ~/ladybug
           curl -fsSL "https://github.com/LadybugDB/ladybug/releases/download/v${LIBLBUG_VERSION}/liblbug-static-linux-$(uname -m)-compat.tar.gz" \
@@ -155,6 +157,7 @@ jobs:
           pie build crazy-goat/ladybug-ext --enable-ladybug-static --with-liblbug="$RUNNER_TEMP/liblbug"
           cp "$(find ~/.config/pie -path '*/crazy-goat/ladybug-ext/modules/ladybug.so' | head -n 1)" ~/ladybug/
       - name: Enable ext-ladybug
+        if: matrix.php != '8.6'
         run: |
           echo "extension=$HOME/ladybug/ladybug.so" | sudo tee "$(php -r 'echo PHP_CONFIG_FILE_SCAN_DIR;')/99-ladybug.ini"
           php -m | grep -qx ladybug
@@ -187,8 +190,12 @@ jobs:
           done
           docker logs neo4j
           exit 1
+      # An empty LADYBUG_TEST_URL skips the ladybug connection in the kernel tests. phpunit.xml.dist does not
+      # replace a variable that is already set.
       - name: Kernel and functional tests
-        run: vendor/bin/paratest --functional --processes="$(( $(nproc) * 2 ))"
+        run: |
+          if [ '${{ matrix.php }}' = '8.6' ]; then export LADYBUG_TEST_URL=; fi
+          vendor/bin/paratest --functional --processes="$(( $(nproc) * 2 ))"
 
       - name: The web server's log
         if: failure()
