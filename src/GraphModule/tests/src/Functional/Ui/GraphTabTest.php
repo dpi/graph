@@ -219,7 +219,8 @@ final class GraphTabTest extends BrowserTestBase {
     $article = Node::create(['type' => 'article', 'title' => 'Hello']);
     $article->save();
     $this->buildGraph(['node']);
-    $tab = Url::fromRoute('entity.node.graph', ['node' => $article->id()])->toString();
+    $tab = Url::fromRoute('entity.node.graph', ['node' => $article->id()]);
+    $destination = $tab->toString();
 
     $this->drupalGet($tab);
     $this->assertSession()->statusCodeEquals(200);
@@ -227,7 +228,7 @@ final class GraphTabTest extends BrowserTestBase {
 
     $this->drupalLogin($this->drupalCreateUser(['access content', 'view entity graph', 'administer graph']));
     $this->drupalGet($tab);
-    $this->assertSession()->linkByHrefExists(Url::fromRoute('entity.graph_preset.edit_form', ['graph_preset' => 'default'], ['query' => ['destination' => $tab]])->toString());
+    $this->assertSession()->linkByHrefExists(Url::fromRoute('entity.graph_preset.edit_form', ['graph_preset' => 'default'], ['query' => ['destination' => $destination]])->toString());
     $this->clickLink('Edit preset');
     $this->assertSession()->addressEquals(Url::fromRoute('entity.graph_preset.edit_form', ['graph_preset' => 'default']));
     $this->submitForm(['uses-reach' => 'full'], 'Save');

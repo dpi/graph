@@ -12,6 +12,7 @@
         "symfony/polyfill-php86": "^1.44"
     },
     "require-dev": {
+        "composer/installers": "^2.1",
         "league/csv": "^9.28",
         "phpoffice/phpspreadsheet": "^5.10"
     },

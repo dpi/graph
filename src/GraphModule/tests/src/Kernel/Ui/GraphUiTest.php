@@ -138,10 +138,10 @@ final class GraphUiTest extends KernelTestBase {
     self::assertArrayNotHasKey('view graph map', $permissions);
 
     $pinto = $this->container->get(PintoMapping::class);
-    self::assertSame('graph_status', $pinto->getResource(Pinto\GraphStatus::class)->name());
+    self::assertNotNull($pinto->getThemeDefinition(Pinto\GraphStatus::class));
     foreach ([UiPinto\GraphTab::class, UiPinto\GraphTabNodeLink::class] as $class) {
       try {
-        $pinto->getResource($class);
+        $pinto->getThemeDefinition($class);
         self::fail($class);
       }
       catch (PintoMissingObjectMapping) {

@@ -12,6 +12,7 @@ use Drupal\graph\Controller\GraphConnectionsController;
 use Drupal\graph\Form\GraphNamespacesForm;
 use Drupal\graph\Settings\GraphNamespaces;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\graph\Traits\Neo4jAdapterTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -31,8 +32,10 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 #[RunTestsInSeparateProcesses]
 final class GraphNamespacesTableTest extends KernelTestBase {
 
+  use Neo4jAdapterTrait;
+
   private const CONNECTIONS = [
-    'falkordb' => 'falkordb://:secret@nowhere.invalid:6379/drupal',
+    'neo4j' => 'bolt://neo4j:secret@nowhere.invalid:7687',
   ];
 
   /**
@@ -45,7 +48,7 @@ final class GraphNamespacesTableTest extends KernelTestBase {
   protected function setUp(): void {
     parent::setUp();
     $this->installConfig(['graph']);
-    // The drupal connection is the default, as the store is built with the routes, and the falkordb server is not
+    // The drupal connection is the default, as the store is built with the routes, and the neo4j server is not
     // available.
     $this->setSetting('graph', ['connections' => self::CONNECTIONS, 'default' => 'drupal']);
     $this->container->get('kernel')->rebuildContainer();
@@ -67,17 +70,26 @@ final class GraphNamespacesTableTest extends KernelTestBase {
     $this->config('graph.settings')->set('namespaces', [['connection' => 'drupal', 'namespace' => 'defined_only']])->save();
     $this->graph(self::TEST_NAMESPACE)->ensureSchema();
 
-    $html = $this->table('drupal');
+    $form = $this->container->get('form_builder')->getForm(GraphNamespacesForm::class, 'drupal');
+    // Tests on MySQL and PostgreSQL share one database, so the table can contain namespaces of other tests. The row
+    // count comes from the namespaces of the form.
+    $namespaces = $form['#namespaces'];
+    self::assertIsArray($namespaces);
+    self::assertContains(NULL, $namespaces);
+    self::assertContains('defined_only', $namespaces);
+    self::assertContains(self::TEST_NAMESPACE, $namespaces);
+    $rows = \count($namespaces);
+    $html = (string) $this->render($form);
     foreach (['Default', 'defined_only', self::TEST_NAMESPACE] as $text) {
       self::assertStringContainsString($text, $html);
     }
     self::assertStringNotContainsString('it cannot be reached', $html);
-    self::assertSame(3, \substr_count($html, 'type="radio"'));
+    self::assertSame($rows, \substr_count($html, 'type="radio"'));
     // An Empty button for each namespace. A Delete button for each namespace apart from the default.
-    self::assertSame(3, \substr_count($html, '>Empty</button>'));
-    self::assertSame(2, \substr_count($html, '>Delete</button>'));
+    self::assertSame($rows, \substr_count($html, '>Empty</button>'));
+    self::assertSame($rows - 1, \substr_count($html, '>Delete</button>'));
     // The buttons post only the namespace, not the enclosing form.
-    self::assertSame(6, \substr_count($html, 'hx-params="namespace"'));
+    self::assertSame(2 * $rows, \substr_count($html, 'hx-params="namespace"'));
     self::assertStringContainsString('hx-get="/admin/config/graph/connections/drupal/counts?namespace=' . self::TEST_NAMESPACE . '"', $html);
     self::assertStringContainsString('hx-trigger="load"', $html);
     // A CSRF token, not the token placeholder.
@@ -85,7 +97,7 @@ final class GraphNamespacesTableTest extends KernelTestBase {
     self::assertNotEmpty($token);
     self::assertTrue($this->container->get('csrf_token')->validate($token[1], 'admin/config/graph/connections/drupal/create'));
 
-    $html = $this->table('falkordb');
+    $html = $this->table('neo4j');
     self::assertStringContainsString('Its other namespaces could not be read: it cannot be reached.', $html);
     self::assertSame(1, \substr_count($html, '>Empty</button>'));
     self::assertSame(0, \substr_count($html, '>Delete</button>'));
@@ -109,7 +121,7 @@ final class GraphNamespacesTableTest extends KernelTestBase {
     $html = $this->render($build);
     self::assertMatchesRegularExpression('~-nodes">0</span>.*-edges">0</span>~s', (string) $html);
 
-    $build = $this->controller()->counts('falkordb');
+    $build = $this->controller()->counts('neo4j');
     $html = $this->render($build);
     self::assertStringContainsString('Unknown', (string) $html);
   }
