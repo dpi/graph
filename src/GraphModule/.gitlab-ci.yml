@@ -24,7 +24,7 @@ variables:
   parallel:
     matrix:
       - CORE:
-          - '^11.4'
+          - '~11.4.0'
         PHP:
           - '8.5'
           - '8.6'

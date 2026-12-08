@@ -12,12 +12,26 @@
         "symfony/polyfill-php86": "^1.44"
     },
     "require-dev": {
+        "behat/mink": "^1.12",
+        "behat/mink-browserkit-driver": "^2.3",
         "composer/installers": "^2.1",
+        "guzzlehttp/promises": "^2.6",
         "league/csv": "^9.28",
-        "phpoffice/phpspreadsheet": "^5.10"
+        "phpoffice/phpspreadsheet": "^5.10",
+        "symfony/http-foundation": "^7.4.17"
     },
     "suggest": {
         "league/csv": "Exports the reports as CSV.",
         "phpoffice/phpspreadsheet": "Exports the reports as XLSX, linked to the site's pages."
+    },
+    "config": {
+        "discard-changes": true
+    },
+    "extra": {
+        "patches": {
+            "drupal/core": {
+                "PHP 8.6: replace spl_object_hash() with spl_object_id() (#3616553)": "patches/core-3616553-spl-object-id.patch"
+            }
+        }
     }
 }
