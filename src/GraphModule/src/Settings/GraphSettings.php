@@ -161,7 +161,7 @@ final class GraphSettings {
    * Gets a number of hops from config, kept within the map endpoint limit, or the default.
    */
   private static function hops(mixed $value, int $default): int {
-    return \is_int($value) ? \max(1, \min(self::NEIGHBORHOOD_MAX_HOPS, $value)) : $default;
+    return \is_int($value) ? \clamp($value, 1, self::NEIGHBORHOOD_MAX_HOPS) : $default;
   }
 
   /**

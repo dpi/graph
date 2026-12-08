@@ -8,6 +8,7 @@
         "psr/cache": "^2 || ^3",
         "symfony/filesystem": "^7.4 || ^8.0",
         "symfony/finder": "^7.4 || ^8.0",
+        "symfony/polyfill-php86": "^1.44",
         "symfony/stopwatch": "^7.4 || ^8.0",
         "thecodingmachine/safe": "^3.4"
     },

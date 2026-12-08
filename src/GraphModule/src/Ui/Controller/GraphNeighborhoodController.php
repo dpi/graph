@@ -90,7 +90,7 @@ final class GraphNeighborhoodController implements ContainerInjectionInterface {
       ? (new Stopwatch(TRUE))->start('neighborhood')
       : NULL;
     $subject = $this->load($id) ?? throw new NotFoundHttpException();
-    $hops = \max(1, \min(GraphSettings::NEIGHBORHOOD_MAX_HOPS, $hops));
+    $hops = \clamp($hops, 1, GraphSettings::NEIGHBORHOOD_MAX_HOPS);
     $directions = [
       ...($uses ? [Traversal\Direction::Out] : []),
       ...($usedBy ? [Traversal\Direction::In] : []),

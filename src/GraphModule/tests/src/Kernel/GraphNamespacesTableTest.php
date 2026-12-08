@@ -38,7 +38,7 @@ final class GraphNamespacesTableTest extends KernelTestBase {
   /**
    * The namespace the tests create, empty and delete on the drupal connection.
    */
-  private const NAMESPACE = 'table_test';
+  private const TEST_NAMESPACE = 'table_test';
 
   protected static $modules = ['system', 'user', 'pinto', 'graph'];
 
@@ -52,7 +52,7 @@ final class GraphNamespacesTableTest extends KernelTestBase {
   }
 
   protected function tearDown(): void {
-    $this->graph(self::NAMESPACE)->drop();
+    $this->graph(self::TEST_NAMESPACE)->drop();
     parent::tearDown();
   }
 
@@ -65,10 +65,10 @@ final class GraphNamespacesTableTest extends KernelTestBase {
    */
   public function testTable(): void {
     $this->config('graph.settings')->set('namespaces', [['connection' => 'drupal', 'namespace' => 'defined_only']])->save();
-    $this->graph(self::NAMESPACE)->ensureSchema();
+    $this->graph(self::TEST_NAMESPACE)->ensureSchema();
 
     $html = $this->table('drupal');
-    foreach (['Default', 'defined_only', self::NAMESPACE] as $text) {
+    foreach (['Default', 'defined_only', self::TEST_NAMESPACE] as $text) {
       self::assertStringContainsString($text, $html);
     }
     self::assertStringNotContainsString('it cannot be reached', $html);
@@ -78,7 +78,7 @@ final class GraphNamespacesTableTest extends KernelTestBase {
     self::assertSame(2, \substr_count($html, '>Delete</button>'));
     // The buttons post only the namespace, not the enclosing form.
     self::assertSame(6, \substr_count($html, 'hx-params="namespace"'));
-    self::assertStringContainsString('hx-get="/admin/config/graph/connections/drupal/counts?namespace=' . self::NAMESPACE . '"', $html);
+    self::assertStringContainsString('hx-get="/admin/config/graph/connections/drupal/counts?namespace=' . self::TEST_NAMESPACE . '"', $html);
     self::assertStringContainsString('hx-trigger="load"', $html);
     // A CSRF token, not the token placeholder.
     \preg_match('~hx-post="/admin/config/graph/connections/drupal/create\?token=([^"]+)"~', $html, $token);
@@ -95,13 +95,13 @@ final class GraphNamespacesTableTest extends KernelTestBase {
    * Tests the node and edge counts of a namespace, and of the default namespace.
    */
   public function testCounts(): void {
-    $graph = $this->graph(self::NAMESPACE);
+    $graph = $this->graph(self::TEST_NAMESPACE);
     $graph->ensureSchema();
     $graph->upsertNode(Id\NodeId::of('a'), Props\NodeProps::of());
     $graph->upsertNode(Id\NodeId::of('b'), Props\NodeProps::of());
     $graph->connect(Id\NodeId::of('a'), Id\NodeId::of('b'), Props\EdgeProps::of());
 
-    $build = $this->controller()->counts('drupal', self::NAMESPACE);
+    $build = $this->controller()->counts('drupal', self::TEST_NAMESPACE);
     $html = $this->render($build);
     self::assertMatchesRegularExpression('~-nodes">2</span>.*-edges">1</span>~s', (string) $html);
 
@@ -125,12 +125,12 @@ final class GraphNamespacesTableTest extends KernelTestBase {
     self::assertStringContainsString('value="Bad/Name"', $html);
     self::assertStringContainsString('Enter a namespace.', $this->post('createNamespace', ' '));
 
-    $html = $this->post('createNamespace', self::NAMESPACE);
+    $html = $this->post('createNamespace', self::TEST_NAMESPACE);
     self::assertStringNotContainsString('form-item__error-message', $html);
-    self::assertContains(self::NAMESPACE, $this->graph(NULL)->namespaces());
-    self::assertSame([['connection' => 'drupal', 'namespace' => self::NAMESPACE]], $this->config('graph.settings')->get('namespaces'));
+    self::assertContains(self::TEST_NAMESPACE, $this->graph(NULL)->namespaces());
+    self::assertSame([['connection' => 'drupal', 'namespace' => self::TEST_NAMESPACE]], $this->config('graph.settings')->get('namespaces'));
 
-    self::assertStringContainsString('already has the namespace <em class="placeholder">' . self::NAMESPACE . '</em>', $this->post('createNamespace', self::NAMESPACE));
+    self::assertStringContainsString('already has the namespace <em class="placeholder">' . self::TEST_NAMESPACE . '</em>', $this->post('createNamespace', self::TEST_NAMESPACE));
   }
 
   /**
@@ -140,18 +140,18 @@ final class GraphNamespacesTableTest extends KernelTestBase {
    * the definition, but the default namespace is never deleted.
    */
   public function testEmptyAndDelete(): void {
-    $this->post('createNamespace', self::NAMESPACE);
-    $graph = $this->graph(self::NAMESPACE);
+    $this->post('createNamespace', self::TEST_NAMESPACE);
+    $graph = $this->graph(self::TEST_NAMESPACE);
     $graph->upsertNode(Id\NodeId::of('a'), Props\NodeProps::of());
 
-    $this->post('emptyNamespace', self::NAMESPACE);
+    $this->post('emptyNamespace', self::TEST_NAMESPACE);
     self::assertSame([0, 0], [$graph->counts()->nodes(), $graph->counts()->edges()]);
-    self::assertContains(self::NAMESPACE, $this->graph(NULL)->namespaces());
+    self::assertContains(self::TEST_NAMESPACE, $this->graph(NULL)->namespaces());
 
     self::assertStringContainsString('The default namespace cannot be deleted', $this->post('deleteNamespace', ''));
 
-    $this->post('deleteNamespace', self::NAMESPACE);
-    self::assertNotContains(self::NAMESPACE, $this->graph(NULL)->namespaces());
+    $this->post('deleteNamespace', self::TEST_NAMESPACE);
+    self::assertNotContains(self::TEST_NAMESPACE, $this->graph(NULL)->namespaces());
     self::assertSame([], $this->config('graph.settings')->get('namespaces'));
   }
 

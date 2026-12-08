@@ -1,0 +1,17 @@
+{
+    "_hash": "42cecd8fd432ac819dceddea9cd80db6aad94060e9b9df02418b9954bb660680",
+    "patches": {
+        "laudis/neo4j-php-client": [
+            {
+                "package": "laudis/neo4j-php-client",
+                "description": "Fix the PHP 8.6 deprecations of spl_object_hash() and is_a() with a string",
+                "url": "patches/laudis-neo4j-php-client-php86.patch",
+                "sha256": "99b349e23f127e95d03fe944b933f3ed41b04f505e78c4df1d348c6aba1ce768",
+                "depth": 1,
+                "extra": {
+                    "provenance": "root"
+                }
+            }
+        ]
+    }
+}

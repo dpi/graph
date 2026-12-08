@@ -42,6 +42,7 @@
     ],
     "require": {
         "composer/installers": "^2.3",
+        "cweagans/composer-patches": "^2.0",
         "dpi/graph-console": "@dev",
         "dpi/graph-core": "@dev",
         "dpi/graph-dependency-injection": "@dev",
@@ -68,6 +69,7 @@
     "config": {
         "allow-plugins": {
             "composer/installers": true,
+            "cweagans/composer-patches": true,
             "drupal/core-composer-scaffold": true,
             "drupal/core-project-message": true,
             "drupal/core-recipe-unpack": true,
@@ -88,6 +90,11 @@
         }
     },
     "extra": {
+        "patches": {
+            "drupal/core": {
+                "#3616553: Replace spl_object_hash() with spl_object_id(), for PHP 8.6": "patches/drupal-core-3616553-spl-object-id.patch"
+            }
+        },
         "drupal-scaffold": {
             "locations": {
                 "web-root": "web/"

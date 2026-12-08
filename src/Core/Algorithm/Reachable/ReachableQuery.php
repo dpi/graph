@@ -37,7 +37,7 @@ final readonly class ReachableQuery
         public Traversal\Direction $direction = Traversal\Direction::Out,
         public Filter\Terminals $terminals = new Filter\Terminals(),
     ) {
-        $this->maxHops = max(1, min($maxHops, self::MAX_HOPS));
+        $this->maxHops = clamp($maxHops, 1, self::MAX_HOPS);
         $this->filter = null === $filter || $filter->isEmpty() ? null : $filter;
     }
 }
