@@ -1,0 +1,17 @@
+{
+    "_hash": "df8a8dbdf3e466fe4b60528f8268deafd433464cfa4ea0bf47a7588be5655dd6",
+    "patches": {
+        "drupal/core": [
+            {
+                "package": "drupal/core",
+                "description": "#3616553: Replace spl_object_hash() with spl_object_id(), for PHP 8.6",
+                "url": "patches/drupal-core-3616553-spl-object-id.patch",
+                "sha256": "aec65dbd3adcef4136b6ed05b49a1b24e67864c01c1629f947c91e21526f30f5",
+                "depth": 2,
+                "extra": {
+                    "provenance": "root"
+                }
+            }
+        ]
+    }
+}
