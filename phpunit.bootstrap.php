@@ -28,6 +28,7 @@ foreach ([
     'NEO4J_TEST_URL' => 'bolt://neo4j:secret-password@127.0.0.1:7687',
     'VALKEY_TEST_HOST' => '127.0.0.1',
     'VALKEY_TEST_PORT' => getenv('VALKEY_PORT') ?: '6380',
+    'YOUTRACKDB_TEST_URL' => sprintf('youtrackdb://root:secret@127.0.0.1:%s/contract_test', getenv('YOUTRACKDB_PORT') ?: '8182'),
 ] as $name => $default) {
     if (false === getenv($name)) {
         putenv("{$name}={$default}");

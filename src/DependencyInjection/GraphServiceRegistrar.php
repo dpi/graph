@@ -17,6 +17,7 @@ use Dpi\Graph\Adapter\Bridge\Falkor;
 use Dpi\Graph\Adapter\Bridge\Ladybug;
 use Dpi\Graph\Adapter\Bridge\Neo4j;
 use Dpi\Graph\Adapter\Bridge\Redis;
+use Dpi\Graph\Adapter\Bridge\YouTrackDb;
 use Dpi\Graph\AdapterGraphStore;
 use Dpi\Graph\GraphStoreInterface;
 use Dpi\Graph\Node;
@@ -105,6 +106,7 @@ final class GraphServiceRegistrar
         Neo4j\Neo4jAdapterFactory::class => 'dpi/graph-neo4j-adapter',
         Ladybug\LadybugAdapterFactory::class => 'dpi/graph-ladybug-adapter',
         Redis\RedisAdapterFactory::class => 'dpi/graph-redis-adapter',
+        YouTrackDb\YouTrackDbAdapterFactory::class => 'dpi/graph-youtrackdb-adapter',
         Adapter\File\FileAdapterFactory::class => 'dpi/graph-core',
     ];
 

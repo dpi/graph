@@ -7,6 +7,7 @@ parameters:
     falkordb: 'falkordb://falkordb:6379/drupal'
     neo4j: 'bolt://neo4j:secret-password@neo4j:7687'
     valkey: 'valkey://valkey:6379/drupal'
+    youtrackdb: 'youtrackdb://root:secret@youtrackdb:8182/drupal'
     ladybug: 'ladybug://%app.root%/../var/graph.lbdb'
     file: 'file://%app.root%/../var/graph'
 

@@ -7,7 +7,8 @@ Every `GraphStoreInterface` operation, measured on every store by one of two sui
   Valgrind, so the counts are deterministic and checked against the numbers in each benchmark's `#[ExpectedFor]`
   attributes, on every push (the `tally` CI job).
 - **PHPBench** (`bench/PhpBench/`, `make bench`) times the server stores: MariaDB and PostgreSQL with every way of
-  running the SQL adapter, FalkorDB, Neo4j and Valkey. Their work happens in the server, which Tally cannot see.
+  running the SQL adapter, FalkorDB, Neo4j, YouTrackDB and Valkey. Their work happens in the server, which Tally cannot
+  see.
 
 The operations themselves are in `bench/Operations/`, which depends on neither tool. The stores are in `Stores.php`.
 
