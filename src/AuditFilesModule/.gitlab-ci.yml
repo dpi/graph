@@ -1,0 +1,58 @@
+include:
+  - project: $_GITLAB_TEMPLATES_REPO
+    ref: $_GITLAB_TEMPLATES_REF
+    file:
+      - '/includes/include.drupalci.main.yml'
+      - '/includes/include.drupalci.variables.yml'
+      - '/includes/include.drupalci.workflows.yml'
+
+variables:
+  SKIP_COMPOSER_LINT: '1'
+  SKIP_CSPELL: '1'
+  SKIP_ESLINT: '1'
+  SKIP_PHPCS: '1'
+  SKIP_PHPSTAN: '1'
+  SKIP_STYLELINT: '1'
+  SKIP_TWIG_CS_FIXER: '1'
+  SKIP_TEST_ONLY_CHANGES: '1'
+  # The matrix below replaces the template variants.
+  OPT_IN_TEST_NEXT_MINOR: '0'
+
+# Core constraint, PHP version and Composer resolution for each composer and
+# phpunit job pair.
+.matrix:
+  parallel:
+    matrix:
+      - CORE:
+          - '~11.4.0'
+        PHP:
+          - '8.5'
+          - '8.6'
+        DEPENDENCIES:
+          - highest
+          - lowest
+  variables:
+    PHP_VERSION: $PHP
+
+composer:
+  extends: [.composer-base, .matrix]
+  variables:
+    DRUPAL_CORE: $CORE
+  script:
+    - !reference [.composer-base, script]
+    - |
+      if [[ $DEPENDENCIES == "lowest" ]]; then
+        composer update --prefer-lowest --with-all-dependencies $COMPOSER_EXTRA
+        INSTALLED_DRUPAL_VERSION=$(php -r "include 'vendor/autoload.php'; echo \Drupal::VERSION;")
+        sed -i "s/^INSTALLED_DRUPAL_VERSION=.*/INSTALLED_DRUPAL_VERSION=$INSTALLED_DRUPAL_VERSION/" build.env
+      fi
+
+phpunit:
+  extends: [.phpunit-base, .matrix]
+  needs:
+    - job: composer
+      parallel:
+        matrix:
+          - CORE: $[[ matrix.CORE ]]
+            PHP: $[[ matrix.PHP ]]
+            DEPENDENCIES: $[[ matrix.DEPENDENCIES ]]

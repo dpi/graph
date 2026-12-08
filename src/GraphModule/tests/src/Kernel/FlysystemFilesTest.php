@@ -10,7 +10,6 @@ use Dpi\Graph\Bridge\Drupal as Bridge;
 use Dpi\Graph\Filter;
 use Dpi\Graph\Id;
 use Dpi\Graph\Source;
-use Dpi\Graph\Tests;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\file\Entity\File;
 use Drupal\flysystem\StreamWrapper\FlysystemStreamWrapper;
@@ -68,8 +67,8 @@ final class FlysystemFilesTest extends KernelTestBase {
   }
 
   protected function setUp(): void {
-    $url = Tests\Env::get('S3_TEST_URL');
-    if ($url === NULL) {
+    $url = (string) \getenv('S3_TEST_URL');
+    if ($url === '') {
       self::markTestSkipped('S3_TEST_URL is not set');
     }
     parent::setUp();
@@ -114,7 +113,7 @@ final class FlysystemFilesTest extends KernelTestBase {
   }
 
   protected function tearDown(): void {
-    if (Tests\Env::get('S3_TEST_URL') !== NULL) {
+    if ((string) \getenv('S3_TEST_URL') !== '') {
       $this->container->get('flysystem.filesystem_factory')->getFilesystem('s3')->deleteDirectory('');
     }
     parent::tearDown();

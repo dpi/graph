@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\graph\Kernel;
 
-use Dpi\Graph\Adapter\Bridge\Falkor;
+use Dpi\Graph\Adapter\Bridge\Neo4j;
 use Dpi\Graph\AdapterGraphStore;
 use Dpi\Graph\Bridge\Drupal as Bridge;
 use Dpi\Graph\DependencyInjection;
@@ -19,6 +19,7 @@ use Drupal\graph\Form\GraphSettingsForm;
 use Drupal\graph\Settings\GraphConnections;
 use Drupal\graph\Settings\GraphNamespaces;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\graph\Traits\Neo4jAdapterTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -46,8 +47,10 @@ use Symfony\Component\Console\Tester\CommandTester;
 #[RunTestsInSeparateProcesses]
 final class GraphConnectionsTest extends KernelTestBase {
 
+  use Neo4jAdapterTrait;
+
   private const CONNECTIONS = [
-    'falkordb' => 'falkordb://:secret@nowhere.invalid:6379/drupal',
+    'neo4j' => 'bolt://neo4j:secret@nowhere.invalid:7687',
     'sqlite' => 'sqlite:///nowhere/graph.db',
   ];
 
@@ -66,11 +69,11 @@ final class GraphConnectionsTest extends KernelTestBase {
   public function testList(): void {
     $connections = $this->container->get(GraphConnections::class);
 
-    self::assertSame(['falkordb', 'sqlite', 'drupal'], $connections->names());
-    self::assertSame('falkordb', $connections->scheme('falkordb'));
-    self::assertArrayHasKey(Falkor\FalkorAdapterFactory::class, $connections->adapterTypes());
+    self::assertSame(['neo4j', 'sqlite', 'drupal'], $connections->names());
+    self::assertSame('bolt', $connections->scheme('neo4j'));
+    self::assertArrayHasKey(Neo4j\Neo4jAdapterFactory::class, $connections->adapterTypes());
     self::assertArrayHasKey(Bridge\Adapter\DrupalAdapterFactory::class, $connections->adapterTypes());
-    self::assertSame('FalkorDB', $connections->adapterType('falkordb')?->label);
+    self::assertSame('Neo4j', $connections->adapterType('neo4j')?->label);
   }
 
   /**
@@ -131,11 +134,11 @@ final class GraphConnectionsTest extends KernelTestBase {
    * The graph.default parameter sets the default connection.
    */
   public function testGraphDefault(): void {
-    $this->setSetting('graph', ['connections' => self::CONNECTIONS, 'default' => 'falkordb']);
+    $this->setSetting('graph', ['connections' => self::CONNECTIONS, 'default' => 'neo4j']);
     $this->config('graph.settings')->set('default-connection', 'sqlite')->save();
     $this->container->get('kernel')->rebuildContainer();
 
-    self::assertSame('falkordb', $this->container->getParameter('graph.default_connection'));
+    self::assertSame('neo4j', $this->container->getParameter('graph.default_connection'));
     self::assertTrue($this->container->getParameter('graph.default_set_by_parameter'));
 
     // The Settings page does not save another connection.
@@ -169,17 +172,17 @@ final class GraphConnectionsTest extends KernelTestBase {
    * fails.
    */
   public function testCommandDefaultOverridden(): void {
-    $this->setSetting('graph', ['connections' => self::CONNECTIONS, 'default' => 'falkordb']);
+    $this->setSetting('graph', ['connections' => self::CONNECTIONS, 'default' => 'neo4j']);
     $this->container->get('kernel')->rebuildContainer();
 
     $tester = $this->runCommand('sqlite');
     self::assertSame(Command::FAILURE, $tester->getStatusCode());
     self::assertStringContainsString('graph.default', $tester->getDisplay());
-    self::assertStringContainsString('falkordb', $tester->getDisplay());
+    self::assertStringContainsString('neo4j', $tester->getDisplay());
     self::assertSame('sqlite', $this->config('graph.settings')->get('default-connection'));
 
     $this->container->get('kernel')->rebuildContainer();
-    self::assertSame('falkordb', $this->container->getParameter('graph.default_connection'));
+    self::assertSame('neo4j', $this->container->getParameter('graph.default_connection'));
   }
 
   /**
@@ -224,7 +227,7 @@ final class GraphConnectionsTest extends KernelTestBase {
    */
   public function testDefinedNamespaces(): void {
     $this->config('graph.settings')->set('namespaces', [
-      ['connection' => 'falkordb', 'namespace' => 'Pre-view'],
+      ['connection' => 'neo4j', 'namespace' => 'Pre-view'],
       ['connection' => 'sqlite', 'namespace' => 'staging'],
     ])->save();
     $this->setSetting('graph', [
@@ -240,7 +243,7 @@ final class GraphConnectionsTest extends KernelTestBase {
     self::assertSame(['archive', 'zz'], $namespaces->byParameter('sqlite'));
     self::assertSame(['staging'], $namespaces->byConfig('sqlite'));
     self::assertSame(['archive', 'staging', 'zz'], $namespaces->defined('sqlite'));
-    self::assertSame(['Pre-view'], $namespaces->defined('falkordb'));
+    self::assertSame(['Pre-view'], $namespaces->defined('neo4j'));
     self::assertSame([], $namespaces->defined('drupal'));
 
     $namespaces->addDefined('drupal', 'more');
@@ -248,7 +251,7 @@ final class GraphConnectionsTest extends KernelTestBase {
     $namespaces->removeDefined('sqlite', 'archive');
     $namespaces->removeDefined('sqlite', 'staging');
     self::assertSame([
-      ['connection' => 'falkordb', 'namespace' => 'Pre-view'],
+      ['connection' => 'neo4j', 'namespace' => 'Pre-view'],
       ['connection' => 'drupal', 'namespace' => 'more'],
     ], $this->config('graph.settings')->get('namespaces'));
     // The namespace from graph.namespaces stays.
@@ -266,9 +269,9 @@ final class GraphConnectionsTest extends KernelTestBase {
     $this->config('graph.settings')
       ->set('namespaces', [
         ['connection' => 'drupal', 'namespace' => 'defined_only'],
-        ['connection' => 'falkordb', 'namespace' => 'staging'],
+        ['connection' => 'neo4j', 'namespace' => 'staging'],
       ])
-      ->set('connection-namespaces', ['falkordb' => 'staging'])
+      ->set('connection-namespaces', ['neo4j' => 'staging'])
       ->save();
     $this->defaultDrupal();
     $graph = $this->adapters()->get('drupal')->withNamespace('connections_test');
@@ -285,16 +288,16 @@ final class GraphConnectionsTest extends KernelTestBase {
     self::assertSame('Default', (string) $drupal['namespaces']['chosen'][GraphNamespacesForm::id('drupal', NULL)]['name']['label']['#plain_text']);
     self::assertFalse($drupal['namespaces']['unreachable']['#access']);
 
-    $falkordb = $this->container->get('form_builder')->getForm(GraphNamespacesForm::class, 'falkordb');
-    self::assertSame([NULL, 'staging'], \array_values($falkordb['#namespaces']));
-    self::assertSame(GraphNamespacesForm::id('falkordb', 'staging'), $falkordb['namespaces']['chosen']['#default_value']);
-    self::assertTrue($falkordb['namespaces']['unreachable']['#access']);
+    $neo4j = $this->container->get('form_builder')->getForm(GraphNamespacesForm::class, 'neo4j');
+    self::assertSame([NULL, 'staging'], \array_values($neo4j['#namespaces']));
+    self::assertSame(GraphNamespacesForm::id('neo4j', 'staging'), $neo4j['namespaces']['chosen']['#default_value']);
+    self::assertTrue($neo4j['namespaces']['unreachable']['#access']);
 
     $html = $this->connectionsHtml();
     self::assertMatchesRegularExpression('#<th>Connection</th>\s*<th>Adapter</th>\s*<th colspan="2">Namespace</th>#', $html);
     self::assertMatchesRegularExpression('#<td>drupal</td>\s*<td>Drupal database</td>\s*<td>Default</td>#', $html);
-    self::assertMatchesRegularExpression('#<td>falkordb</td>\s*<td>FalkorDB</td>\s*<td>staging</td>#', $html);
-    self::assertMatchesRegularExpression('#<a href="/admin/config/graph/connections/falkordb/namespaces"[^>]*class="use-ajax[^"]*"[^>]*data-dialog-type="modal"#', $html);
+    self::assertMatchesRegularExpression('#<td>neo4j</td>\s*<td>Neo4j</td>\s*<td>staging</td>#', $html);
+    self::assertMatchesRegularExpression('#<a href="/admin/config/graph/connections/neo4j/namespaces"[^>]*class="use-ajax[^"]*"[^>]*data-dialog-type="modal"#', $html);
     // No DSN, as a DSN may contain credentials.
     self::assertStringNotContainsString('secret', $html);
   }
@@ -354,12 +357,12 @@ final class GraphConnectionsTest extends KernelTestBase {
    * Tests that with graph.default setting the connection, the namespace is chosen anyway.
    */
   public function testCommandNamespaceGraphDefault(): void {
-    $this->setSetting('graph', ['connections' => self::CONNECTIONS, 'default' => 'falkordb']);
+    $this->setSetting('graph', ['connections' => self::CONNECTIONS, 'default' => 'neo4j']);
     $this->container->get('kernel')->rebuildContainer();
 
-    $tester = $this->runCommand('falkordb', 'staging');
+    $tester = $this->runCommand('neo4j', 'staging');
     self::assertSame(Command::SUCCESS, $tester->getStatusCode(), $tester->getDisplay());
-    self::assertSame(['falkordb' => 'staging'], $this->config('graph.settings')->get('connection-namespaces'));
+    self::assertSame(['neo4j' => 'staging'], $this->config('graph.settings')->get('connection-namespaces'));
   }
 
   private function adapters(): DependencyInjection\GraphAdapterLocator {
@@ -399,7 +402,7 @@ final class GraphConnectionsTest extends KernelTestBase {
   /**
    * Makes drupal the default connection.
    *
-   * The store is built with the routes, which building a URL builds, and the falkordb server is not available.
+   * The store is built with the routes, which building a URL builds, and the neo4j server is not available.
    */
   private function defaultDrupal(): void {
     $this->config('graph.settings')->set('default-connection', 'drupal')->save();

@@ -12,6 +12,7 @@ use Drupal\graph\Entity\ListBuilder\GraphListBuilder;
 use Drupal\graph\Settings\GraphSources;
 use Drupal\graph\Sync\GraphUpdates;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\graph\Traits\Neo4jAdapterTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -29,8 +30,10 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[RunTestsInSeparateProcesses]
 final class GraphsTest extends KernelTestBase {
 
+  use Neo4jAdapterTrait;
+
   private const CONNECTIONS = [
-    'falkordb' => 'falkordb://:secret@nowhere.invalid:6379/drupal',
+    'neo4j' => 'bolt://neo4j:secret@nowhere.invalid:7687',
     'sqlite' => 'sqlite:///nowhere/graph.db',
   ];
 
@@ -96,11 +99,11 @@ final class GraphsTest extends KernelTestBase {
    * Tests that any source is saved, by name, once each, as the sources are not a fixed list.
    */
   public function testConfig(): void {
-    $graph = Graph::create(['id' => 'site', 'label' => 'Site', 'connection' => 'falkordb', 'updates' => 'live']);
+    $graph = Graph::create(['id' => 'site', 'label' => 'Site', 'connection' => 'neo4j', 'updates' => 'live']);
     $graph->setSources(['filesystem', 'drupal-entities', 'demo', 'filesystem'])->save();
 
     $config = $this->config('graph.graph.site');
-    self::assertSame('falkordb', $config->get('connection'));
+    self::assertSame('neo4j', $config->get('connection'));
     self::assertNull($config->get('namespace'));
     self::assertSame(['filesystem', 'drupal-entities', 'demo'], $config->get('sources'));
     self::assertSame(GraphUpdates::Live, Graph::load('site')?->updates());
@@ -126,15 +129,15 @@ final class GraphsTest extends KernelTestBase {
    * Tests that the form rejects a live graph without content, and a graph stored where another graph is stored.
    */
   public function testFormInvalid(): void {
-    Graph::create(['id' => 'site', 'label' => 'Site', 'connection' => 'falkordb'])->save();
+    Graph::create(['id' => 'site', 'label' => 'Site', 'connection' => 'neo4j'])->save();
 
     self::assertSame(
       ['updates' => 'A graph also kept up to date as content is saved must have Content among its sources.'],
       $this->submit(['label' => 'Menus', 'id' => 'menus', 'connection' => 'sqlite', 'sources' => ['drupal-menus' => 'drupal-menus'], 'updates' => 'live']),
     );
     self::assertSame(
-      ['namespace][falkordb' => '<em class="placeholder">Site</em> is already stored there.'],
-      $this->submit(['label' => 'Again', 'id' => 'again', 'connection' => 'falkordb', 'sources' => ['drupal-menus' => 'drupal-menus'], 'updates' => 'seed']),
+      ['namespace][neo4j' => '<em class="placeholder">Site</em> is already stored there.'],
+      $this->submit(['label' => 'Again', 'id' => 'again', 'connection' => 'neo4j', 'sources' => ['drupal-menus' => 'drupal-menus'], 'updates' => 'seed']),
     );
     self::assertSame([], $this->submit(['label' => 'Menus', 'id' => 'menus', 'connection' => 'sqlite', 'sources' => ['drupal-menus' => 'drupal-menus'], 'updates' => 'seed']));
     self::assertSame(['drupal-menus'], $this->config('graph.graph.menus')->get('sources'));
@@ -153,12 +156,12 @@ final class GraphsTest extends KernelTestBase {
     $form = $this->container->get('form_builder')->getForm($this->form(Graph::create()));
     // Default, for the default namespace of the connection, then the defined namespaces.
     self::assertSame(['', 'preview'], \array_keys($form['stored']['namespace']['sqlite']['#options']));
-    self::assertSame([''], \array_keys($form['stored']['namespace']['falkordb']['#options']));
+    self::assertSame([''], \array_keys($form['stored']['namespace']['neo4j']['#options']));
     self::assertSame(['visible' => [':input[name="connection"]' => ['value' => 'sqlite']]], $form['stored']['namespace']['sqlite']['#states']);
 
     // A namespace of another connection is not valid for the chosen connection.
-    self::assertSame(['namespace][falkordb' => 'The submitted value <em class="placeholder">preview</em> in the <em class="placeholder">Namespace</em> element is not allowed.'], $this->submit($values + ['namespace' => ['falkordb' => 'preview']]));
-    self::assertSame([], $this->submit($values + ['namespace' => ['sqlite' => 'preview', 'falkordb' => '']]));
+    self::assertSame(['namespace][neo4j' => 'The submitted value <em class="placeholder">preview</em> in the <em class="placeholder">Namespace</em> element is not allowed.'], $this->submit($values + ['namespace' => ['neo4j' => 'preview']]));
+    self::assertSame([], $this->submit($values + ['namespace' => ['sqlite' => 'preview', 'neo4j' => '']]));
     self::assertSame('preview', Graph::load('menus')?->namespace());
 
     $this->config('graph.settings')->set('namespaces', [])->save();
@@ -172,7 +175,7 @@ final class GraphsTest extends KernelTestBase {
    * The rows of the Graphs page.
    */
   public function testRows(): void {
-    $graph = Graph::create(['id' => 'site', 'label' => 'Site', 'connection' => 'falkordb', 'namespace' => 'preview', 'updates' => 'live']);
+    $graph = Graph::create(['id' => 'site', 'label' => 'Site', 'connection' => 'neo4j', 'namespace' => 'preview', 'updates' => 'live']);
     $graph->setSources(['drupal-entities', 'drupal-blocks', 'demo'])->save();
     $gone = Graph::create(['id' => 'gone', 'label' => 'Gone', 'connection' => 'removed']);
     $gone->setSources(['removed-source'])->save();
@@ -192,7 +195,7 @@ final class GraphsTest extends KernelTestBase {
       \preg_match_all('#<td>(.*?)</td>#s', $row[1] ?? '', $cells);
       return \array_slice(\array_map('trim', $cells[1]), 0, 3);
     };
-    self::assertSame(['falkordb (FalkorDB), namespace preview', 'Content entities, Block layout, Demo data', 'When seeded, and as content is saved'], $cells('Site'));
+    self::assertSame(['neo4j (Neo4j), namespace preview', 'Content entities, Block layout, Demo data', 'When seeded, and as content is saved'], $cells('Site'));
     self::assertSame(['removed (not in settings.php)', 'removed-source (not available)', 'Only when seeded'], $cells('Gone'));
     self::assertSame('drupal (Drupal database)', \array_first($cells('Drupal')));
     self::assertSame(['o&#039;brien (not in settings.php)', 'o&#039;source (not available)'], \array_slice($cells('Quoted'), 0, 2));

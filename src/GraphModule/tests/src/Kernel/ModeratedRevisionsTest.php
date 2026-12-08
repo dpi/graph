@@ -9,7 +9,6 @@ use Dpi\Graph\Bridge\Drupal as Bridge;
 use Dpi\Graph\Filter;
 use Dpi\Graph\Id;
 use Dpi\Graph\Node;
-use Dpi\Graph\Tests;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\entity_test\Entity\EntityTest;
 use Drupal\entity_test\Entity\EntityTestRevPub;
@@ -82,7 +81,7 @@ final class ModeratedRevisionsTest extends KernelTestBase {
    *   Connection name => DSN.
    */
   private static function connections(): array {
-    return \array_filter(\array_map(Tests\Env::get(...), self::CONNECTIONS_ENV_VARS));
+    return \array_filter(\array_map(\getenv(...), self::CONNECTIONS_ENV_VARS));
   }
 
   /**
