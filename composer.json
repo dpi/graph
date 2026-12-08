@@ -13,6 +13,7 @@
         "symfony/filesystem": "^7.4 || ^8.0",
         "symfony/finder": "^7.4 || ^8.0",
         "symfony/http-kernel": "^7.4",
+        "symfony/polyfill-php86": "^1.44",
         "symfony/service-contracts": "^3.5",
         "symfony/stopwatch": "^7.4 || ^8.0",
         "thecodingmachine/safe": "^3.4"

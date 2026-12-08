@@ -8,7 +8,8 @@
         "drupal/core": "^11.4",
         "drupal/graph": "^1.0",
         "drupal/pinto": ">=0.6",
-        "dpi/graph-drupal": "^0.1"
+        "dpi/graph-drupal": "^0.1",
+        "symfony/polyfill-php86": "^1.44"
     },
     "require-dev": {
         "league/csv": "^9.28",

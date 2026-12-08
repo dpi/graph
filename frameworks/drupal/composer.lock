@@ -1393,7 +1393,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../src/Console",
-                "reference": "808dce519a90c58a5f5166a54139742b96a6d2e2"
+                "reference": "eba1d8b872c0beb9fae37ddbf29ada7375ea2e26"
             },
             "require": {
                 "dpi/graph-core": "^0.1",
@@ -1401,6 +1401,7 @@
                 "php": ">=8.5",
                 "psr/container": "^2",
                 "symfony/console": "^7.4",
+                "symfony/polyfill-php86": "^1.44",
                 "symfony/service-contracts": "^3.5",
                 "symfony/stopwatch": "^7.4 || ^8.0",
                 "thecodingmachine/safe": "^3.4"
@@ -1434,13 +1435,14 @@
             "dist": {
                 "type": "path",
                 "url": "../../src/Core",
-                "reference": "e38208c989cb899ba4d8fbfd8ee22ac2c9f88f08"
+                "reference": "15199bcf74f31a678ae8fe553d901ad3f8369378"
             },
             "require": {
                 "php": ">=8.5",
                 "psr/cache": "^2 || ^3",
                 "symfony/filesystem": "^7.4 || ^8.0",
                 "symfony/finder": "^7.4 || ^8.0",
+                "symfony/polyfill-php86": "^1.44",
                 "symfony/stopwatch": "^7.4 || ^8.0",
                 "thecodingmachine/safe": "^3.4"
             },
@@ -1520,7 +1522,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../src/Bridge/Drupal",
-                "reference": "d18b6ec38af14bcb9d3fb955ff4d78eb99502167"
+                "reference": "33c757c0997ae7ca5f7101221592d1561395eaba"
             },
             "require": {
                 "composer-runtime-api": "^2.2",
@@ -1773,7 +1775,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../src/Core/Adapter/Bridge/YouTrackDb",
-                "reference": "540a671379bc7bfeb131e0e8f9f3e04d22676902"
+                "reference": "e1f04e100295fa71a0e06628905b9bdd4de74a89"
             },
             "require": {
                 "dpi/graph-core": "^0.1",
@@ -1797,7 +1799,7 @@
             "license": [
                 "BSD-3-Clause"
             ],
-            "description": "The YouTrackDB adapter for dpi/graph-core: youtrackdb:// connections to a YouTrackDB 0.5 server's Gremlin WebSocket, in pure PHP",
+            "description": "The YouTrackDB adapter for dpi/graph-core: youtrackdb:// connections to a YouTrackDB server.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -8444,16 +8446,16 @@
         },
         {
             "name": "symfony/polyfill-php86",
-            "version": "v1.43.0",
+            "version": "v1.44.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/polyfill-php86.git",
-                "reference": "8840df45b24f33a49dc419fa18dc0057231ae1d8"
+                "reference": "f21550b79a9ab7aafc90c05837329890eed078af"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/polyfill-php86/zipball/8840df45b24f33a49dc419fa18dc0057231ae1d8",
-                "reference": "8840df45b24f33a49dc419fa18dc0057231ae1d8",
+                "url": "https://api.github.com/repos/symfony/polyfill-php86/zipball/f21550b79a9ab7aafc90c05837329890eed078af",
+                "reference": "f21550b79a9ab7aafc90c05837329890eed078af",
                 "shasum": ""
             },
             "require": {
@@ -8500,7 +8502,7 @@
                 "shim"
             ],
             "support": {
-                "source": "https://github.com/symfony/polyfill-php86/tree/v1.43.0"
+                "source": "https://github.com/symfony/polyfill-php86/tree/v1.44.1"
             },
             "funding": [
                 {
@@ -8520,8 +8522,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-09-25T15:46:47+00:00",
-            "published-time": "2026-09-30T10:23:43+00:00"
+            "time": "2026-12-05T12:28:43+00:00",
+            "published-time": "2026-12-05T15:40:21+00:00"
         },
         {
             "name": "symfony/process",

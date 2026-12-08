@@ -51,8 +51,8 @@ final readonly class CheapestPathsQuery
         ?Filter\PathFilter $filter = null,
     ) {
         Props\Props::assertKey($weightProp);
-        $this->limit = max(1, min($limit, self::MAX_LIMIT));
-        $this->maxHops = max(1, min($maxHops, self::MAX_HOPS));
+        $this->limit = clamp($limit, 1, self::MAX_LIMIT);
+        $this->maxHops = clamp($maxHops, 1, self::MAX_HOPS);
         $this->filter = null === $filter || $filter->isEmpty() ? null : $filter;
     }
 }

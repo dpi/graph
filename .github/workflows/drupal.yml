@@ -84,7 +84,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.5']
+        php: ['8.5', '8.6']
     env:
       LIBLBUG_VERSION: 0.19.1
       SIMPLETEST_BASE_URL: http://127.0.0.1:8080

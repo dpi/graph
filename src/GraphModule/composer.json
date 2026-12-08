@@ -8,7 +8,8 @@
         "dpi/graph-drupal": "^0.1",
         "dpi/graph-sql-adapter": "^0.1",
         "drupal/core": "^11.4",
-        "drupal/pinto": ">=0.6"
+        "drupal/pinto": ">=0.6",
+        "symfony/polyfill-php86": "^1.44"
     },
     "conflict": {
         "drupal/dynamic_entity_reference": "<5",
