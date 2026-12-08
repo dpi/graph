@@ -73,7 +73,7 @@ final class DrupalAdapterFactory implements Adapter\Factory\GraphAdapterFactoryI
         if ('' === $prefix) {
             return null;
         }
-        if (1 !== preg_match(Doctrine\SqlAdapter::NAMESPACE, $prefix)) {
+        if (1 !== preg_match(Doctrine\SqlAdapter::NAMESPACE_PATTERN, $prefix)) {
             throw new \InvalidArgumentException(sprintf('The table prefix "%s" is not a graph namespace: a lower-case letter then up to 31 lower-case letters, digits or underscores', $prefix));
         }
 

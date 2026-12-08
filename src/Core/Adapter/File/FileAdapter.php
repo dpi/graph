@@ -50,7 +50,7 @@ final class FileAdapter implements Adapter\GraphAdapterInterface, Adapter\Storag
      * A namespace is a lower-case directory name that does not start with ".". Lower case is required because some file
      * systems are not case-sensitive, where <directory>/Ab and <directory>/ab are the same directory.
      */
-    private const NAMESPACE = '/^[a-z0-9_-][a-z0-9_.-]{0,63}$/';
+    private const NAMESPACE_PATTERN = '/^[a-z0-9_-][a-z0-9_.-]{0,63}$/';
     private const NAMESPACE_RULE = 'up to 64 lower-case letters, digits, "_", "." or "-", not starting with "."';
 
     private bool $loaded = false;
@@ -98,7 +98,7 @@ final class FileAdapter implements Adapter\GraphAdapterInterface, Adapter\Storag
         $this->root = $directory;
         $this->directory = null === Adapter\Storage\GraphNamespace::check(
             namespace: $namespace,
-            pattern: self::NAMESPACE,
+            pattern: self::NAMESPACE_PATTERN,
             rule: self::NAMESPACE_RULE,
         )
             ? $directory
@@ -152,7 +152,7 @@ final class FileAdapter implements Adapter\GraphAdapterInterface, Adapter\Storag
 
     public function acceptsNamespace(string $namespace): bool
     {
-        return 1 === preg_match(self::NAMESPACE, $namespace);
+        return 1 === preg_match(self::NAMESPACE_PATTERN, $namespace);
     }
 
     /**
@@ -168,7 +168,7 @@ final class FileAdapter implements Adapter\GraphAdapterInterface, Adapter\Storag
 
         return (is_dir($root) ? scandir($root) : [])
             |> (static fn (array $names): array => array_filter($names, $hasFormatFile))
-            |> (static fn (array $names): array => Adapter\Storage\GraphNamespace::extract($names, '/^(.+)$/', self::NAMESPACE));
+            |> (static fn (array $names): array => Adapter\Storage\GraphNamespace::extract($names, '/^(.+)$/', self::NAMESPACE_PATTERN));
     }
 
     /**

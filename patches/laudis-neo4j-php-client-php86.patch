@@ -1,0 +1,24 @@
+diff --git a/src/Client.php b/src/Client.php
+--- a/src/Client.php
++++ b/src/Client.php
+@@ -125,7 +125,7 @@
+             try {
+                 $driver = $this->driverSetups->getDriver($this->defaultSessionConfiguration, $alias);
+ 
+-                $driverHash = spl_object_hash($driver);
++                $driverHash = spl_object_id($driver);
+                 if (in_array($driverHash, $attemptedDrivers, true)) {
+                     throw $lastException ?? new ConnectionPoolException('No available drivers');
+                 }
+diff --git a/src/Formatter/Specialised/BoltOGMTranslator.php b/src/Formatter/Specialised/BoltOGMTranslator.php
+--- a/src/Formatter/Specialised/BoltOGMTranslator.php
++++ b/src/Formatter/Specialised/BoltOGMTranslator.php
+@@ -370,7 +370,7 @@
+         $type = get_debug_type($value);
+         foreach ($this->rawToTypes as $class => $formatter) {
+             /** @psalm-suppress ArgumentTypeCoercion */
+-            if ($type === $class || is_a($value, $class)) {
++            if ($type === $class || $value instanceof $class) {
+                 return $formatter($value);
+             }
+         }

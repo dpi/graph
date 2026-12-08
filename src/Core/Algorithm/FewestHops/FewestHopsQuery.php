@@ -35,7 +35,7 @@ final readonly class FewestHopsQuery
         int $maxHops = 10,
         ?Filter\PathFilter $filter = null,
     ) {
-        $this->maxHops = max(1, min($maxHops, self::MAX_HOPS));
+        $this->maxHops = clamp($maxHops, 1, self::MAX_HOPS);
         $this->filter = null === $filter || $filter->isEmpty() ? null : $filter;
     }
 }

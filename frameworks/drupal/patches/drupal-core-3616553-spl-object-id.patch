@@ -1,0 +1,282 @@
+diff --git a/core/lib/Drupal/Component/DependencyInjection/ReverseContainer.php b/core/lib/Drupal/Component/DependencyInjection/ReverseContainer.php
+index 0425bff598313557a4c57424468d46f7fb9f3ff1..921a1cc61e1b1019b24b65a480248a38ab2867af 100644
+--- a/core/lib/Drupal/Component/DependencyInjection/ReverseContainer.php
++++ b/core/lib/Drupal/Component/DependencyInjection/ReverseContainer.php
+@@ -51,7 +51,7 @@ public function getId(object $service): ?string {
+       return 'service_container';
+     }
+ 
+-    $hash = $this->generateServiceIdHash($service);
++    $hash = $this->generateServiceObjectId($service);
+     $id = self::$recordedServices[$hash] ?? ($this->getServiceId)($service);
+ 
+     if ($id !== NULL && $this->serviceContainer->has($id)) {
+@@ -72,25 +72,26 @@ public function recordContainer(): void {
+     $service_recorder = \Closure::bind(function () : array {
+       return $this->services;
+     }, $this->serviceContainer, $this->serviceContainer);
+-    self::$recordedServices = array_merge(self::$recordedServices, array_flip(array_map([$this, 'generateServiceIdHash'], $service_recorder())));
++    self::$recordedServices = array_merge(self::$recordedServices,
++      array_flip(array_map([$this, 'generateServiceObjectId'], $service_recorder())));
+   }
+ 
+   /**
+-   * Generates an identifier for a service based on the object class and hash.
++   * Generates an identifier for a service based on the object class and ID.
+    *
+    * @param object $object
+    *   The object to generate an identifier for.
+    *
+    * @return string
+-   *   The object's class and hash concatenated together.
++   *   The object's class and ID concatenated together.
+    */
+-  private function generateServiceIdHash(object $object): string {
+-    // Include class name as an additional namespace for the hash since
+-    // spl_object_hash's return can be recycled. This still is not a 100%
++  private function generateServiceObjectId(object $object): string {
++    // Include class name as an additional namespace for the ID since
++    // spl_object_id's return can be recycled. This still is not a 100%
+     // guarantee to be unique but makes collisions incredibly difficult and even
+     // then the interface would be preserved.
+-    // @see https://php.net/spl_object_hash#refsect1-function.spl-object-hash-notes
+-    return get_class($object) . spl_object_hash($object);
++    // @see https://www.php.net/spl_object_id#refsect1-function.spl-object-id-notes
++    return get_class($object) . ':' . spl_object_id($object);
+   }
+ 
+ }
+diff --git a/core/lib/Drupal/Core/Entity/Sql/SqlContentEntityStorageSchema.php b/core/lib/Drupal/Core/Entity/Sql/SqlContentEntityStorageSchema.php
+index 8cecc30f5eaf3d8b22256948d0c9968e635b1f7b..3a3fd7e9f93466d9f3c4edcfb3cbf14289d8d862 100644
+--- a/core/lib/Drupal/Core/Entity/Sql/SqlContentEntityStorageSchema.php
++++ b/core/lib/Drupal/Core/Entity/Sql/SqlContentEntityStorageSchema.php
+@@ -678,12 +678,12 @@ protected function handleEntityTypeSchemaUpdateExceptionOnDataCopy(EntityTypeInt
+   public static function getTemporaryTableMappingPrefix(EntityTypeInterface $entity_type, array $field_storage_definitions, $first_prefix_part = 'tmp_') {
+     // Construct a unique prefix based on the contents of the entity type and
+     // field storage definitions.
+-    $prefix_parts[] = spl_object_hash($entity_type);
++    $prefix_parts[] = spl_object_id($entity_type);
+     foreach ($field_storage_definitions as $storage_definition) {
+-      $prefix_parts[] = spl_object_hash($storage_definition);
++      $prefix_parts[] = spl_object_id($storage_definition);
+     }
+     $prefix_parts[] = \Drupal::time()->getRequestTime();
+-    $hash = hash('sha256', implode('', $prefix_parts));
++    $hash = hash('sha256', implode(':', $prefix_parts));
+ 
+     return $first_prefix_part . substr($hash, 0, 6);
+   }
+diff --git a/core/lib/Drupal/Core/TypedData/Validation/RecursiveContextualValidator.php b/core/lib/Drupal/Core/TypedData/Validation/RecursiveContextualValidator.php
+index 72df721ce468be646a92b3232e6034034e9cad84..888d3de9d07e8e29fe2cbc12dd5d9a4d849e1a38 100644
+--- a/core/lib/Drupal/Core/TypedData/Validation/RecursiveContextualValidator.php
++++ b/core/lib/Drupal/Core/TypedData/Validation/RecursiveContextualValidator.php
+@@ -145,7 +145,7 @@ protected function validateNode(TypedDataInterface $data, $constraints = NULL, $
+     $previous_constraint = $this->context instanceof ExecutionContext ? $this->context->getConstraint() : NULL;
+ 
+     $metadata = $this->metadataFactory->getMetadataFor($data);
+-    $cache_key = spl_object_hash($data);
++    $cache_key = (string) spl_object_id($data);
+     $property_path = match(TRUE) {
+       $is_root_call => '',
+       $previous_constraint instanceof Composite => $previous_path,
+@@ -215,7 +215,7 @@ protected function validateConstraints($value, $cache_key, $constraints) {
+       // Prevent duplicate validation of constraints, in the case
+       // that constraints belong to multiple validated groups.
+       if (isset($cache_key)) {
+-        $constraint_hash = spl_object_hash($constraint);
++        $constraint_hash = (string) spl_object_id($constraint);
+ 
+         if ($this->context->isConstraintValidated($cache_key, $constraint_hash)) {
+           continue;
+diff --git a/core/modules/file/tests/src/Kernel/Formatter/FileEntityFormatterTest.php b/core/modules/file/tests/src/Kernel/Formatter/FileEntityFormatterTest.php
+index 658de6f84d57b88fb84c2107d1300cdcb606d69c..c9f24e4775ff0fdf9fe14d619d7e37d2e7fae102 100644
+--- a/core/modules/file/tests/src/Kernel/Formatter/FileEntityFormatterTest.php
++++ b/core/modules/file/tests/src/Kernel/Formatter/FileEntityFormatterTest.php
+@@ -165,7 +165,7 @@ public function testFormatterFileMime(): void {
+     foreach (array_values($this->files) as $file) {
+       $build = $entity_display->build($file);
+       $this->assertEquals('image__file_icon', $build['filemime'][0]['#theme']);
+-      $this->assertEquals(spl_object_hash($file), spl_object_hash($build['filemime'][0]['#file']));
++      $this->assertSame($file, $build['filemime'][0]['#file']);
+     }
+   }
+ 
+diff --git a/core/modules/user/tests/src/Kernel/Field/UserNameFormatterTest.php b/core/modules/user/tests/src/Kernel/Field/UserNameFormatterTest.php
+index aa937c213d6888a09f8ae34e564858b4ef096f43..df89c730936aadf95dfb8427c0f107ba9d7bd266 100644
+--- a/core/modules/user/tests/src/Kernel/Field/UserNameFormatterTest.php
++++ b/core/modules/user/tests/src/Kernel/Field/UserNameFormatterTest.php
+@@ -79,7 +79,7 @@ public function testFormatter(): void {
+ 
+     $result = $user->{$this->fieldName}->view(['type' => 'user_name']);
+     $this->assertEquals('username', $result[0]['#theme']);
+-    $this->assertEquals(spl_object_hash($user), spl_object_hash($result[0]['#account']));
++    $this->assertSame($user, $result[0]['#account']);
+ 
+     $result = $user->{$this->fieldName}->view(['type' => 'user_name', 'settings' => ['link_to_entity' => FALSE]]);
+     $this->assertEquals($user->getDisplayName(), $result[0]['#markup']);
+@@ -88,7 +88,7 @@ public function testFormatter(): void {
+ 
+     $result = $user->{$this->fieldName}->view(['type' => 'user_name']);
+     $this->assertEquals('username', $result[0]['#theme']);
+-    $this->assertEquals(spl_object_hash($user), spl_object_hash($result[0]['#account']));
++    $this->assertSame($user, $result[0]['#account']);
+ 
+     $result = $user->{$this->fieldName}->view(['type' => 'user_name', 'settings' => ['link_to_entity' => FALSE]]);
+     $this->assertEquals($user->getDisplayName(), $result[0]['#markup']);
+diff --git a/core/modules/views/tests/src/Kernel/Plugin/DisplayKernelTest.php b/core/modules/views/tests/src/Kernel/Plugin/DisplayKernelTest.php
+index b2c2d14b0ea4c46393b98639a2975d68d7ca1188..fcb80248bf7966b35e1ad5afa867372e09cab760 100644
+--- a/core/modules/views/tests/src/Kernel/Plugin/DisplayKernelTest.php
++++ b/core/modules/views/tests/src/Kernel/Plugin/DisplayKernelTest.php
+@@ -112,8 +112,8 @@ public function testGetPlugin(): void {
+     // Get a plugin twice, and make sure the same instance is returned.
+     $view->destroy();
+     $view->initDisplay();
+-    $first = spl_object_hash($display_handler->getPlugin('style'));
+-    $second = spl_object_hash($display_handler->getPlugin('style'));
++    $first = $display_handler->getPlugin('style');
++    $second = $display_handler->getPlugin('style');
+     $this->assertSame($first, $second, 'The same plugin instance was returned.');
+   }
+ 
+diff --git a/core/modules/views/tests/src/Kernel/ViewExecutableTest.php b/core/modules/views/tests/src/Kernel/ViewExecutableTest.php
+index 54b3a05a060a18b3092b58f14b30d908f5cb225d..c28d97a4bfc6ef9a82d3544169ed2473f8e5a526 100644
+--- a/core/modules/views/tests/src/Kernel/ViewExecutableTest.php
++++ b/core/modules/views/tests/src/Kernel/ViewExecutableTest.php
+@@ -133,22 +133,19 @@ public function testInitMethods(): void {
+     $this->assertInstanceOf(DefaultDisplay::class, $view->display_handler);
+     $this->assertInstanceOf(DefaultDisplay::class, $view->displayHandlers->get('default'));
+ 
+-    $view_hash = spl_object_hash($view);
+-    $display_hash = spl_object_hash($view->display_handler);
+-
+     // Test the initStyle() method.
+     $view->initStyle();
+     $this->assertInstanceOf(DefaultStyle::class, $view->style_plugin);
+     // Test the plugin has been invited and view have references to the view and
+     // display handler.
+-    $this->assertEquals($view_hash, spl_object_hash($view->style_plugin->view));
+-    $this->assertEquals($display_hash, spl_object_hash($view->style_plugin->displayHandler));
++    $this->assertSame($view, $view->style_plugin->view);
++    $this->assertSame($view->display_handler, $view->style_plugin->displayHandler);
+ 
+     // Test the initQuery method().
+     $view->initQuery();
+     $this->assertInstanceOf(Sql::class, $view->query);
+-    $this->assertEquals($view_hash, spl_object_hash($view->query->view));
+-    $this->assertEquals($display_hash, spl_object_hash($view->query->displayHandler));
++    $this->assertSame($view, $view->query->view);
++    $this->assertSame($view->display_handler, $view->query->displayHandler);
+ 
+     $view->destroy();
+ 
+@@ -216,7 +213,7 @@ public function testSetDisplayWithInvalidDisplay(): void {
+     $this->assertEquals(serialize($arguments), $logged);
+ 
+     $this->assertEquals('default', $view->current_display, 'If setDisplay is called with an invalid display id the default display should be used.');
+-    $this->assertEquals(spl_object_hash($view->displayHandlers->get('default')), spl_object_hash($view->display_handler));
++    $this->assertSame($view->displayHandlers->get('default'), $view->display_handler);
+   }
+ 
+   /**
+@@ -235,25 +232,25 @@ public function testDisplays(): void {
+ 
+     // After initializing the default display is the current used display.
+     $this->assertEquals('default', $view->current_display);
+-    $this->assertEquals(spl_object_hash($view->displayHandlers->get('default')), spl_object_hash($view->display_handler));
++    $this->assertSame($view->displayHandlers->get('default'), $view->display_handler);
+ 
+     // All handlers should have a reference to the default display.
+-    $this->assertEquals(spl_object_hash($view->displayHandlers->get('default')), spl_object_hash($view->displayHandlers->get('page_1')->default_display));
+-    $this->assertEquals(spl_object_hash($view->displayHandlers->get('default')), spl_object_hash($view->displayHandlers->get('page_2')->default_display));
++    $this->assertSame($view->displayHandlers->get('default'), $view->displayHandlers->get('page_1')->default_display);
++    $this->assertSame($view->displayHandlers->get('default'), $view->displayHandlers->get('page_2')->default_display);
+ 
+     // Tests Drupal\views\ViewExecutable::setDisplay().
+     $view->setDisplay();
+     $this->assertEquals('default', $view->current_display, 'If setDisplay is called with no parameter the default display should be used.');
+-    $this->assertEquals(spl_object_hash($view->displayHandlers->get('default')), spl_object_hash($view->display_handler));
++    $this->assertSame($view->displayHandlers->get('default'), $view->display_handler);
+ 
+     // Set two different valid displays.
+     $view->setDisplay('page_1');
+     $this->assertEquals('page_1', $view->current_display, 'If setDisplay is called with a valid display id the appropriate display should be used.');
+-    $this->assertEquals(spl_object_hash($view->displayHandlers->get('page_1')), spl_object_hash($view->display_handler));
++    $this->assertSame($view->displayHandlers->get('page_1'), $view->display_handler);
+ 
+     $view->setDisplay('page_2');
+     $this->assertEquals('page_2', $view->current_display, 'If setDisplay is called with a valid display id the appropriate display should be used.');
+-    $this->assertEquals(spl_object_hash($view->displayHandlers->get('page_2')), spl_object_hash($view->display_handler));
++    $this->assertSame($view->displayHandlers->get('page_2'), $view->display_handler);
+ 
+     // Destroy the view, so we can start again and test an invalid display.
+     $view->destroy();
+@@ -328,7 +325,7 @@ public function testPropertyMethods(): void {
+     $this->assertInstanceOf(Response::class, $view->getResponse());
+     $new_response = new Response();
+     $view->setResponse($new_response);
+-    $this->assertSame(spl_object_hash($view->getResponse()), spl_object_hash($new_response), 'New response object correctly set.');
++    $this->assertSame($new_response, $view->getResponse(), 'New response object correctly set.');
+ 
+     // Test the getPath() method.
+     $path = $this->randomMachineName();
+diff --git a/core/modules/views/tests/src/Unit/ViewsTest.php b/core/modules/views/tests/src/Unit/ViewsTest.php
+index 7c86e2fb1795d13658dc7495dd64145d6ee32e35..0c8fd2e004a7ddc2b3a666bb325fbf91bf48b525 100644
+--- a/core/modules/views/tests/src/Unit/ViewsTest.php
++++ b/core/modules/views/tests/src/Unit/ViewsTest.php
+@@ -80,7 +80,7 @@ public function testGetView(): void {
+     $executable = Views::getView('test_view');
+     $this->assertInstanceOf('Drupal\views\ViewExecutable', $executable);
+     $this->assertEquals($view->id(), $executable->storage->id());
+-    $this->assertEquals(spl_object_hash($view), spl_object_hash($executable->storage));
++    $this->assertSame($view, $executable->storage);
+   }
+ 
+   /**
+diff --git a/core/tests/Drupal/KernelTests/Core/Entity/EntityTranslationTest.php b/core/tests/Drupal/KernelTests/Core/Entity/EntityTranslationTest.php
+index 9a99f160e0b4844cffe66563d8babe361786afd1..f0d23eceb9dad40f39bb6a9fe0d929d4c1a412c5 100644
+--- a/core/tests/Drupal/KernelTests/Core/Entity/EntityTranslationTest.php
++++ b/core/tests/Drupal/KernelTests/Core/Entity/EntityTranslationTest.php
+@@ -1088,14 +1088,13 @@ public function testTranslationObjectCache(): void {
+     // Test that the default translation object is put into the translation
+     // object cache when a new translation object is initialized.
+     $entity = \Drupal::entityTypeManager()->getStorage($entity->getEntityTypeId())->loadUnchanged($entity->id());
+-    $default_translation_spl_object_hash = spl_object_hash($entity);
+-    $this->assertEquals($default_translation_spl_object_hash, spl_object_hash($entity->getTranslation($translation_langcode)->getTranslation($default_langcode)));
++    $this->assertSame($entity, $entity->getTranslation($translation_langcode)->getTranslation($default_langcode));
+ 
+     // Test that non-default translations are always served from the translation
+     // object cache.
+     $entity = \Drupal::entityTypeManager()->getStorage($entity->getEntityTypeId())->loadUnchanged($entity->id());
+-    $this->assertEquals(spl_object_hash($entity->getTranslation($translation_langcode)), spl_object_hash($entity->getTranslation($translation_langcode)));
+-    $this->assertEquals(spl_object_hash($entity->getTranslation($translation_langcode)), spl_object_hash($entity->getTranslation($translation_langcode)->getTranslation($default_langcode)->getTranslation($translation_langcode)));
++    $this->assertSame($entity->getTranslation($translation_langcode), $entity->getTranslation($translation_langcode));
++    $this->assertSame($entity->getTranslation($translation_langcode), $entity->getTranslation($translation_langcode)->getTranslation($default_langcode)->getTranslation($translation_langcode));
+   }
+ 
+ }
+diff --git a/core/tests/Drupal/KernelTests/Core/Routing/RouteProviderTest.php b/core/tests/Drupal/KernelTests/Core/Routing/RouteProviderTest.php
+index da4dfea09b46fc962e77faa0319e05f724ea9ebe..6bbb36985fb822f23674d7a39a60ed8e658b64be 100644
+--- a/core/tests/Drupal/KernelTests/Core/Routing/RouteProviderTest.php
++++ b/core/tests/Drupal/KernelTests/Core/Routing/RouteProviderTest.php
+@@ -721,7 +721,7 @@ public function testGetRoutesByPatternWithLongPatterns(): void {
+     $result = $provider->getRoutesByPattern($path_to_test);
+     $this->assertEquals(1, $result->count());
+     // We can't compare the values of the routes directly, nor use
+-    // spl_object_hash() because they are separate instances.
++    // object identity because they are separate instances.
+     $this->assertEquals(serialize($collection->get('long_pattern')), serialize($result->get('long_pattern')), 'The right route was found.');
+     // We now have a single candidate outline.
+     $candidates = $provider->getCandidateOutlines(explode('/', trim($path_to_test, '/')));
+diff --git a/core/tests/Drupal/Tests/Core/Entity/TypedData/EntityAdapterUnitTest.php b/core/tests/Drupal/Tests/Core/Entity/TypedData/EntityAdapterUnitTest.php
+index 443f864b4cd555d115d71b027e35d66209776f81..8245796ff4d4a52d5318552a869e8793da38eb90 100644
+--- a/core/tests/Drupal/Tests/Core/Entity/TypedData/EntityAdapterUnitTest.php
++++ b/core/tests/Drupal/Tests/Core/Entity/TypedData/EntityAdapterUnitTest.php
+@@ -247,7 +247,7 @@ public function testGetName(): void {
+    * Tests get root.
+    */
+   public function testGetRoot(): void {
+-    $this->assertSame(spl_object_hash($this->entityAdapter), spl_object_hash($this->entityAdapter->getRoot()));
++    $this->assertSame($this->entityAdapter, $this->entityAdapter->getRoot());
+   }
+ 
+   /**
