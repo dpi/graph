@@ -27,7 +27,8 @@
  *
  * The diagram is the same for every request, so the page can be cached. The report states, the findings and the
  * record counts are the diagram data (diagramUrl), which auditfiles-file-audit.js fetches and applies. Until the data
- * arrives, every arrow is grey (pending) and every count is a dash.
+ * arrives, every arrow is grey (pending) and every count is a dash. A pending arrow shimmers, with a gradient that
+ * sweeps across the diagram (auditfiles-loading). The shimmer is a gradient, so the stylesheet can animate its stops.
  *
  * The diagram is generated. The corners are near the edge of the view, so the middle is left for the arrows. A single
  * arrow between two corners bends a little toward the centre. A pair of arrows is a lens, with one arc bending toward
@@ -53,6 +54,7 @@
 <svg class="auditfiles-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="62 62 516 516" role="img" aria-labelledby="auditfiles-diagram-title" data-url="{{ diagramUrl }}">
   <title id="auditfiles-diagram-title">The File audit reports: each arrow is in one record, missing from another</title>
   <defs>
+    <linearGradient id="auditfiles-loading" gradientUnits="userSpaceOnUse" x1="62" y1="62" x2="578" y2="578"><stop offset="0"/><stop offset="0.167"/><stop offset="0.333"/><stop offset="0.5"/><stop offset="0.667"/><stop offset="0.833"/><stop offset="1"/></linearGradient>
     <marker id="auditfiles-head-orphaned-files" class="head orphaned-files pending" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>
     <marker id="auditfiles-head-files-not-on-disk" class="head files-not-on-disk pending" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>
     <marker id="auditfiles-head-broken-file-links" class="head broken-file-links pending" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>

@@ -4,7 +4,7 @@
  * The stylesheet is generated with the diagram. The styles are in a stylesheet, not a <style> in the SVG, so the page
  * needs no inline style under a strict Content Security Policy.
  */
-.auditfiles-diagram { --fg: #1f2328; --muted: #59636e; --pending: #8c959f; --ok: #1a7f37; --failing: #cf222e; --empty: #bf8700; --halo: var(--gin-bg-app, Canvas); width: 100%; max-width: 640px; height: auto; font-family: system-ui, -apple-system, sans-serif; }
+.auditfiles-diagram { --fg: #1f2328; --muted: #59636e; --pending: #8c959f; --ok: #1a7f37; --failing: #cf222e; --empty: #bf8700; --halo: var(--gin-bg-app, Canvas); --loading-shine: #d8dee4; width: 100%; max-width: 640px; height: auto; font-family: system-ui, -apple-system, sans-serif; }
 .auditfiles-diagram .record > circle { fill: #f6f8fa; stroke: var(--fg); stroke-width: 2; }
 /* The badge and count of each record, in the record colour. */
 .auditfiles-diagram .record.disk { --colour: #57606a; }
@@ -30,6 +30,20 @@
 .auditfiles-diagram .report path { fill: none; stroke-width: 4; stroke-linecap: butt; }
 .auditfiles-diagram .report path.break { stroke-width: 3; }
 .auditfiles-diagram .report path.hit { stroke: transparent; stroke-width: 18; }
+/* A pending arrow shimmers with a gradient that sweeps across the diagram. */
+.auditfiles-diagram .report.pending .arrow { stroke: url(#auditfiles-loading); }
+.auditfiles-diagram #auditfiles-loading stop { stop-color: var(--pending); animation: auditfiles-shimmer 1.6s ease-in-out infinite; }
+.auditfiles-diagram:not(:has(.report.pending)) #auditfiles-loading stop { animation-play-state: paused; }
+.auditfiles-diagram #auditfiles-loading stop:nth-child(2) { animation-delay: .12s; }
+.auditfiles-diagram #auditfiles-loading stop:nth-child(3) { animation-delay: .24s; }
+.auditfiles-diagram #auditfiles-loading stop:nth-child(4) { animation-delay: .36s; }
+.auditfiles-diagram #auditfiles-loading stop:nth-child(5) { animation-delay: .48s; }
+.auditfiles-diagram #auditfiles-loading stop:nth-child(6) { animation-delay: .6s; }
+.auditfiles-diagram #auditfiles-loading stop:nth-child(7) { animation-delay: .72s; }
+@keyframes auditfiles-shimmer { 25% { stop-color: var(--loading-shine); } 50% { stop-color: var(--pending); } }
+/* A marker cannot share the gradient, so each head brightens as the shine passes it (generated delays, below). */
+.auditfiles-diagram .head.pending path { animation: auditfiles-shimmer-head 1.6s ease-in-out infinite; }
+@keyframes auditfiles-shimmer-head { 25% { fill: var(--loading-shine); } 50% { fill: var(--pending); } }
 /* The report arrow, arrow head and label are grey until the diagram data arrives (auditfiles-file-audit.js). Then the
    colour is green when the report has no findings, red when the report has findings, and yellow when the report has
    nothing to check. The colour blends from one state to the next. */
@@ -62,7 +76,7 @@
    and record, outside the arrow links. So each label is shown by a rule for the report, generated with the diagram,
    below. A label never takes the pointer, so only the arrow shows the label. */
 .auditfiles-diagram .label { opacity: 0; pointer-events: none; transition: opacity .15s, fill .6s; }
-/* Generated rules: the label of each report, and the break of each report arrow. */
+/* Generated rules: the label, the arrow break and the head shimmer delay of each report. */
 .auditfiles-diagram:has(.report.orphaned-files:is(:hover, :focus-visible)) .label.orphaned-files { opacity: 1; }
 .auditfiles-diagram:has(.report.files-not-on-disk:is(:hover, :focus-visible)) .label.files-not-on-disk { opacity: 1; }
 .auditfiles-diagram:has(.report.broken-file-links:is(:hover, :focus-visible)) .label.broken-file-links { opacity: 1; }
@@ -99,6 +113,18 @@
 .auditfiles-diagram .report.unused-media.failing .arrow { stroke-dasharray: 39.2 21.5 100; }
 .auditfiles-diagram .report.missing-media .arrow { stroke-dasharray: 50.0 0 100; }
 .auditfiles-diagram .report.missing-media.failing .arrow { stroke-dasharray: 39.2 21.5 100; }
+.auditfiles-diagram .head.orphaned-files path { animation-delay: 0.33s; }
+.auditfiles-diagram .head.files-not-on-disk path { animation-delay: 0.13s; }
+.auditfiles-diagram .head.broken-file-links path { animation-delay: 0.16s; }
+.auditfiles-diagram .head.unused-files path { animation-delay: 0.59s; }
+.auditfiles-diagram .head.dangling-usage path { animation-delay: 0.39s; }
+.auditfiles-diagram .head.stale-usage path { animation-delay: 0.42s; }
+.auditfiles-diagram .head.untracked-files path { animation-delay: 0.56s; }
+.auditfiles-diagram .head.broken-media path { animation-delay: 0.37s; }
+.auditfiles-diagram .head.files-outside-media path { animation-delay: 0.36s; }
+.auditfiles-diagram .head.shared-media-files path { animation-delay: 0.35s; }
+.auditfiles-diagram .head.unused-media path { animation-delay: 0.37s; }
+.auditfiles-diagram .head.missing-media path { animation-delay: 0.34s; }
 /* End of the generated rules. */
 .auditfiles-diagram .report:hover path:not(.hit), .auditfiles-diagram .report:focus path:not(.hit) { stroke-width: 6; }
 /* The findings counter of a failing report, in the break of the arrow. */
@@ -110,6 +136,11 @@
 /* The diagram tilts toward the pointer, and the side under the pointer is pushed in. auditfiles-file-audit.js sets the
    tilt about each axis, and the tilt eases to the pointer position. */
 .auditfiles-diagram { transform: perspective(1200px) rotateX(var(--auditfiles-tilt-x, 0deg)) rotateY(var(--auditfiles-tilt-y, 0deg)); transition: transform .2s ease-out; }
+/* A spinner shows while any report is pending. */
+.auditfiles-diagram-frame { position: relative; }
+.auditfiles-diagram-frame::after { content: ""; position: absolute; top: 0; right: 0; width: 1.25rem; height: 1.25rem; box-sizing: border-box; border: 2px solid #d0d7de; border-top-color: var(--gin-color-primary, #0969da); border-radius: 50%; opacity: 0; pointer-events: none; transition: opacity .3s; animation: auditfiles-spin .8s linear infinite; }
+.auditfiles-diagram-frame:has(.report.pending)::after { opacity: 1; }
+@keyframes auditfiles-spin { to { transform: rotate(1turn); } }
 /* The description and the diagram stay in view while the panels beside the diagram scroll. The column is sticky below
    the toolbar and the sticky Gin header, when the columns are side by side. The columns are side by side from 38em,
    where system.admin.css floats the columns. */
@@ -117,9 +148,12 @@
   .auditfiles-file-audit > .layout-column:first-child { position: sticky; top: calc(var(--drupal-displace-offset-top, 0px) + var(--gin-height-sticky, 0px) + 1rem); }
 }
 /* With reduced motion, the diagram does not tilt, a label shows and hides without fading, a colour changes without
-   blending, an arrow breaks without splitting, and a count changes without rolling. The rules are important, so the
-   rules override the more specific rules of each state. */
+   blending, an arrow breaks without splitting, a count changes without rolling, a pending arrow does not shimmer,
+   and the spinner turns slowly. The rules are important, so the rules override the more specific rules of each
+   state. */
 @media (prefers-reduced-motion: reduce) {
   .auditfiles-diagram { transform: none; transition: none; }
   .auditfiles-diagram :is(.label, .badge .ring, .report path, .head path, .findings, .digit) { transition: none !important; animation: none !important; }
+  .auditfiles-diagram #auditfiles-loading stop { animation: none; }
+  .auditfiles-diagram-frame::after { animation-duration: 2.4s; }
 }
