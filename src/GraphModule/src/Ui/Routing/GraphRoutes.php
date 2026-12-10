@@ -7,7 +7,9 @@ namespace Drupal\graph\Ui\Routing;
 use Dpi\Graph\Bridge\Drupal as Bridge;
 use Drupal\Core\Config\Entity\ConfigEntityTypeInterface;
 use Drupal\Core\Entity\ContentEntityTypeInterface;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Url;
 use Drupal\graph\Ui\Controller\EntityGraphController;
 use Drupal\graph\Ui\Controller\GraphController;
 use Drupal\graph\Ui\Controller\GraphNeighborhoodController;
@@ -47,14 +49,14 @@ final readonly class GraphRoutes {
     // entity, the `view graph` operation on the entity decides access. For a node without an entity, the permission
     // decides.
     $routes->add('graph.node', new Route(
-      '/admin/graph/{subject}',
-      [
+      path: '/admin/graph/{subject}',
+      defaults: [
         '_controller' => GraphController::class,
         '_title_callback' => GraphController::class . '::nodeTitle',
         PresetConverter::PARAMETER => 'subject',
       ],
-      ['_custom_access' => GraphController::class . '::access'],
-      [
+      requirements: ['_custom_access' => GraphController::class . '::access'],
+      options: [
         '_admin_route' => TRUE,
         'parameters' => [
           'subject' => ['type' => GraphNodeConverter::class],
@@ -68,13 +70,13 @@ final readonly class GraphRoutes {
     // tab. Access needs the `view graph` and `view graph map` operations on the node entity, else the permissions. Not
     // found when the node preset disables the map.
     $routes->add('graph.neighborhood', new Route(
-      '/admin/graph/{id}/neighborhood',
-      [
+      path: '/admin/graph/{id}/neighborhood',
+      defaults: [
         '_controller' => GraphNeighborhoodController::class,
         PresetConverter::PARAMETER => 'id',
       ],
-      ['_custom_access' => GraphNeighborhoodController::class . '::access'],
-      [
+      requirements: ['_custom_access' => GraphNeighborhoodController::class . '::access'],
+      options: [
         '_admin_route' => TRUE,
         'parameters' => [PresetConverter::PARAMETER => ['type' => PresetConverter::class]],
       ],
@@ -82,18 +84,18 @@ final readonly class GraphRoutes {
 
     foreach (self::entityTypes($this->entityTypeManager) as $id => ['path' => $path, 'operation' => $operation]) {
       $routes->add("entity.{$id}.graph", new Route(
-        $path,
-        [
+        path: $path,
+        defaults: [
           '_controller' => EntityGraphController::class,
           '_title_callback' => EntityGraphController::class . '::title',
           GraphRouteEnhancer::ENTITY_TYPE => $id,
           PresetConverter::PARAMETER => $id,
         ],
-        [
-          '_entity_access' => "{$id}.{$operation}",
+        requirements: [
+          ...$id === 'file' ? [] : ['_entity_access' => "{$id}.{$operation}"],
           '_custom_access' => EntityGraphController::class . '::access',
         ],
-        [
+        options: [
           '_admin_route' => TRUE,
           'parameters' => [
             $id => ['type' => 'entity:' . $id],
@@ -104,6 +106,27 @@ final readonly class GraphRoutes {
     }
 
     return $routes;
+  }
+
+  /**
+   * Gets the URL of the Graph route of an entity.
+   *
+   * The route parameters are those of the entity page, such as the `webform` of a webform submission.
+   *
+   * @internal
+   */
+  public static function entityUrl(EntityInterface $entity): Url {
+    $type = $entity->getEntityType();
+    $id = $type->id();
+    $rel = match (TRUE) {
+      $type instanceof ConfigEntityTypeInterface => 'edit-form',
+      $type->hasLinkTemplate('canonical') => 'canonical',
+      $type->hasLinkTemplate('edit-form') => 'edit-form',
+      default => NULL,
+    };
+    $parameters = $rel === NULL ? [] : $entity->toUrl($rel)->getRouteParameters();
+
+    return Url::fromRoute("entity.{$id}.graph", [$id => $entity->id()] + $parameters);
   }
 
   /**

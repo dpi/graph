@@ -86,6 +86,8 @@ final readonly class FileNodes {
    *   The text matches, in addition to the match of the id.
    * @param list<\Dpi\Graph\Filter\Condition> $conditions
    *   The conditions, such as the report filter (ReportQuery::$conditions).
+   * @param list<\Dpi\Graph\Id\NodeId>|null $ids
+   *   The file entity nodes to read, or NULL for every file entity node.
    *
    * @return \Generator<\Dpi\Graph\Bridge\Drupal\Node\DrupalEntityNode, \Dpi\Graph\Props\NodePropsInterface>
    *   The nodes, in no order.
@@ -93,9 +95,10 @@ final readonly class FileNodes {
    * @throws \UnexpectedValueException
    *   When the node factory builds a node that is not a DrupalEntityNode.
    */
-  public function entities(bool $present = TRUE, array $edges = [], array $text = [], array $conditions = []): \Generator {
+  public function entities(bool $present = TRUE, array $edges = [], array $text = [], array $conditions = [], ?array $ids = NULL): \Generator {
     $criteria = new Filter\Criteria\NodeCriteria(
       $present ? [Bridge\Node\DrupalEntityNode::PRESENT => TRUE] : [],
+      ids: $ids,
       conditions: [...($present ? [] : [Filter\Condition::ne(Bridge\Node\DrupalEntityNode::PRESENT, TRUE)]), ...$conditions],
       text: [Filter\TextMatch::startsWith('id', Bridge\Node\DrupalEntityNode::PREFIX . 'file:'), ...$text],
       edges: $edges,

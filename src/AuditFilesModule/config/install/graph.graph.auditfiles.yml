@@ -18,6 +18,7 @@ listeners:
   - linked-file
   - media-embed
   - entity-embed
+  - webform
   - layout-section
   - local-files
   - flysystem-files

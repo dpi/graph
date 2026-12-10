@@ -18,6 +18,7 @@ use Drupal\auditfiles\Report\SharedMediaFiles\Pinto as SharedMediaFilesPinto;
 use Drupal\auditfiles\Report\UnusedMedia\Pinto as UnusedMediaPinto;
 use Drupal\auditfiles\Report\UsedNotManaged\Pinto as UsedNotManagedPinto;
 use Drupal\auditfiles\Report\UsedNotReferenced\Pinto as UsedNotReferencedPinto;
+use Drupal\auditfiles\Report\WebformFiles\Pinto as WebformFilesPinto;
 use Pinto\Attribute\Definition;
 use Pinto\Attribute\ObjectType\Slots;
 use Pinto\List\ObjectListInterface;
@@ -80,6 +81,9 @@ enum AuditFilesList: string implements ObjectListInterface {
 
   #[Definition(DiskFilesPinto\DiskFilesReport::class)]
   case DiskFiles = 'auditfiles_disk_files';
+
+  #[Definition(WebformFilesPinto\WebformFilesReport::class)]
+  case WebformFiles = 'auditfiles_webform_files';
 
   public function templateDirectory(): string {
     return '@auditfiles/templates';

@@ -126,6 +126,14 @@ auditfiles.disk_files:
   requirements:
     _permission: 'administer graph'
 
+auditfiles.webform_files:
+  path: '/admin/reports/file-audit/webform-files'
+  defaults:
+    _controller: '\Drupal\auditfiles\Report\WebformFiles\Controller\WebformFilesController'
+    _title: 'Webform files'
+  requirements:
+    _permission: 'administer graph'
+
 auditfiles.settings:
   path: '/admin/config/media/file-audit'
   defaults:

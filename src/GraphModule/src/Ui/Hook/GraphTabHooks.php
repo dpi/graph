@@ -13,7 +13,6 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
-use Drupal\Core\Url;
 use Drupal\graph\Settings\GraphSettings;
 use Drupal\graph\Ui\GraphTabAccess;
 use Drupal\graph\Ui\Menu\GraphLocalTask;
@@ -48,7 +47,7 @@ final class GraphTabHooks {
       return [];
     }
 
-    $url = Url::fromRoute("entity.{$type}.graph", [$type => $entity->id()]);
+    $url = GraphRoutes::entityUrl($entity);
     $access = $url->access(NULL, TRUE);
     $cacheability->addCacheableDependency($access);
 

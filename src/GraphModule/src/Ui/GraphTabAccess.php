@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace Drupal\graph\Ui;
 
+use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\StreamWrapper\StreamWrapperManager;
+use Drupal\file\FileInterface;
+
 /**
  * Defines who can view the Graph tab and the map of an entity.
  *
@@ -40,6 +46,25 @@ final class GraphTabAccess {
    * The permission also allows viewing the map around a node without an entity, such as a URL or a file on disk.
    */
   public const MAP_PERMISSION = 'view graph map';
+
+  /**
+   * Checks whether a user can view an entity on the Graph tab.
+   *
+   * The check is the `view` operation. A file outside the public file system is also viewable with `download`, such as
+   * a Webform upload.
+   *
+   * @internal
+   */
+  public static function viewEntity(EntityInterface $entity, ?AccountInterface $account = NULL): AccessResultInterface {
+    $view = $entity->access('view', $account, TRUE);
+
+    return match (TRUE) {
+      $view->isAllowed(),
+      !$entity instanceof FileInterface,
+      StreamWrapperManager::getScheme((string) $entity->getFileUri()) === 'public' => $view,
+      default => $view->orIf($entity->access('download', $account, TRUE)),
+    };
+  }
 
   /**
    * Gets the permissions for the Graph tab and the map, in the format of a module permissions.yml.

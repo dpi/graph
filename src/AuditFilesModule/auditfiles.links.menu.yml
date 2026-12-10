@@ -88,6 +88,12 @@ auditfiles.disk_files:
   parent: auditfiles.file_audit
   route_name: auditfiles.disk_files
 
+auditfiles.webform_files:
+  title: 'Webform files'
+  description: 'Every file uploaded with a webform submission, with the webform, who made the submission and the element of the upload.'
+  parent: auditfiles.file_audit
+  route_name: auditfiles.webform_files
+
 auditfiles.settings:
   title: 'File audit'
   description: 'The graph the file audit reports read, and whether the status report has the reports.'

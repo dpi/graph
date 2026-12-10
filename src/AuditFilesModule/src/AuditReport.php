@@ -35,6 +35,7 @@ enum AuditReport: string {
   case FileEntities = 'file-entities';
   case MediaFiles = 'media-files';
   case DiskFiles = 'disk-files';
+  case WebformFiles = 'webform-files';
 
   /**
    * The container parameter of the enabled report keys, in the order of the cases.
@@ -79,7 +80,7 @@ enum AuditReport: string {
    * record.
    */
   public function isCheck(): bool {
-    return !\in_array($this, [self::FileEntities, self::MediaFiles, self::DiskFiles], TRUE);
+    return !\in_array($this, [self::FileEntities, self::MediaFiles, self::DiskFiles, self::WebformFiles], TRUE);
   }
 
   /**
@@ -93,7 +94,7 @@ enum AuditReport: string {
       self::OrphanedFiles, self::DiskFiles => 'disk',
       self::UnusedFiles, self::FilesOutsideMedia, self::FileEntities => 'file-entity',
       self::DanglingUsage, self::StaleUsage => 'usage',
-      self::BrokenFileLinks, self::UntrackedFiles, self::MissingMedia => 'references',
+      self::BrokenFileLinks, self::UntrackedFiles, self::MissingMedia, self::WebformFiles => 'references',
       self::BrokenMedia, self::UnusedMedia, self::SharedMediaFiles, self::MediaFiles => 'media',
     };
   }
@@ -129,6 +130,7 @@ enum AuditReport: string {
       self::FileEntities => Reports\FileEntities\FileEntities::class,
       self::MediaFiles => Reports\MediaFiles\MediaFiles::class,
       self::DiskFiles => Reports\DiskFiles\DiskFiles::class,
+      self::WebformFiles => Reports\WebformFiles\WebformFiles::class,
     };
   }
 
@@ -154,6 +156,7 @@ enum AuditReport: string {
       self::FileEntities => Reports\FileEntities\Controller\FileEntitiesController::class,
       self::MediaFiles => Reports\MediaFiles\Controller\MediaFilesController::class,
       self::DiskFiles => Reports\DiskFiles\Controller\DiskFilesController::class,
+      self::WebformFiles => Reports\WebformFiles\Controller\WebformFilesController::class,
     };
   }
 
@@ -189,6 +192,7 @@ enum AuditReport: string {
       self::FileEntities => new TranslatableMarkup('File entities'),
       self::MediaFiles => new TranslatableMarkup('Media files'),
       self::DiskFiles => new TranslatableMarkup('Files on disk'),
+      self::WebformFiles => new TranslatableMarkup('Webform files'),
     };
   }
 
@@ -211,6 +215,7 @@ enum AuditReport: string {
       self::FileEntities => new TranslatableMarkup('Every file entity.'),
       self::MediaFiles => new TranslatableMarkup('Every self-hosted media item: media of a file the site stores, not remote media such as a YouTube video.'),
       self::DiskFiles => new TranslatableMarkup('Every file on disk or in Flysystem, or the files of one directory.'),
+      self::WebformFiles => new TranslatableMarkup('Every file uploaded with a webform submission, with the webform, who made the submission and the element of the upload.'),
     };
   }
 

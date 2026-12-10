@@ -20,6 +20,7 @@ install:
   - entity_embed
   - dynamic_entity_reference
   - webform
+  - webform_ui
   - menu_ui
   - menu_link_content
   - help

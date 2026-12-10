@@ -83,11 +83,12 @@ final class GraphTabAccessTest extends GraphTabTestBase {
   /**
    * Tests that the Graph routes check the operation and access to the entity.
    *
-   * Access to the entity is viewing the entity, or editing a config entity.
+   * Access to the entity is viewing the entity, or editing a config entity. The controller checks access to a file
+   * (GraphTabAccess::viewEntity()), so the file route has no entity access requirement.
    */
   public function testRoutes(): void {
     $routes = $this->container->get('router.route_provider');
-    foreach (['node' => 'node.view', 'media' => 'media.view', 'file' => 'file.view', 'paragraph' => 'paragraph.view', 'node_type' => 'node_type.update'] as $type => $entityAccess) {
+    foreach (['node' => 'node.view', 'media' => 'media.view', 'file' => NULL, 'paragraph' => 'paragraph.view', 'node_type' => 'node_type.update'] as $type => $entityAccess) {
       $route = $routes->getRouteByName("entity.{$type}.graph");
       self::assertFalse($route->hasRequirement('_permission'), $type);
       self::assertSame($entityAccess, $route->getRequirement('_entity_access'), $type);

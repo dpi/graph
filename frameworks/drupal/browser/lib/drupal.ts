@@ -508,4 +508,39 @@ export class Drupal {
     await page.getByRole('button', { name: 'Save', exact: true }).locator('visible=true').first().click();
     await this.expectStatus(`Saved the ${label} Workflow.`);
   }
+
+  // ---------------------------------------------------------------- webforms
+
+  /** Adds a webform without elements, from "Add webform" on the Webforms page. Returns the machine name. */
+  async addWebform(title: string): Promise<string> {
+    const page = this.page;
+    await page.goto('/admin/structure/webform/add');
+    await page.getByRole('textbox', { name: named('Title') }).fill(title);
+    await this.waitForMachineName();
+    await page.getByRole('button', { name: 'Save', exact: true }).locator('visible=true').first().click();
+    // Saving opens the Build page of the webform, /admin/structure/webform/manage/{id}.
+    const build = /\/admin\/structure\/webform\/manage\/(\w+)$/;
+    await expect(page).toHaveURL(build);
+    await this.expectNoErrors();
+    return build.exec(new URL(page.url()).pathname)![1];
+  }
+
+  /**
+   * Adds an element to a webform, from the form of the element type, such as `textfield` or `webform_document_file`.
+   *
+   * With `unlimited`, the element accepts any number of values.
+   */
+  async addWebformElement(webform: string, type: string, title: string, options: { unlimited?: boolean } = {}) {
+    const page = this.page;
+    await page.goto(`/admin/structure/webform/manage/${webform}/element/add/${type}`);
+    // The help tooltip beside the label is part of the accessible name ("Title Title *"), so the field is found by name.
+    await page.locator('input[name="properties[title]"]').fill(title);
+    await this.waitForMachineName();
+    if (options.unlimited) {
+      await page.getByRole('combobox', { name: 'Allowed number of values' }).selectOption({ label: 'Unlimited' });
+    }
+    await page.getByRole('button', { name: 'Save', exact: true }).locator('visible=true').first().click();
+    // Webform shows the message in markup of its own, without the Status message landmark.
+    await expect(page.locator('[data-drupal-messages]')).toContainText(`${title} has been created.`);
+  }
 }
