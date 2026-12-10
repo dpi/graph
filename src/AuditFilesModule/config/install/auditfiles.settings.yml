@@ -3,6 +3,7 @@ items-per-page: 50
 graph: auditfiles
 reports:
   orphaned-files: null
+  files-not-on-disk: null
   broken-file-links: null
   unused-files: null
   dangling-usage: null

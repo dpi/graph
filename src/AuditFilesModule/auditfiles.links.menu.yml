@@ -10,6 +10,12 @@ auditfiles.orphaned_files:
   parent: auditfiles.file_audit
   route_name: auditfiles.orphaned_files
 
+auditfiles.files_not_on_disk:
+  title: 'Files not on disk'
+  description: 'File entities whose file is not on disk or in Flysystem.'
+  parent: auditfiles.file_audit
+  route_name: auditfiles.files_not_on_disk
+
 auditfiles.broken_file_links:
   title: 'Broken file links'
   description: 'Links in content to files that are not on disk or in Flysystem.'

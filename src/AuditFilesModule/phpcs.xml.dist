@@ -12,6 +12,7 @@
         <element value="Drupal\auditfiles\Report\BrokenMedia\Pinto as BrokenMediaPinto"/>
         <element value="Drupal\auditfiles\Report\DiskFiles\Pinto as DiskFilesPinto"/>
         <element value="Drupal\auditfiles\Report\FileEntities\Pinto as FileEntitiesPinto"/>
+        <element value="Drupal\auditfiles\Report\FilesNotOnDisk\Pinto as FilesNotOnDiskPinto"/>
         <element value="Drupal\auditfiles\Report\FilesOutsideMedia\Pinto as FilesOutsideMediaPinto"/>
         <element value="Drupal\auditfiles\Report\ManagedNotUsed\Pinto as ManagedNotUsedPinto"/>
         <element value="Drupal\auditfiles\Report\MediaFiles\Pinto as MediaFilesPinto"/>

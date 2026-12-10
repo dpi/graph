@@ -32,7 +32,7 @@ final class FileAudit implements RefinableCacheableDependencyInterface {
    *   every file on disk and every media item of a file. An empty array when the menu has no listing link.
    * @param array<string, string> $urls
    *   The URLs of the enabled check pages, keyed by check, for the diagram arrows. The checks are orphaned-files,
-   *   broken-file-links, unused-files, dangling-usage, stale-usage, untracked-files, broken-media, unused-media,
+   *   files-not-on-disk, broken-file-links, unused-files, dangling-usage, stale-usage, untracked-files, broken-media, unused-media,
    *   files-outside-media, shared-media-files and missing-media. A disabled check has no arrow.
    * @param array<string, string> $recordUrls
    *   The URLs of the enabled listing pages, keyed by record, for the record badges. Only `disk` (Files on disk),

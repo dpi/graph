@@ -158,6 +158,10 @@ final class FileUsageSourceTest extends BrowserTestBase {
     $this->assertSession()->elementAttributeContains('xpath', '//a[contains(@class, "button")][text() = "Edit graph"]', 'href', '/admin/config/graph/graphs/auditfiles');
     // The diagram arrows link to the reports.
     $this->assertSession()->elementAttributeContains('xpath', '//a[contains(@class, "report")][title = "Unused files"]', 'href', self::UNUSED_FILES);
+    // The disk and the file entities have a pair of arrows, one each way.
+    foreach (['Orphaned files' => 'orphaned-files', 'Files not on disk' => 'files-not-on-disk'] as $title => $path) {
+      $this->assertSession()->elementAttributeContains('xpath', \sprintf('//a[contains(@class, "report")][title = "%s"]', $title), 'href', '/admin/reports/file-audit/' . $path);
+    }
     // The arrows of the self-hosted media reports. The media record is in the centre of the diagram.
     foreach (['Broken media' => 'broken-media', 'Unused media' => 'unused-media', 'Files outside media' => 'files-outside-media', 'Shared media files' => 'shared-media-files', 'Missing media' => 'missing-media'] as $title => $path) {
       $this->assertSession()->elementAttributeContains('xpath', \sprintf('//a[contains(@class, "report")][title = "%s"]', $title), 'href', '/admin/reports/file-audit/' . $path);

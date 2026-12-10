@@ -47,6 +47,7 @@ services:
   Drupal\auditfiles\Routing\AuditReportRoutes: ~
 
   Drupal\auditfiles\Report\OrphanedFiles\OrphanedFiles: ~
+  Drupal\auditfiles\Report\FilesNotOnDisk\FilesNotOnDisk: ~
   Drupal\auditfiles\Report\MissingFiles\MissingFiles: ~
   Drupal\auditfiles\Report\ManagedNotUsed\ManagedNotUsed: ~
   Drupal\auditfiles\Report\UsedNotManaged\UsedNotManaged: ~
@@ -67,6 +68,7 @@ services:
       $graph: '@auditfiles.graph_store'
 
   Drupal\auditfiles\Report\OrphanedFiles\Controller\OrphanedFilesController: ~
+  Drupal\auditfiles\Report\FilesNotOnDisk\Controller\FilesNotOnDiskController: ~
   Drupal\auditfiles\Report\MissingFiles\Controller\MissingFilesController: ~
   Drupal\auditfiles\Report\ManagedNotUsed\Controller\ManagedNotUsedController: ~
   Drupal\auditfiles\Report\UsedNotManaged\Controller\UsedNotManagedController: ~

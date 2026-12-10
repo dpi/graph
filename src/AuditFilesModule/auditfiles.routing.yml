@@ -22,6 +22,14 @@ auditfiles.orphaned_files:
   requirements:
     _permission: 'access file audit reports'
 
+auditfiles.files_not_on_disk:
+  path: '/admin/reports/file-audit/files-not-on-disk'
+  defaults:
+    _controller: '\Drupal\auditfiles\Report\FilesNotOnDisk\Controller\FilesNotOnDiskController'
+    _title: 'Files not on disk'
+  requirements:
+    _permission: 'access file audit reports'
+
 auditfiles.broken_file_links:
   path: '/admin/reports/file-audit/broken-file-links'
   defaults:
