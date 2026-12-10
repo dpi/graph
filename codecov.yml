@@ -1,0 +1,16 @@
+# The reports come from the Docker container, where the repository is at /app.
+fixes:
+  - "/app/::"
+
+coverage:
+  status:
+    project:
+      default:
+        informational: true
+    patch:
+      default:
+        informational: true
+
+comment:
+  layout: "condensed_header, diff, files"
+  require_changes: true

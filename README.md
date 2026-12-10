@@ -1,5 +1,7 @@
 # dpi/graph
 
+[![codecov](https://codecov.io/gh/dpi/graph/graph/badge.svg?branch=main)](https://codecov.io/gh/dpi/graph)
+
 ## License
 
 Various parts of this monorepo are licensed differently.

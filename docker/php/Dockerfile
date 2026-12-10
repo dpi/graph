@@ -39,6 +39,17 @@ RUN [ "$PHP_VERSION" = 8.6 ] || { apt-get update -qq && apt-get install -y -qq -
  && rm -rf /tmp/liblbug /var/lib/apt/lists/* \
  && php -m | grep -qx ladybug; }
 
+# turbocov, the coverage driver, built to register as pcov: PHPUnit 11 knows only the PCOV and Xdebug drivers, and
+# picks its PCOV driver by the extension name. The ini sits outside conf.d, so tests run without it: test-all.sh adds
+# the directory to PHP_INI_SCAN_DIR when COVERAGE is set.
+ARG TURBOCOV_VERSION=0.1.3
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends $PHPIZE_DEPS \
+ && pie install "shipmonk/turbocov:${TURBOCOV_VERSION}" --enable-turbocov-impersonate-pcov --skip-enable-extension \
+ && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /usr/local/etc/php/coverage.d \
+ && printf 'extension=turbocov\npcov.directory=/app/src\n' > /usr/local/etc/php/coverage.d/turbocov.ini \
+ && PHP_INI_SCAN_DIR=/usr/local/etc/php/coverage.d php --ri pcov | grep -q 'Registered as => pcov'
+
 RUN printf 'memory_limit=1G\napc.enable_cli=1\napc.shm_size=256M\n' > /usr/local/etc/php/conf.d/zz-app.ini
 
 COPY docker/php/entrypoint.sh /usr/local/bin/entrypoint.sh
