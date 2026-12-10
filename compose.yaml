@@ -31,6 +31,7 @@ services:
       VALKEY_CLUSTER_TEST_SEED: "valkey-cluster:7000"   # only in here: the cluster announces its container address
       YOUTRACKDB_URL: "youtrackdb://root:secret@youtrackdb:8182/graph"
       YOUTRACKDB_TEST_URL: "${YOUTRACKDB_TEST_URL-youtrackdb://root:secret@youtrackdb:8182/contract_test}"   # empty: no server
+      COVERAGE: "${COVERAGE-}"   # set: docker/test-all.sh collects coverage with turbocov
     depends_on:
       mariadb: { condition: service_healthy }
       postgres: { condition: service_healthy }

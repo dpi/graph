@@ -15,6 +15,7 @@ on:
       - 'tally.php'
       - 'compose.yaml'
       - 'docker/**'
+      - 'codecov.yml'
       - '.github/workflows/graph.yml'
   pull_request:
     paths: *paths
@@ -30,6 +31,8 @@ jobs:
         php: ['8.5', '8.6']
     env:
       PHP_VERSION: ${{ matrix.php }}
+      # Coverage from one PHP version is enough: compose.yaml passes it to docker/test-all.sh.
+      COVERAGE: ${{ matrix.php == '8.5' && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
       - run: docker compose up -d --build --wait
@@ -60,6 +63,14 @@ jobs:
       - name: YouTrackDB
         if: ${{ !cancelled() }}
         run: docker compose exec -T php docker/test-all.sh youtrackdb
+      - name: Upload coverage to Codecov
+        if: ${{ !cancelled() && env.COVERAGE }}
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          disable_search: true
+          # One Clover report for each backend step: docker/test-all.sh names them after the backend.
+          files: var/coverage/common.xml,var/coverage/sqlite.xml,var/coverage/ladybug.xml,var/coverage/mariadb.xml,var/coverage/postgres.xml,var/coverage/falkordb.xml,var/coverage/neo4j.xml,var/coverage/valkey.xml,var/coverage/youtrackdb.xml
 
   static:
     name: phpstan and php-cs-fixer

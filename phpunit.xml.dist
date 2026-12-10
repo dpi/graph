@@ -41,8 +41,11 @@
             <directory>src</directory>
         </include>
         <exclude>
-            <directory>src/*/Tests</directory>
-            <directory>src/*/*/Tests</directory>
+            <!-- Named, not src/*/Tests: on a case-insensitive file system that also matches the modules' tests/ -->
+            <directory>src/Core/Tests</directory>
+            <directory>src/Console/Tests</directory>
+            <directory>src/DependencyInjection/Tests</directory>
+            <directory>src/Bundle/GraphBundle/Tests</directory>
             <directory>src/Core/Adapter/Bridge/*/Tests</directory>
             <directory>src/Bridge/Drupal</directory>
             <directory>src/GraphModule</directory>
