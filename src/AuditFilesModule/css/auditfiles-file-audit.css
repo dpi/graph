@@ -25,8 +25,7 @@
 .auditfiles-diagram .title { fill: var(--fg); font-size: 17px; font-weight: 600; }
 .auditfiles-diagram .sub { fill: var(--muted); font-size: 13px; }
 /* The media in the diagram is self-hosted media, of a file that the site stores, never remote media. The "self-hosted"
-   text is in the media colour, and the media circle has no border. */
-.auditfiles-diagram .record.media > circle { stroke: none; }
+   text is in the media colour. */
 .auditfiles-diagram .emphasis { fill: var(--colour); font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .auditfiles-diagram .report path { fill: none; stroke-width: 4; stroke-linecap: butt; }
 .auditfiles-diagram .report path.break { stroke-width: 3; }
