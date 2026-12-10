@@ -56,7 +56,7 @@ final class ReferencedNotUsedTest extends FileUsageReportTestBase {
     $export = $this->referencedNotUsed()->filtered()->export();
     self::assertSame([['File ID', 'File', 'URI', 'Used by'], [(string) $leaflet->id(), (string) $leaflet->getFilename(), 'public://leaflet.pdf', 'Leaflet page']], [$export->header(), ...$export->rows()]);
 
-    self::assertSame('administer graph', $this->container->get('router.route_provider')->getRouteByName('auditfiles.untracked_files')->getRequirement('_permission'));
+    self::assertSame('access file audit reports', $this->container->get('router.route_provider')->getRouteByName('auditfiles.untracked_files')->getRequirement('_permission'));
     $page = $this->referencedNotUsed()();
     $cache = $page['#cache'] ?? NULL;
     self::assertIsArray($cache);

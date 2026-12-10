@@ -94,7 +94,7 @@ abstract class MediaReportTestBase extends KernelTestBase {
     // services.
     $this->enableFeatures();
     // Graph administrators can view the referrers of a file.
-    $this->setUpCurrentUser(permissions: ['administer graph', 'access content']);
+    $this->setUpCurrentUser(permissions: ['access file audit reports', 'access content']);
 
     $this->createMediaType('file', ['id' => 'document']);
     $this->createMediaType('image', ['id' => 'image']);

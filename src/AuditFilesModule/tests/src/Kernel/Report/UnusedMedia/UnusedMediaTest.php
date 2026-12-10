@@ -42,7 +42,7 @@ final class UnusedMediaTest extends MediaReportTestBase {
     self::assertSame(1, $this->unusedMedia()->entries($props('type: media, bundle: image'))->total());
     self::assertSame(0, $this->unusedMedia()->entries($props('bundle: document'))->total());
 
-    self::assertSame('administer graph', $this->container->get('router.route_provider')->getRouteByName('auditfiles.unused_media')->getRequirement('_permission'));
+    self::assertSame('access file audit reports', $this->container->get('router.route_provider')->getRouteByName('auditfiles.unused_media')->getRequirement('_permission'));
   }
 
   /**

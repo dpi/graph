@@ -1,0 +1,9 @@
+administer auditfiles:
+  title: 'Administer the file audit'
+  description: 'Choose the audited graph, whether the status report has the reports, and which reports are enabled.'
+  restrict access: true
+
+access file audit reports:
+  title: 'Access the file audit reports'
+  description: 'View and export the file audit reports. The reports list files, media and webform uploads the user may not have access to otherwise.'
+  restrict access: true

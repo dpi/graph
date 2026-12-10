@@ -43,7 +43,7 @@ final class ManagedNotUsedTest extends FileUsageReportTestBase {
     $export = $this->managedNotUsed()->filtered()->export();
     self::assertSame([['File ID', 'File', 'URI'], [(string) $unused->id(), (string) $unused->getFilename(), 'public://stray.pdf']], [$export->header(), ...$export->rows()]);
 
-    self::assertSame('administer graph', $this->container->get('router.route_provider')->getRouteByName('auditfiles.unused_files')->getRequirement('_permission'));
+    self::assertSame('access file audit reports', $this->container->get('router.route_provider')->getRouteByName('auditfiles.unused_files')->getRequirement('_permission'));
     $page = $this->managedNotUsed()();
     $cache = $page['#cache'] ?? NULL;
     self::assertIsArray($cache);

@@ -130,7 +130,7 @@ abstract class FileUsageReportTestBase extends KernelTestBase {
    * no file entity has, and content references a file without usage.
    */
   final protected function createPageSite(): void {
-    $this->createReferences(['administer graph']);
+    $this->createReferences(['access file audit reports']);
     // Saving the graph invalidates the container, which is built with the audited graph.
     $this->createSiteGraph();
     $this->container->get('kernel')->rebuildContainer();

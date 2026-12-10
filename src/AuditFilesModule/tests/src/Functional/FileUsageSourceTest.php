@@ -63,7 +63,7 @@ final class FileUsageSourceTest extends BrowserTestBase {
    * is rebuilt, the reports list the files.
    */
   public function testGraphForm(): void {
-    $this->drupalLogin($this->drupalCreateUser(['administer graph', 'access site reports']));
+    $this->drupalLogin($this->drupalCreateUser(['administer graph', 'administer auditfiles', 'access file audit reports', 'access site reports']));
     $assert = $this->assertSession();
 
     // The module installs a graph, which is the audited graph. The test audits the site graph instead.
@@ -112,19 +112,41 @@ final class FileUsageSourceTest extends BrowserTestBase {
   }
 
   /**
-   * Tests that only graph administrators can view the reports.
+   * Tests that the reports and the settings each need a permission of their own.
    *
    * The reports are in the File audit menu, under Reports.
    */
   public function testAccess(): void {
-    $this->drupalLogin($this->drupalCreateUser(['access site reports']));
-    foreach (['/admin/reports/file-audit', '/admin/reports/file-audit/diagram', self::UNUSED_FILES, self::DANGLING_USAGE] as $report) {
-      $this->drupalGet($report);
+    $reports = ['/admin/reports/file-audit', '/admin/reports/file-audit/diagram', self::UNUSED_FILES, self::DANGLING_USAGE];
+    $this->drupalLogin($this->drupalCreateUser(['access site reports', 'administer graph']));
+    foreach ([...$reports, self::SETTINGS] as $path) {
+      $this->drupalGet($path);
       $this->assertSession()->statusCodeEquals(403);
     }
 
+    // Administering the file audit is not access to the reports.
+    $this->drupalLogin($this->drupalCreateUser(['access site reports', 'administer auditfiles']));
+    $this->drupalGet(self::SETTINGS);
+    $this->assertSession()->statusCodeEquals(200);
+    foreach ($reports as $path) {
+      $this->drupalGet($path);
+      $this->assertSession()->statusCodeEquals(403);
+    }
+
+    // Access to the reports is not access to the settings. The File audit page has no Configure action.
     $this->drupalPlaceBlock('local_actions_block');
-    $this->drupalLogin($this->drupalCreateUser(['administer graph', 'access site reports']));
+    $this->drupalLogin($this->drupalCreateUser(['access site reports', 'access file audit reports']));
+    foreach (['/admin/reports/file-audit', '/admin/reports/file-audit/diagram'] as $path) {
+      $this->drupalGet($path);
+      $this->assertSession()->statusCodeEquals(200);
+    }
+    $this->drupalGet(self::SETTINGS);
+    $this->assertSession()->statusCodeEquals(403);
+    $this->drupalGet('/admin/reports/file-audit');
+    $this->assertSession()->linkNotExists('Configure');
+    $this->assertSession()->linkNotExists('Edit graph');
+
+    $this->drupalLogin($this->drupalCreateUser(['access site reports', 'access file audit reports', 'administer auditfiles', 'administer graph']));
     $this->drupalGet('/admin/reports');
     $this->assertSession()->linkExists('File audit');
     $this->clickLink('File audit');

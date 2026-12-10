@@ -74,7 +74,7 @@ final class BrokenMediaTest extends MediaReportTestBase {
     self::assertSame(1, $this->brokenMedia()->entries($props('bundle: image'))->total());
     self::assertSame(2, $this->brokenMedia()->entries($props('bundle: image, bundle: document'))->total());
 
-    self::assertSame('administer graph', $this->container->get('router.route_provider')->getRouteByName('auditfiles.broken_media')->getRequirement('_permission'));
+    self::assertSame('access file audit reports', $this->container->get('router.route_provider')->getRouteByName('auditfiles.broken_media')->getRequirement('_permission'));
   }
 
   /**

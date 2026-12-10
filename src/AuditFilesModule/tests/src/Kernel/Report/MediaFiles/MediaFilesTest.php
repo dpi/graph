@@ -138,7 +138,7 @@ final class MediaFilesTest extends KernelTestBase {
     self::assertSame(['Hero'], \array_map(static fn ($entry): string => $entry->label, $entries->entries()));
     self::assertSame([['Media'], ['Hero']], self::exported($this->mediaFiles()->export(new Reports\ReportQuery('hER')), [1]));
 
-    self::assertSame('administer graph', $this->container->get('router.route_provider')->getRouteByName('auditfiles.media_files')->getRequirement('_permission'));
+    self::assertSame('access file audit reports', $this->container->get('router.route_provider')->getRouteByName('auditfiles.media_files')->getRequirement('_permission'));
   }
 
   /**
@@ -153,7 +153,7 @@ final class MediaFilesTest extends KernelTestBase {
     $this->build(['file', 'media']);
     $this->container->set(AuditedGraph::STORE, $this->graph);
     $this->container->set(GraphStoreInterface::class, $this->graph);
-    $this->setUpCurrentUser(permissions: ['administer graph']);
+    $this->setUpCurrentUser(permissions: ['access file audit reports']);
     self::assertTrue($this->mediaFiles()->available());
 
     $path = '/admin/reports/file-audit/media-files';

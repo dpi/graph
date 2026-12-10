@@ -70,7 +70,7 @@ final class FileEntitiesTest extends FileReportTestBase {
       ['1', 'brochure.pdf', 'public://brochure.pdf'],
       ['2', 'gone.pdf', 'public://gone.pdf'],
     ], self::exported($controller->filtered()->export()));
-    self::assertSame('administer graph', $this->container->get('router.route_provider')->getRouteByName('auditfiles.file_entities')->getRequirement('_permission'));
+    self::assertSame('access file audit reports', $this->container->get('router.route_provider')->getRouteByName('auditfiles.file_entities')->getRequirement('_permission'));
   }
 
   /**

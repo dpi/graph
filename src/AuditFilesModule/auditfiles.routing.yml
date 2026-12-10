@@ -4,7 +4,7 @@ auditfiles.file_audit:
     _controller: '\Drupal\auditfiles\Controller\FileAuditController'
     _title: 'File audit'
   requirements:
-    _permission: 'administer graph'
+    _permission: 'access file audit reports'
 
 # The File audit diagram data as JSON.
 auditfiles.file_audit_diagram:
@@ -12,7 +12,7 @@ auditfiles.file_audit_diagram:
   defaults:
     _controller: '\Drupal\auditfiles\Controller\FileAuditDiagramController'
   requirements:
-    _permission: 'administer graph'
+    _permission: 'access file audit reports'
 
 auditfiles.orphaned_files:
   path: '/admin/reports/file-audit/orphaned-files'
@@ -20,7 +20,7 @@ auditfiles.orphaned_files:
     _controller: '\Drupal\auditfiles\Report\OrphanedFiles\Controller\OrphanedFilesController'
     _title: 'Orphaned files'
   requirements:
-    _permission: 'administer graph'
+    _permission: 'access file audit reports'
 
 auditfiles.broken_file_links:
   path: '/admin/reports/file-audit/broken-file-links'
@@ -28,7 +28,7 @@ auditfiles.broken_file_links:
     _controller: '\Drupal\auditfiles\Report\MissingFiles\Controller\MissingFilesController'
     _title: 'Broken file links'
   requirements:
-    _permission: 'administer graph'
+    _permission: 'access file audit reports'
 
 auditfiles.unused_files:
   path: '/admin/reports/file-audit/unused-files'
@@ -36,7 +36,7 @@ auditfiles.unused_files:
     _controller: '\Drupal\auditfiles\Report\ManagedNotUsed\Controller\ManagedNotUsedController'
     _title: 'Unused files'
   requirements:
-    _permission: 'administer graph'
+    _permission: 'access file audit reports'
 
 auditfiles.dangling_usage:
   path: '/admin/reports/file-audit/dangling-usage'
@@ -44,7 +44,7 @@ auditfiles.dangling_usage:
     _controller: '\Drupal\auditfiles\Report\UsedNotManaged\Controller\UsedNotManagedController'
     _title: 'Dangling usage'
   requirements:
-    _permission: 'administer graph'
+    _permission: 'access file audit reports'
 
 auditfiles.stale_usage:
   path: '/admin/reports/file-audit/stale-usage'
@@ -52,7 +52,7 @@ auditfiles.stale_usage:
     _controller: '\Drupal\auditfiles\Report\UsedNotReferenced\Controller\UsedNotReferencedController'
     _title: 'Stale usage'
   requirements:
-    _permission: 'administer graph'
+    _permission: 'access file audit reports'
 
 auditfiles.untracked_files:
   path: '/admin/reports/file-audit/untracked-files'
@@ -60,7 +60,7 @@ auditfiles.untracked_files:
     _controller: '\Drupal\auditfiles\Report\ReferencedNotUsed\Controller\ReferencedNotUsedController'
     _title: 'Untracked files'
   requirements:
-    _permission: 'administer graph'
+    _permission: 'access file audit reports'
 
 auditfiles.broken_media:
   path: '/admin/reports/file-audit/broken-media'
@@ -68,7 +68,7 @@ auditfiles.broken_media:
     _controller: '\Drupal\auditfiles\Report\BrokenMedia\Controller\BrokenMediaController'
     _title: 'Broken media'
   requirements:
-    _permission: 'administer graph'
+    _permission: 'access file audit reports'
 
 auditfiles.unused_media:
   path: '/admin/reports/file-audit/unused-media'
@@ -76,7 +76,7 @@ auditfiles.unused_media:
     _controller: '\Drupal\auditfiles\Report\UnusedMedia\Controller\UnusedMediaController'
     _title: 'Unused media'
   requirements:
-    _permission: 'administer graph'
+    _permission: 'access file audit reports'
 
 auditfiles.files_outside_media:
   path: '/admin/reports/file-audit/files-outside-media'
@@ -84,7 +84,7 @@ auditfiles.files_outside_media:
     _controller: '\Drupal\auditfiles\Report\FilesOutsideMedia\Controller\FilesOutsideMediaController'
     _title: 'Files outside media'
   requirements:
-    _permission: 'administer graph'
+    _permission: 'access file audit reports'
 
 auditfiles.shared_media_files:
   path: '/admin/reports/file-audit/shared-media-files'
@@ -92,7 +92,7 @@ auditfiles.shared_media_files:
     _controller: '\Drupal\auditfiles\Report\SharedMediaFiles\Controller\SharedMediaFilesController'
     _title: 'Shared media files'
   requirements:
-    _permission: 'administer graph'
+    _permission: 'access file audit reports'
 
 auditfiles.missing_media:
   path: '/admin/reports/file-audit/missing-media'
@@ -100,7 +100,7 @@ auditfiles.missing_media:
     _controller: '\Drupal\auditfiles\Report\MissingMedia\Controller\MissingMediaController'
     _title: 'Missing media'
   requirements:
-    _permission: 'administer graph'
+    _permission: 'access file audit reports'
 
 auditfiles.file_entities:
   path: '/admin/reports/file-audit/file-entities'
@@ -108,7 +108,7 @@ auditfiles.file_entities:
     _controller: '\Drupal\auditfiles\Report\FileEntities\Controller\FileEntitiesController'
     _title: 'File entities'
   requirements:
-    _permission: 'administer graph'
+    _permission: 'access file audit reports'
 
 auditfiles.media_files:
   path: '/admin/reports/file-audit/media-files'
@@ -116,7 +116,7 @@ auditfiles.media_files:
     _controller: '\Drupal\auditfiles\Report\MediaFiles\Controller\MediaFilesController'
     _title: 'Media files'
   requirements:
-    _permission: 'administer graph'
+    _permission: 'access file audit reports'
 
 auditfiles.disk_files:
   path: '/admin/reports/file-audit/files'
@@ -124,7 +124,7 @@ auditfiles.disk_files:
     _controller: '\Drupal\auditfiles\Report\DiskFiles\Controller\DiskFilesController'
     _title: 'Files on disk'
   requirements:
-    _permission: 'administer graph'
+    _permission: 'access file audit reports'
 
 auditfiles.webform_files:
   path: '/admin/reports/file-audit/webform-files'
@@ -132,7 +132,7 @@ auditfiles.webform_files:
     _controller: '\Drupal\auditfiles\Report\WebformFiles\Controller\WebformFilesController'
     _title: 'Webform files'
   requirements:
-    _permission: 'administer graph'
+    _permission: 'access file audit reports'
 
 auditfiles.settings:
   path: '/admin/config/media/file-audit'
@@ -140,4 +140,4 @@ auditfiles.settings:
     _form: '\Drupal\auditfiles\Form\AuditfilesSettingsForm'
     _title: 'File audit settings'
   requirements:
-    _permission: 'administer graph'
+    _permission: 'administer auditfiles'

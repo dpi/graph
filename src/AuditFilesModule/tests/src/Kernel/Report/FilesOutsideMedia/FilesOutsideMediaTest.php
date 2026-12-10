@@ -40,7 +40,7 @@ final class FilesOutsideMediaTest extends MediaReportTestBase {
     // The filter matches the file `uri`.
     self::assertSame(1, $this->filesOutsideMedia()->entries(new Reports\ReportQuery('programme'))->total());
 
-    self::assertSame('administer graph', $this->container->get('router.route_provider')->getRouteByName('auditfiles.files_outside_media')->getRequirement('_permission'));
+    self::assertSame('access file audit reports', $this->container->get('router.route_provider')->getRouteByName('auditfiles.files_outside_media')->getRequirement('_permission'));
   }
 
   /**

@@ -81,7 +81,7 @@ final class WebformFilesTest extends FileUsageReportTestBase {
     // The filter matches the `uri`.
     self::assertSame(1, $controller->filtered()->entries(new Reports\ReportQuery(search: 'letter'))->total());
 
-    self::assertSame('administer graph', $this->container->get('router.route_provider')->getRouteByName('auditfiles.webform_files')->getRequirement('_permission'));
+    self::assertSame('access file audit reports', $this->container->get('router.route_provider')->getRouteByName('auditfiles.webform_files')->getRequirement('_permission'));
   }
 
   /**

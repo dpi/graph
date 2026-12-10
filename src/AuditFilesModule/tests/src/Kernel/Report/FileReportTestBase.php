@@ -109,7 +109,7 @@ abstract class FileReportTestBase extends KernelTestBase {
     $this->build(['file', 'node']);
     $this->container->set(AuditedGraph::STORE, $this->graph);
     $this->container->set(GraphStoreInterface::class, $this->graph);
-    $this->setUpCurrentUser(permissions: ['administer graph', 'access content']);
+    $this->setUpCurrentUser(permissions: ['access file audit reports', 'access content']);
   }
 
   /**
