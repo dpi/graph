@@ -43,7 +43,7 @@ final class UsedNotManagedTest extends FileUsageReportTestBase {
     $export = $this->usedNotManaged()->filtered()->export();
     self::assertSame([['File ID'], [self::UNMANAGED]], [$export->header(), ...$export->rows()]);
 
-    self::assertSame('administer graph', $this->container->get('router.route_provider')->getRouteByName('auditfiles.dangling_usage')->getRequirement('_permission'));
+    self::assertSame('access file audit reports', $this->container->get('router.route_provider')->getRouteByName('auditfiles.dangling_usage')->getRequirement('_permission'));
   }
 
   /**

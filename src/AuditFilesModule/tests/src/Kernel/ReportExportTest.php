@@ -114,7 +114,7 @@ final class ReportExportTest extends KernelTestBase {
     // Enabling features rebuilds the container, so the features are enabled before the test builds graphs or sets
     // services.
     $this->enableFeatures();
-    $this->setUpCurrentUser(permissions: ['administer graph']);
+    $this->setUpCurrentUser(permissions: ['access file audit reports']);
   }
 
   /**
@@ -137,7 +137,7 @@ final class ReportExportTest extends KernelTestBase {
       $export = $routes->getRouteByName($name . Export\ExportRoutes::ROUTE_SUFFIX);
       self::assertSame($page->getPath() . '/export/{format}', $export->getPath(), $name);
       self::assertSame('csv|xlsx', $export->getRequirement('format'), $name);
-      self::assertSame('administer graph', $export->getRequirement('_permission'), $name);
+      self::assertSame('access file audit reports', $export->getRequirement('_permission'), $name);
       self::assertSame(\basename($page->getPath()), $export->getDefault('filename'), $name);
     }
 

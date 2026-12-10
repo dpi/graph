@@ -175,7 +175,7 @@ final class DiskFilesTest extends FileReportTestBase {
     // A directory that goes above the scheme root becomes the root of the scheme.
     self::assertSame([['unused.txt']], $this->rows($this->diskFiles(['mode' => 'directory', 'scheme' => 'public', 'directory' => '../2026'])->table, [0]));
 
-    self::assertSame('administer graph', $this->container->get('router.route_provider')->getRouteByName('auditfiles.disk_files')->getRequirement('_permission'));
+    self::assertSame('access file audit reports', $this->container->get('router.route_provider')->getRouteByName('auditfiles.disk_files')->getRequirement('_permission'));
 
     // The report service counts the total without building the entries.
     $this->container->set(AuditedGraph::STORE, $this->graph);

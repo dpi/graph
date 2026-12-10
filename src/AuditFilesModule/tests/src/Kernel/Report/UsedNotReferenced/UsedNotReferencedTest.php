@@ -54,7 +54,7 @@ final class UsedNotReferencedTest extends FileUsageReportTestBase {
     $export = $this->usedNotReferenced()->filtered()->export();
     self::assertSame([['File ID', 'File', 'URI'], [(string) $used->id(), (string) $used->getFilename(), 'public://brochure.pdf']], [$export->header(), ...$export->rows()]);
 
-    self::assertSame('administer graph', $this->container->get('router.route_provider')->getRouteByName('auditfiles.stale_usage')->getRequirement('_permission'));
+    self::assertSame('access file audit reports', $this->container->get('router.route_provider')->getRouteByName('auditfiles.stale_usage')->getRequirement('_permission'));
   }
 
   /**

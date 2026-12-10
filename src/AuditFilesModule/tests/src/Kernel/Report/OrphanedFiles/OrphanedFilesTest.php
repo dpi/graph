@@ -87,7 +87,7 @@ final class OrphanedFilesTest extends FileReportTestBase {
       ['private://stray/old.pdf', 3, Export\ExportTable::time(filemtime('private://stray/old.pdf'))],
       ['public://unused.txt', 18, Export\ExportTable::time(filemtime('public://unused.txt'))],
     ], self::exported($this->orphanedFiles()->export()));
-    self::assertSame('administer graph', $this->container->get('router.route_provider')->getRouteByName('auditfiles.orphaned_files')->getRequirement('_permission'));
+    self::assertSame('access file audit reports', $this->container->get('router.route_provider')->getRouteByName('auditfiles.orphaned_files')->getRequirement('_permission'));
 
     // Filtered by the file props, in the store query: one scheme, either of two schemes, or a scheme and a size.
     $filtered = fn (string $props): array => \array_map(

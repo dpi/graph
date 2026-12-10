@@ -44,7 +44,7 @@ final class SharedMediaFilesTest extends MediaReportTestBase {
     self::assertSame(1, $this->sharedMediaFiles()->entries($props('type: file'))->total());
     self::assertSame(0, $this->sharedMediaFiles()->entries($props('type: media'))->total());
 
-    self::assertSame('administer graph', $this->container->get('router.route_provider')->getRouteByName('auditfiles.shared_media_files')->getRequirement('_permission'));
+    self::assertSame('access file audit reports', $this->container->get('router.route_provider')->getRouteByName('auditfiles.shared_media_files')->getRequirement('_permission'));
   }
 
   /**

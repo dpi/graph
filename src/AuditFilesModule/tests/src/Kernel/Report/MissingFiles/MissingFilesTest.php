@@ -95,7 +95,7 @@ final class MissingFilesTest extends FileReportTestBase {
       ['public://2026/clip.mp4', 'Linking'],
       ['public://gone.pdf', 'Linking'],
     ], self::exported($controller->filtered()->export()));
-    self::assertSame('administer graph', $this->container->get('router.route_provider')->getRouteByName('auditfiles.broken_file_links')->getRequirement('_permission'));
+    self::assertSame('access file audit reports', $this->container->get('router.route_provider')->getRouteByName('auditfiles.broken_file_links')->getRequirement('_permission'));
   }
 
   /**
