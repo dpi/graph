@@ -106,6 +106,11 @@ final class Relation
     public const WIDGET = 'widget';
 
     /**
+     * A webform to a submission of the webform (WebformListener), with the `field` `webform_id`.
+     */
+    public const WEBFORM_SUBMISSION = 'webform-submission';
+
+    /**
      * An entity to the entity owner (OwnerListener).
      */
     public const OWNER = 'owner';

@@ -1,0 +1,26 @@
+{#
+/**
+ * @file
+ * The files uploaded with webform submissions, as of when the graph was last built.
+ *
+ * Available variables:
+ * - table: the table of the files. Each row has the file, the `uri`, the webform, the submission, the user who made
+ *   the submission and the webform element of the upload.
+ * - pager: the pager of the entries.
+ * - available: whether the Webform module is installed.
+ *
+ * @see \Drupal\auditfiles\Report\WebformFiles\Pinto\WebformFilesReport
+ */
+#}
+{% types {
+  table: 'array<string, mixed>',
+  pager: 'array<string, mixed>',
+  available: 'bool',
+} %}
+<p>{% trans %}Files uploaded with webform submissions, as of when the graph was last built (<code>dr graph:seed</code>).{% endtrans %}</p>
+{% if available %}
+  {{ table }}
+  {{ pager }}
+{% else %}
+  <p>{% trans %}The Webform module is not installed.{% endtrans %}</p>
+{% endif %}

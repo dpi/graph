@@ -15,6 +15,7 @@ use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\file\FileInterface;
 use Drupal\graph\Settings\Preset;
 use Drupal\graph\Ui\GraphTabAccess;
 use Drupal\graph\Ui\Routing\GraphRouteEnhancer;
@@ -46,18 +47,20 @@ final class EntityGraphController implements ContainerInjectionInterface {
   /**
    * Checks access to the Graph tab of an entity.
    *
-   * The user needs the GraphTabAccess::TAB_OPERATION operation on the entity. The route also checks access to the
-   * entity (_entity_access). The entity is read from the route parameter named after the entity type, the same way the
-   * route enhancer finds the entity. The enhancer has not run when access is checked outside a request, for example
-   * for a URL.
+   * - The user needs the GraphTabAccess::TAB_OPERATION operation on the entity.
+   * - The route checks access to the entity (_entity_access), except for a file, which is checked here.
+   * - The entity is read from the route parameter named after the entity type, because the route enhancer has not
+   *   run when access is checked outside a request, such as for a URL.
    */
   public function access(RouteMatchInterface $route_match, AccountInterface $account): AccessResultInterface {
     $type = $route_match->getRouteObject()?->getDefault(GraphRouteEnhancer::ENTITY_TYPE);
     $entity = \is_string($type) ? $route_match->getParameter($type) : NULL;
 
-    return $entity instanceof EntityInterface
-        ? $entity->access(GraphTabAccess::TAB_OPERATION, $account, TRUE)
-        : AccessResult::neutral();
+    return match (TRUE) {
+      $entity instanceof FileInterface => GraphTabAccess::viewEntity($entity, $account)->andIf($entity->access(GraphTabAccess::TAB_OPERATION, $account, TRUE)),
+      $entity instanceof EntityInterface => $entity->access(GraphTabAccess::TAB_OPERATION, $account, TRUE),
+      default => AccessResult::neutral(),
+    };
   }
 
   public function title(EntityInterface $entity): TranslatableMarkup {

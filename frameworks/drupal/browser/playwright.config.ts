@@ -14,7 +14,8 @@ import { defineConfig } from '@playwright/test';
 // is a spec that nothing later needs, which goes in a stage where workers would otherwise be idle:
 //
 //   10  media and terms, and what needs no content at all: the front page, the Code of conduct block, the
-//       embedded webform, landing pages relating landing pages, broken links, the media audit findings
+//       embedded webform, job applications with uploads, landing pages relating landing pages, broken links, the
+//       media audit findings
 //   11  people (media, topics) and venues (media)
 //   12  events (people, venues, terms); beside the events, revisions in one language (media)
 //   13  landing pages, promo blocks, embeds, links and related items (events); beside those, hotlinks

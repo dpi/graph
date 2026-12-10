@@ -62,6 +62,9 @@ services:
   Drupal\auditfiles\Report\FileEntities\FileEntities: ~
   Drupal\auditfiles\Report\MediaFiles\MediaFiles: ~
   Drupal\auditfiles\Report\DiskFiles\DiskFiles: ~
+  Drupal\auditfiles\Report\WebformFiles\WebformFiles:
+    arguments:
+      $graph: '@auditfiles.graph_store'
 
   Drupal\auditfiles\Report\OrphanedFiles\Controller\OrphanedFilesController: ~
   Drupal\auditfiles\Report\MissingFiles\Controller\MissingFilesController: ~
@@ -77,6 +80,7 @@ services:
   Drupal\auditfiles\Report\FileEntities\Controller\FileEntitiesController: ~
   Drupal\auditfiles\Report\MediaFiles\Controller\MediaFilesController: ~
   Drupal\auditfiles\Report\DiskFiles\Controller\DiskFilesController: ~
+  Drupal\auditfiles\Report\WebformFiles\Controller\WebformFilesController: ~
 
   # Removed with the Missing media report.
   auditfiles.broken_references:

@@ -72,3 +72,7 @@ auditfiles.settings:
           type: boolean
           nullable: true
           label: "Files on disk"
+        webform-files:
+          type: boolean
+          nullable: true
+          label: "Webform files"

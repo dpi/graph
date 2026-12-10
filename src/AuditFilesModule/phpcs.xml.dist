@@ -23,6 +23,7 @@
         <element value="Drupal\auditfiles\Report\UnusedMedia\Pinto as UnusedMediaPinto"/>
         <element value="Drupal\auditfiles\Report\UsedNotManaged\Pinto as UsedNotManagedPinto"/>
         <element value="Drupal\auditfiles\Report\UsedNotReferenced\Pinto as UsedNotReferencedPinto"/>
+        <element value="Drupal\auditfiles\Report\WebformFiles\Pinto as WebformFilesPinto"/>
         <element value="PHPUnit\Framework\Attributes"/>
       </property>
     </properties>

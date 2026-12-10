@@ -78,6 +78,7 @@ final class ReportExportTest extends KernelTestBase {
     'auditfiles.file_entities',
     'auditfiles.media_files',
     'auditfiles.disk_files',
+    'auditfiles.webform_files',
   ];
 
   protected static $modules = [

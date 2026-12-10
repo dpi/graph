@@ -10,6 +10,7 @@
 #      - fields and references, vocabularies and term references.
 #      - languages and translation settings.
 #      - a moderation workflow for venues.
+#      - a job application webform with file uploads.
 #      - block types and a Layout Builder content type.
 #      - the menu blocks in the block layout.
 #   3. Exports the configuration to config/sync for analysis.
@@ -19,6 +20,8 @@
 #      - one finding of each File audit report of self-hosted media (auditfiles): a media item with a deleted file,
 #        an unused media item, an image uploaded straight to a page, two media items of one file, and an embed of a
 #        deleted media item.
+#      - job applications with uploads to the webform, by logged in users and by a visitor, one with the CV file
+#        deleted afterwards.
 #      - taxonomy terms, people, venues, events and reusable blocks.
 #      - a mostly blank landing page, made the front page.
 #      - landing pages: one hotlinks the media files from rich text, one embeds media and content, one embeds a
@@ -110,7 +113,7 @@ site() {
 
 browser() {
   # The graph_dev recipe has already set the admin theme and installed the modules.
-  playwright 03-text-formats 04-content-types 05-media-types 06-paragraph-types 07-node-fields 07-taxonomy 08-languages 09-moderation 09-layout-builder 09-block-layout
+  playwright 03-text-formats 04-content-types 05-media-types 06-paragraph-types 07-node-fields 07-taxonomy 08-languages 09-moderation 09-layout-builder 09-block-layout 09-webforms
   # Takes the snapshot for --content, which only runs in DDEV.
   if [ -z "${BUILD_ON_HOST:-}" ]; then
     rm -f .ddev/db_snapshots/configured-*

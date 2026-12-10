@@ -84,9 +84,9 @@ final class GraphEntities implements Bridge\Map\NodeVisibility {
   /**
    * Checks whether the user can view a node.
    *
-   * An entity node, or a section, is viewable when the user can view the entity. A node of a missing entity is viewable
-   * when the settings list missing entities (GraphSettings::$missingEntitiesListed), so a broken reference is listed.
-   * Any other node is always viewable.
+   * An entity node, or a section, is viewable when the user can view the entity (GraphTabAccess::viewEntity()). A node
+   * of a missing entity is viewable when the settings list missing entities (GraphSettings::$missingEntitiesListed), so
+   * a broken reference is listed. Any other node is always viewable.
    */
   public function viewable(Node\NodeInterface $node): bool {
     return !$node instanceof Bridge\Node\EntityNodeInterface || $this->listedMissing($node) || $this->viewableEntity($node) !== NULL;
@@ -301,7 +301,7 @@ final class GraphEntities implements Bridge\Map\NodeVisibility {
   private function viewableEntity(Bridge\Node\EntityNodeInterface $node): ?EntityInterface {
     $entity = $this->entity($node);
 
-    return $entity?->access('view') ? $entity : NULL;
+    return $entity !== NULL && GraphTabAccess::viewEntity($entity)->isAllowed() ? $entity : NULL;
   }
 
   /**

@@ -111,7 +111,7 @@ abstract class GraphTabTestBase extends KernelTestBase {
     // The graph the Graph tab reads the node map and props from.
     $this->container->set(GraphStoreInterface::class, $this->graph);
     // The graph the node of a page is read from (graph.node).
-    $this->container->set(GraphNodeConverter::class, new GraphNodeConverter(fn () => $this->graph, [new EntityGraphNodeRedirect($this->container->get('router.route_provider'))], $this->container->get('request_stack')));
+    $this->container->set(GraphNodeConverter::class, new GraphNodeConverter(fn () => $this->graph, [new EntityGraphNodeRedirect($this->container->get('router.route_provider'), $this->container->get('entity_type.manager'))], $this->container->get('request_stack')));
     // The tests below cover the whole network. The Direct uses tests set the reach back.
     $this->setPreset(['uses-reach' => 'full', 'used-by-reach' => 'full', 'uses-count-reach' => 'full', 'used-by-count-reach' => 'full']);
 
