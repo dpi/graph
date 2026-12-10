@@ -20,6 +20,10 @@ auditfiles.settings:
           type: boolean
           nullable: true
           label: "Orphaned files"
+        files-not-on-disk:
+          type: boolean
+          nullable: true
+          label: "Files not on disk"
         broken-file-links:
           type: boolean
           nullable: true

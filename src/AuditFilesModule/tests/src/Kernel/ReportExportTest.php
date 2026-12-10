@@ -65,6 +65,7 @@ final class ReportExportTest extends KernelTestBase {
    */
   private const ROUTES = [
     'auditfiles.orphaned_files',
+    'auditfiles.files_not_on_disk',
     'auditfiles.broken_file_links',
     'auditfiles.unused_files',
     'auditfiles.dangling_usage',

@@ -249,6 +249,7 @@ final class FileUsageTest extends KernelTestBase {
     // There is no audited graph, so the usage reports have nothing to check.
     self::assertSame([
       'auditfiles_orphaned_files' => RequirementSeverity::OK,
+      'auditfiles_files_not_on_disk' => RequirementSeverity::OK,
       'auditfiles_broken_file_links' => RequirementSeverity::Warning,
       'auditfiles_unused_files' => RequirementSeverity::Warning,
       'auditfiles_dangling_usage' => RequirementSeverity::Warning,
@@ -267,6 +268,7 @@ final class FileUsageTest extends KernelTestBase {
     // No content references a file, so the reference reports have nothing to check.
     self::assertSame([
       'auditfiles_orphaned_files' => RequirementSeverity::OK,
+      'auditfiles_files_not_on_disk' => RequirementSeverity::OK,
       'auditfiles_broken_file_links' => RequirementSeverity::Warning,
       'auditfiles_unused_files' => RequirementSeverity::Error,
       'auditfiles_dangling_usage' => RequirementSeverity::Error,
@@ -321,6 +323,7 @@ final class FileUsageTest extends KernelTestBase {
       $graphs,
       new ServiceLocator([
         AuditReport::OrphanedFiles->value => static fn(): Reports\OrphanedFiles\OrphanedFiles => new Reports\OrphanedFiles\OrphanedFiles($files, $entities),
+        AuditReport::FilesNotOnDisk->value => static fn(): Reports\FilesNotOnDisk\FilesNotOnDisk => new Reports\FilesNotOnDisk\FilesNotOnDisk($files),
         AuditReport::BrokenFileLinks->value => static fn(): Reports\MissingFiles\MissingFiles => new Reports\MissingFiles\MissingFiles($files, $referrers),
         AuditReport::UnusedFiles->value => static fn(): Reports\ManagedNotUsed\ManagedNotUsed => new Reports\ManagedNotUsed\ManagedNotUsed($files, $graphs),
         AuditReport::DanglingUsage->value => static fn(): Reports\UsedNotManaged\UsedNotManaged => new Reports\UsedNotManaged\UsedNotManaged($files, $graphs),

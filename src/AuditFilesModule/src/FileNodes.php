@@ -52,6 +52,15 @@ final readonly class FileNodes {
   }
 
   /**
+   * Matches the edge from a file entity to the file on disk or in Flysystem.
+   *
+   * The entity source adds the edge only when a file system has the file of the file entity.
+   */
+  public static function onDisk(): Filter\Condition {
+    return Filter\Condition::eq('relation', Bridge\Source\Edge\Relation::FILE);
+  }
+
+  /**
    * Matches a `uri` that contains the search, ignoring case.
    *
    * The search is the report filter (ReportQuery::$search).

@@ -22,6 +22,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 enum AuditReport: string {
 
   case OrphanedFiles = 'orphaned-files';
+  case FilesNotOnDisk = 'files-not-on-disk';
   case BrokenFileLinks = 'broken-file-links';
   case UnusedFiles = 'unused-files';
   case DanglingUsage = 'dangling-usage';
@@ -92,7 +93,7 @@ enum AuditReport: string {
   public function record(): string {
     return match ($this) {
       self::OrphanedFiles, self::DiskFiles => 'disk',
-      self::UnusedFiles, self::FilesOutsideMedia, self::FileEntities => 'file-entity',
+      self::FilesNotOnDisk, self::UnusedFiles, self::FilesOutsideMedia, self::FileEntities => 'file-entity',
       self::DanglingUsage, self::StaleUsage => 'usage',
       self::BrokenFileLinks, self::UntrackedFiles, self::MissingMedia, self::WebformFiles => 'references',
       self::BrokenMedia, self::UnusedMedia, self::SharedMediaFiles, self::MediaFiles => 'media',
@@ -117,6 +118,7 @@ enum AuditReport: string {
   public function service(): string {
     return match ($this) {
       self::OrphanedFiles => Reports\OrphanedFiles\OrphanedFiles::class,
+      self::FilesNotOnDisk => Reports\FilesNotOnDisk\FilesNotOnDisk::class,
       self::BrokenFileLinks => Reports\MissingFiles\MissingFiles::class,
       self::UnusedFiles => Reports\ManagedNotUsed\ManagedNotUsed::class,
       self::DanglingUsage => Reports\UsedNotManaged\UsedNotManaged::class,
@@ -143,6 +145,7 @@ enum AuditReport: string {
   public function controller(): string {
     return match ($this) {
       self::OrphanedFiles => Reports\OrphanedFiles\Controller\OrphanedFilesController::class,
+      self::FilesNotOnDisk => Reports\FilesNotOnDisk\Controller\FilesNotOnDiskController::class,
       self::BrokenFileLinks => Reports\MissingFiles\Controller\MissingFilesController::class,
       self::UnusedFiles => Reports\ManagedNotUsed\Controller\ManagedNotUsedController::class,
       self::DanglingUsage => Reports\UsedNotManaged\Controller\UsedNotManagedController::class,
@@ -179,6 +182,7 @@ enum AuditReport: string {
   public function label(): TranslatableMarkup {
     return match ($this) {
       self::OrphanedFiles => new TranslatableMarkup('Orphaned files'),
+      self::FilesNotOnDisk => new TranslatableMarkup('Files not on disk'),
       self::BrokenFileLinks => new TranslatableMarkup('Broken file links'),
       self::UnusedFiles => new TranslatableMarkup('Unused files'),
       self::DanglingUsage => new TranslatableMarkup('Dangling usage'),
@@ -202,6 +206,7 @@ enum AuditReport: string {
   public function description(): TranslatableMarkup {
     return match ($this) {
       self::OrphanedFiles => new TranslatableMarkup('Files on disk or in Flysystem that no file entity has.'),
+      self::FilesNotOnDisk => new TranslatableMarkup('File entities whose file is not on disk or in Flysystem.'),
       self::BrokenFileLinks => new TranslatableMarkup('Links in content to files that are not on disk or in Flysystem.'),
       self::UnusedFiles => new TranslatableMarkup('File entities Drupal records no usage of, which a clean up of unused files may delete.'),
       self::DanglingUsage => new TranslatableMarkup('Usage Drupal records of file ids that no file entity has.'),

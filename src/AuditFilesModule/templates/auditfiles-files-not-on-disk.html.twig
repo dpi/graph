@@ -1,0 +1,21 @@
+{#
+/**
+ * @file
+ * The Files not on disk report.
+ *
+ * The report lists the file entities whose file is not on disk or in Flysystem, as of when the graph was last built.
+ *
+ * Available variables:
+ * - table: the table of the file entities. Each row has the file entity id, the file entity and the `uri`.
+ * - pager: the pager of the entries.
+ *
+ * @see \Drupal\auditfiles\Report\FilesNotOnDisk\Pinto\FilesNotOnDiskReport
+ */
+#}
+{% types {
+  table: 'array<string, mixed>',
+  pager: 'array<string, mixed>',
+} %}
+<p>{% trans %}File entities whose file was not on disk or in Flysystem, as of when the graph was last built (<code>dr graph:seed</code>).{% endtrans %}</p>
+{{ table }}
+{{ pager }}

@@ -7,6 +7,7 @@ namespace Drupal\auditfiles\Pinto;
 use Drupal\auditfiles\Report\BrokenMedia\Pinto as BrokenMediaPinto;
 use Drupal\auditfiles\Report\DiskFiles\Pinto as DiskFilesPinto;
 use Drupal\auditfiles\Report\FileEntities\Pinto as FileEntitiesPinto;
+use Drupal\auditfiles\Report\FilesNotOnDisk\Pinto as FilesNotOnDiskPinto;
 use Drupal\auditfiles\Report\FilesOutsideMedia\Pinto as FilesOutsideMediaPinto;
 use Drupal\auditfiles\Report\ManagedNotUsed\Pinto as ManagedNotUsedPinto;
 use Drupal\auditfiles\Report\MediaFiles\Pinto as MediaFilesPinto;
@@ -42,6 +43,9 @@ enum AuditFilesList: string implements ObjectListInterface {
 
   #[Definition(OrphanedFilesPinto\OrphanedFilesReport::class)]
   case OrphanedFiles = 'auditfiles_orphaned_files';
+
+  #[Definition(FilesNotOnDiskPinto\FilesNotOnDiskReport::class)]
+  case FilesNotOnDisk = 'auditfiles_files_not_on_disk';
 
   #[Definition(MissingFilesPinto\MissingFilesReport::class)]
   case MissingFiles = 'auditfiles_missing_files';

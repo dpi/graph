@@ -65,6 +65,7 @@
 .auditfiles-diagram .label { opacity: 0; pointer-events: none; transition: opacity .15s, fill .6s; }
 /* Generated rules: the label of each report, and the break of each report arrow. */
 .auditfiles-diagram:has(.report.orphaned-files:is(:hover, :focus-visible)) .label.orphaned-files { opacity: 1; }
+.auditfiles-diagram:has(.report.files-not-on-disk:is(:hover, :focus-visible)) .label.files-not-on-disk { opacity: 1; }
 .auditfiles-diagram:has(.report.broken-file-links:is(:hover, :focus-visible)) .label.broken-file-links { opacity: 1; }
 .auditfiles-diagram:has(.report.unused-files:is(:hover, :focus-visible)) .label.unused-files { opacity: 1; }
 .auditfiles-diagram:has(.report.dangling-usage:is(:hover, :focus-visible)) .label.dangling-usage { opacity: 1; }
@@ -76,7 +77,9 @@
 .auditfiles-diagram:has(.report.unused-media:is(:hover, :focus-visible)) .label.unused-media { opacity: 1; }
 .auditfiles-diagram:has(.report.missing-media:is(:hover, :focus-visible)) .label.missing-media { opacity: 1; }
 .auditfiles-diagram .report.orphaned-files .arrow { stroke-dasharray: 50.0 0 100; }
-.auditfiles-diagram .report.orphaned-files.failing .arrow { stroke-dasharray: 41.4 17.2 100; }
+.auditfiles-diagram .report.orphaned-files.failing .arrow { stroke-dasharray: 41.5 17.0 100; }
+.auditfiles-diagram .report.files-not-on-disk .arrow { stroke-dasharray: 50.0 0 100; }
+.auditfiles-diagram .report.files-not-on-disk.failing .arrow { stroke-dasharray: 41.5 17.0 100; }
 .auditfiles-diagram .report.broken-file-links .arrow { stroke-dasharray: 50.0 0 100; }
 .auditfiles-diagram .report.broken-file-links.failing .arrow { stroke-dasharray: 41.4 17.2 100; }
 .auditfiles-diagram .report.unused-files .arrow { stroke-dasharray: 50.0 0 100; }
