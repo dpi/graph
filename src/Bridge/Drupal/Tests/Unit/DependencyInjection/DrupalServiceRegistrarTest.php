@@ -62,6 +62,8 @@ final class DrupalServiceRegistrarTest extends TestCase
         self::assertTrue($container->getDefinition(Console\Command\GraphBenchCommand::class)->hasTag('console.command'));
         self::assertTrue($container->getDefinition(Console\Command\GraphResetCommand::class)->hasTag('console.command'));
         self::assertFalse($container->getDefinition(Source\Remote\RemoteUrls::class)->isAutowired());
+        self::assertSame('entity.memory_cache', (string) $container->getDefinition(Bridge\Source\EntityGraphSource::class)->getArgument('$entityMemoryCache'));
+        self::assertSame(Bridge\DependencyInjection\DrupalServiceRegistrar::FORMATTED_TEXT_CACHE_BIN, (string) $container->getDefinition(Bridge\Html\FormattedText::class)->getArgument('$cache'));
         self::assertSame(Bridge\Node\DrupalNodeFactory::class, (string) $container->getAlias(Node\NodeFactoryInterface::class));
         self::assertCount(1, array_filter(
             $container->getCompilerPassConfig()->getBeforeOptimizationPasses(),

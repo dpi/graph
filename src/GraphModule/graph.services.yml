@@ -10,6 +10,16 @@ services:
     parent: logger.channel_base
     arguments: [ 'graph' ]
 
+  cache.graph_formatted_text:
+    class: Drupal\Core\Cache\CacheBackendInterface
+    tags:
+      - { name: cache.bin }
+    factory: ['@cache_factory', 'get']
+    arguments: [graph_formatted_text]
+  Drupal\graph\Cache\BufferedCacheBackend:
+    decorates: cache.graph_formatted_text
+    arguments: ['@.inner', '@datetime.time']
+
   Dpi\Graph\Bridge\Drupal\Url\SiteUrls:
     factory: ['@Drupal\graph\Settings\GraphSettings', 'siteUrls']
     arguments: ['@router.request_context', '@Dpi\Graph\Bridge\Drupal\Url\InboundPaths']
@@ -32,6 +42,12 @@ services:
   Drupal\graph\Settings\PropsSuggestions: ~
 
   Drupal\graph\EventSubscriber\GraphConnectionsSubscriber: ~
+
+  Drupal\graph\Cache\GraphLoading: ~
+  Drupal\graph\EventSubscriber\GraphLoadingSubscriber: ~
+  Drupal\graph\Cache\LoadingCacheBackend:
+    decorates: cache.entity
+    arguments: ['@.inner', '@Drupal\graph\Cache\GraphLoading']
 
   Drupal\graph\Controller\GraphConnectionsController: ~
   Drupal\graph\Controller\GraphFileSystemsController: ~

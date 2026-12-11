@@ -16,6 +16,7 @@ use Dpi\Graph\Id;
 use Dpi\Graph\Props;
 use Dpi\Graph\Source;
 use Dpi\Graph\Sync;
+use Drupal\Core\Cache\MemoryCache\MemoryCacheInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\ContentEntityTypeInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
@@ -55,6 +56,18 @@ final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Sour
      * @internal
      */
     public const DEFAULT_CHUNK = 200;
+
+    /**
+     * The number of chunks between cycle collections while loading.
+     *
+     * The automatic cycle collector is disabled while loading, and the cycles
+     * are collected after every few chunks instead.
+     *
+     * @var positive-int
+     *
+     * @internal
+     */
+    public const COLLECT_EVERY = 3;
 
     /**
      * The base field of a file entity whose value is the file uri.
@@ -115,6 +128,7 @@ final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Sour
         private readonly Bridge\Entity\EntityIds $ids,
         private readonly Source\FileSystem\FileSystems $fileSystems,
         private readonly EntityTypeBundleInfoInterface $bundleInfo,
+        private readonly ?MemoryCacheInterface $entityMemoryCache = null,
     ) {
     }
 
@@ -234,17 +248,31 @@ final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Sour
         $load = new Load\EntityGraphLoad($this->languages(), $this->omitted(...));
         $this->counts = [];
 
-        foreach ($this->entityTypeIds() as $entityTypeId) {
-            $storage = $this->entityTypeManager->getStorage($entityTypeId);
-            $this->counts[$entityTypeId] = 0;
+        $gc = gc_enabled();
+        if ($gc) {
+            gc_disable();
+        }
+        $chunks = 0;
+        try {
+            foreach ($this->entityTypeIds() as $entityTypeId) {
+                $storage = $this->entityTypeManager->getStorage($entityTypeId);
+                $this->counts[$entityTypeId] = 0;
 
-            $this->eventDispatcher->dispatch(new Event\EntityTypeLoadingEvent($load, $entityTypeId));
-            yield from $this->takeManifests($load);
-
-            foreach ($this->ids->chunks(entityTypeId: $entityTypeId, size: $this->chunk) as $chunk) {
-                $this->counts[$entityTypeId] += $this->collect($load, $storage, $chunk);
+                $this->eventDispatcher->dispatch(new Event\EntityTypeLoadingEvent($load, $entityTypeId));
                 yield from $this->takeManifests($load);
-                $storage->resetCache($chunk);
+
+                foreach ($this->ids->chunks(entityTypeId: $entityTypeId, size: $this->chunk) as $chunk) {
+                    $this->counts[$entityTypeId] += $this->collect($load, $storage, $chunk);
+                    yield from $this->takeManifests($load);
+                    $this->forget($storage, $chunk);
+                    if ($gc && 0 === ++$chunks % self::COLLECT_EVERY) {
+                        gc_collect_cycles();
+                    }
+                }
+            }
+        } finally {
+            if ($gc) {
+                gc_enable();
             }
         }
     }
@@ -393,6 +421,29 @@ final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Sour
         $this->eventDispatcher->dispatch(new Event\ChunkCollectedEvent($load, $entityTypeId));
 
         return $count;
+    }
+
+    /**
+     * Deletes a chunk of entities from the entity memory cache.
+     *
+     * EntityStorageInterface::resetCache() with ids also deletes the entities
+     * from the persistent entity cache, and invalidates the revision cache tags
+     * of the entities. That is a write per entity, and leaves the entity cache
+     * empty after a load. Without the entity memory cache, resetCache() runs.
+     *
+     * @param list<int|string> $ids
+     */
+    private function forget(EntityStorageInterface $storage, array $ids): void
+    {
+        if (null === $this->entityMemoryCache) {
+            $storage->resetCache($ids);
+
+            return;
+        }
+        $entityTypeId = $storage->getEntityTypeId();
+        // The same cache ids as EntityStorageBase::buildCacheId().
+        $cids = array_map(static fn (int|string $id): string => "values:{$entityTypeId}:{$id}", $ids);
+        $this->entityMemoryCache->deleteMultiple($cids);
     }
 
     /**

@@ -134,6 +134,55 @@ final class ManifestsTest extends TestCase
     }
 
     /**
+     * Reading every edge releases the origins and edges, but keeps has() and
+     * edgeCount().
+     */
+    public function testRelease(): void
+    {
+        $combined = new Sync\Manifests([$this->article('A', 'T'), $this->article('T', 'A')]);
+        self::assertFalse($combined->released());
+
+        self::assertCount(4, iterator_to_array($combined->edges(), false));
+        self::assertTrue($combined->released());
+        self::assertTrue($combined->has(Id\NodeId::of('url:A')));
+        self::assertSame(4, $combined->edgeCount());
+
+        $this->expectException(\LogicException::class);
+        iterator_to_array($combined->edges(), false);
+    }
+
+    /**
+     * The origins of a node are unknown once every edge is read.
+     */
+    public function testReleasedOrigins(): void
+    {
+        $combined = new Sync\Manifests([$this->article('A', 'T')]);
+        iterator_to_array($combined->edges(), false);
+
+        $this->expectException(\LogicException::class);
+        $combined->originsOf(Id\NodeId::of('A'));
+    }
+
+    /**
+     * Rebuilds the edges of node ids with a property, and of numeric values.
+     */
+    public function testIdKeys(): void
+    {
+        $manifest = new Sync\Manifest(Id\NodeId::of('1'));
+        $manifest->addNode(new Node\Node(Id\NodeId::of('1')), Props\NodeProps::of());
+        $manifest->addNode(new Node\Node(Id\NodeId::of('1', 'uuid')), Props\NodeProps::of());
+        $manifest->addEdge(Id\NodeId::of('1'), Id\NodeId::of('1', 'uuid'), Props\EdgeProps::of());
+        $manifest->addEdge(Id\NodeId::of('1', 'uuid'), Id\NodeId::of('1'), Props\EdgeProps::of());
+
+        $edges = [];
+        foreach ((new Sync\Manifests([$manifest]))->edges() as $edge => $_) {
+            $edges[] = [(string) $edge->from->id(), (string) $edge->to->id()];
+        }
+
+        self::assertSame([['1', 'uuid:1'], ['uuid:1', '1']], $edges);
+    }
+
+    /**
      * Loading the source gives the same graph as applying the plan of each
      * manifest, one after another.
      */
@@ -173,6 +222,9 @@ final class ManifestsTest extends TestCase
         self::assertEquals(Node\Nodes::of($loaded->nodes())->toArray(), Node\Nodes::of($planned->nodes())->toArray());
         self::assertEqualsCanonicalizing(iterator_to_array($loaded->edges(), false), iterator_to_array($planned->edges(), false));
         self::assertTrue($source->has(Id\NodeId::of('url:B')));
+        // A second read of the edges reads the manifests again: the canonical
+        // URL edge of each article, and the references A -> T, T -> A, B -> A.
+        self::assertCount(6, iterator_to_array($source->edges(), false));
     }
 
     /**
