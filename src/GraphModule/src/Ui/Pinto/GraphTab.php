@@ -95,7 +95,7 @@ final class GraphTab implements RefinableCacheableDependencyInterface {
    * @param array<string, array<string, mixed>|null> $blocks
    *   The render array of each block, keyed by block value. NULL when not shown.
    *
-   * @return list<\Drupal\graph\Ui\Pinto\GraphTabRow>
+   * @return list<GraphTabRow>
    *   The rows.
    */
   private function rows(array $blocks): array {

@@ -122,7 +122,9 @@ final readonly class GraphTabLayout {
   }
 
   /**
-   * Gets a layout from text, for example:
+   * Gets a layout from text.
+   *
+   * For example:
    *
    * @code
    * map
