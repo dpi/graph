@@ -17,6 +17,7 @@ variables:
   SKIP_TEST_ONLY_CHANGES: '1'
   # The matrix below replaces the template variants.
   OPT_IN_TEST_NEXT_MINOR: '0'
+  _COMPOSER_PATCHES_FILE: patches/composer.patches.json
 
 # Core constraint, PHP version and Composer resolution for each composer and
 # phpunit job pair.
@@ -25,6 +26,7 @@ variables:
     matrix:
       - CORE:
           - '~11.4.0'
+          - '~11.5.0'
         PHP:
           - '8.5'
           - '8.6'
