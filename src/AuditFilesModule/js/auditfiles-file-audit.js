@@ -6,7 +6,8 @@
  * script fetches the diagram data from the `data-url` of the diagram, and applies the data. The data has the state and
  * findings of each report, and the count of each record. The state of a report is a class on the report arrow, the
  * arrow head and the report label. So the stylesheet (auditfiles-file-audit.css) blends each colour to the state
- * colour, and splits the arrow of a failing report. Each count rolls to the new count, like an odometer.
+ * colour, and splits the arrow of a failing report. Each count rolls to the new count, like an odometer. A counter grows
+ * with the count, and the gap in the arrow of a failing report grows with the findings counter.
  *
  * The diagram tilts toward the pointer. The side of the diagram under the pointer is pushed in, a few degrees about
  * each axis. The tilt grows as the pointer moves away from the centre of the diagram. When the pointer leaves, the
@@ -154,6 +155,88 @@ const roll = (counter, count, size) => {
 };
 
 /**
+ * The distance from a point to the outline of a counter rect.
+ *
+ * The counter rect is a pill: a rect with round ends, as tall as the ends are wide. The distance is negative inside.
+ */
+const outside = ({ x, y }, rect) => {
+  const left = parseFloat(rect.getAttribute('x'));
+  const top = parseFloat(rect.getAttribute('y'));
+  const width = parseFloat(rect.getAttribute('width'));
+  const radius = parseFloat(rect.getAttribute('height')) / 2;
+  const closest = Math.min(Math.max(x, left + radius), left + width - radius);
+  return Math.hypot(x - closest, y - (top + radius)) - radius;
+};
+
+/**
+ * The break of each report arrow, as the template draws the break.
+ *
+ * The break has the clearance between a tick and the findings counter, and the half length of a tick.
+ */
+const breaks = new WeakMap();
+
+/**
+ * Fits the break of a report arrow to the findings counter.
+ *
+ * The template draws the gap in the arrow and the ticks of the break around a counter of one or two characters. A
+ * wider counter would cover the ticks and the arrow, so the gap grows along the arrow until each tick has the same
+ * clearance from the counter as in the template.
+ */
+const fit = (report, counter) => {
+  const arrow = report.querySelector(':scope > .arrow');
+  const ticks = report.querySelector(':scope > .break');
+  const rect = [...counter.querySelectorAll(':scope > rect')].pop();
+  const length = arrow.getTotalLength();
+  const { clearance, half } = breaks.get(report);
+
+  // Walks from the middle of the arrow toward one end, until the arrow is clear of the counter.
+  const clear = (step) => {
+    let at = length / 2;
+    while (at > 0 && at < length && outside(arrow.getPointAtLength(at), rect) < clearance) {
+      at += step;
+    }
+    return Math.min(Math.max(at, 0), length);
+  };
+  const from = clear(-0.25);
+  const to = clear(0.25);
+
+  // The dashes are in the path length units of the arrow (pathLength), the same as the stylesheet.
+  const units = parseFloat(arrow.getAttribute('pathLength'));
+  const scale = units / length;
+  arrow.style.strokeDasharray = `${(from * scale).toFixed(1)} ${((to - from) * scale).toFixed(1)} ${units}`;
+
+  // Each tick crosses the arrow at a right angle.
+  const tick = (at) => {
+    const point = arrow.getPointAtLength(at);
+    const before = arrow.getPointAtLength(Math.max(at - 0.5, 0));
+    const after = arrow.getPointAtLength(Math.min(at + 0.5, length));
+    const along = Math.hypot(after.x - before.x, after.y - before.y) || 1;
+    const nx = -(after.y - before.y) / along * half;
+    const ny = (after.x - before.x) / along * half;
+    return `M${(point.x + nx).toFixed(1)},${(point.y + ny).toFixed(1)} L${(point.x - nx).toFixed(1)},${(point.y - ny).toFixed(1)}`;
+  };
+  ticks.setAttribute('d', `${tick(from)} ${tick(to)}`);
+};
+
+/**
+ * Measures the break of a report arrow, as the template draws the break around the findings counter.
+ */
+const measure = (report, counter) => {
+  const ticks = report.querySelector(':scope > .break');
+  const rect = [...counter.querySelectorAll(':scope > rect')].pop();
+  const numbers = (ticks?.getAttribute('d').match(/-?[\d.]+/g) ?? []).map(Number);
+  if (numbers.length !== 8 || !rect) {
+    return false;
+  }
+  const middles = [0, 4].map((i) => ({ x: (numbers[i] + numbers[i + 2]) / 2, y: (numbers[i + 1] + numbers[i + 3]) / 2 }));
+  breaks.set(report, {
+    clearance: Math.min(...middles.map((middle) => outside(middle, rect))),
+    half: (Math.hypot(numbers[2] - numbers[0], numbers[3] - numbers[1]) + Math.hypot(numbers[6] - numbers[4], numbers[7] - numbers[5])) / 4,
+  });
+  return true;
+};
+
+/**
  * Applies the diagram data.
  *
  * The data has the state of each report, the findings of a failing report, and the count of each record.
@@ -166,10 +249,16 @@ const apply = ({ reports, counts }) => {
       stated.classList.remove(...STATES);
       stated.classList.add(state);
     }
-    const counter = diagram.querySelector(`.report.${key} .findings`);
+    const report = diagram.querySelector(`.report.${key}`);
+    const counter = report?.querySelector('.findings');
     // A findings counter shows only when the report is failing. The counter keeps the count while the counter hides.
     if (counter && state === 'failing') {
+      // The break is measured before the counter is resized.
+      const fits = breaks.has(report) || measure(report, counter);
       roll(counter, findings, FINDINGS);
+      if (fits) {
+        fit(report, counter);
+      }
     }
   }
   for (const [key, count] of Object.entries(counts)) {
