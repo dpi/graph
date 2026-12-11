@@ -17,6 +17,7 @@ use Drupal\auditfiles\Report as Reports;
 use Drupal\auditfiles\Routing\AuditReportRoutes;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Form\FormState;
+use Drupal\Core\Menu\MenuLinkInterface;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\SchemaCheckTestTrait;
@@ -131,6 +132,20 @@ final class AuditReportsTest extends KernelTestBase {
     $this->config('auditfiles.settings')->set('reports.orphaned-files', NULL)->save();
     self::assertTrue($this->present(AuditReport::OrphanedFiles));
     self::assertFalse($this->present(AuditReport::DiskFiles));
+  }
+
+  /**
+   * Tests the order of the File audit menu.
+   *
+   * The listings are below the checks.
+   */
+  public function testMenuOrder(): void {
+    foreach (AuditReport::cases() as $report) {
+      $link = $this->container->get('plugin.manager.menu.link')->createInstance($report->route());
+      self::assertInstanceOf(MenuLinkInterface::class, $link);
+      self::assertSame('auditfiles.file_audit', $link->getParent(), $report->value);
+      self::assertEquals($report->isCheck() ? 0 : 1, $link->getWeight(), $report->value);
+    }
   }
 
   /**
