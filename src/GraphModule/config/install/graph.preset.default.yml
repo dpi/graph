@@ -44,5 +44,18 @@ used-by-reach: direct
 uses-reach: direct
 used-by-count-reach: direct
 uses-count-reach: direct
-map: true
 tab-counts: none
+layout:
+  -
+    columns:
+      -
+        - map
+  -
+    columns:
+      -
+        - used-by
+        - uses
+  -
+    columns:
+      -
+        - properties

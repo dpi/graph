@@ -200,7 +200,7 @@ final class GraphTabTest extends BrowserTestBase {
     self::assertIsNumeric($data['took'] ?? NULL);
     self::assertSame('test', $data['connection'] ?? NULL);
 
-    $this->setPreset(['map' => FALSE]);
+    $this->setPreset(['layout' => [['columns' => [['used-by'], ['uses']]]]]);
     $this->drupalGet($tab);
     $this->assertSession()->statusCodeEquals(200);
     $this->assertSession()->elementNotExists('css', '[data-graph-map]');

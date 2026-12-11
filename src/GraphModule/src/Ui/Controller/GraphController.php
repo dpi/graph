@@ -25,11 +25,12 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 /**
  * Shows the Graph tab of a graph node.
  *
- * The tab shows, each in a collapsible section:
- * - a map of the nodes around the node (GraphNeighborhoodController). The map is shown when the node preset enables the
- *   map, the user can view the map (GraphTabAccess::MAP_OPERATION), and the node is in the graph.
+ * The tab shows, in the layout of the node preset:
+ * - a map of the nodes around the node (GraphNeighborhoodController). The map is shown when the user can view the map
+ *   (GraphTabAccess::MAP_OPERATION) and the node is in the graph.
  * - the anchors that use the node.
  * - the nodes the node uses.
+ * - the node props, when the settings enable the Properties table.
  *
  * The node preset decides what the tab lists and how far each search reaches (Preset, PresetConverter). The queries
  * are profiled as the profiling setting says (GraphProfiling).
@@ -118,7 +119,7 @@ final class GraphController implements ContainerInjectionInterface {
     $stored = $this->graph->loadNode($subject->id());
 
     return new UiPinto\GraphTab(
-      map: $preset->mapEnabled && $this->entities->mapViewable($subject) && $stored !== NULL ? UiPinto\GraphMap::create(
+      map: $preset->mapEnabled() && $this->entities->mapViewable($subject) && $stored !== NULL ? UiPinto\GraphMap::create(
         subject: $subject->id(),
         label: self::label($subject),
         hops: $this->settings->neighborhoodHops,
@@ -138,6 +139,7 @@ final class GraphController implements ContainerInjectionInterface {
       uses: $this->section($this->t('Uses'), $this->t('It uses nothing.'), $uses, $counts->uses, $this->settings->profiling->perRow(), $subject),
       props: $stored?->props->toArray(),
       propertiesEnabled: $this->settings->propertiesEnabled,
+      layout: $preset->layout,
     );
   }
 

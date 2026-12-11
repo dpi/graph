@@ -39,10 +39,10 @@ final readonly class Preset {
    *   How far the Used by count follows references back (UsageCounter).
    * @param \Dpi\Graph\Bridge\Drupal\Usage\Reach $usesCountReach
    *   How far the Uses count follows references (UsageCounter).
-   * @param bool $mapEnabled
-   *   Whether the Graph tab shows the map, and whether the map endpoint responds for the node.
    * @param \Drupal\graph\Settings\GraphTabCounts $tabCounts
    *   Which counts the label of the Graph tab on an entity shows.
+   * @param \Drupal\graph\Settings\GraphTabLayout $layout
+   *   The layout of the Graph tab.
    * @param \Drupal\Core\Url|null $editUrl
    *   Where the preset is edited, such as the edit form of a saved preset, as collected with the preset
    *   (CollectPresetsEvent::add()). NULL for none. The Edit preset action on the Graph tab links to the URL
@@ -59,10 +59,17 @@ final readonly class Preset {
     public Bridge\Usage\Reach $usesReach,
     public Bridge\Usage\Reach $usedByCountReach,
     public Bridge\Usage\Reach $usesCountReach,
-    public bool $mapEnabled,
     public GraphTabCounts $tabCounts,
+    public GraphTabLayout $layout,
     public ?Url $editUrl = NULL,
   ) {
+  }
+
+  /**
+   * Checks whether the layout has the map, which the map endpoint also needs.
+   */
+  public function mapEnabled(): bool {
+    return $this->layout->has(GraphTabBlock::Map);
   }
 
   /**
@@ -91,8 +98,8 @@ final readonly class Preset {
       usesReach: $reach($preset->get('uses-reach')),
       usedByCountReach: $reach($preset->get('used-by-count-reach')),
       usesCountReach: $reach($preset->get('uses-count-reach')),
-      mapEnabled: $preset->get('map') !== FALSE,
       tabCounts: GraphTabCounts::tryFrom(\is_string($preset->get('tab-counts')) ? $preset->get('tab-counts') : '') ?? GraphTabCounts::None,
+      layout: GraphTabLayout::fromConfig($preset->get('layout')),
     );
   }
 
@@ -103,8 +110,8 @@ final readonly class Preset {
    * - anchors: entities, URL aliases, links as written, and the front page.
    * - carriers: embedded entities (paragraphs) and the canonical URL of a page.
    * - each search and each count reaches direct uses only.
-   * - the map is enabled.
    * - the label of the Graph tab shows no counts.
+   * - the default layout.
    */
   public static function defaults(): self {
     $anchors = GraphSelectors::fromConfig([
@@ -125,8 +132,8 @@ final readonly class Preset {
       usesReach: Bridge\Usage\Reach::Direct,
       usedByCountReach: Bridge\Usage\Reach::Direct,
       usesCountReach: Bridge\Usage\Reach::Direct,
-      mapEnabled: TRUE,
       tabCounts: GraphTabCounts::None,
+      layout: GraphTabLayout::defaults(),
     );
   }
 

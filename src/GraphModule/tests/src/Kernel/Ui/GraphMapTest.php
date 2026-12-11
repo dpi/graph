@@ -23,6 +23,7 @@ use Drupal\graph\Form\GraphSettingsForm;
 use Drupal\graph\Settings\GraphButtonStyle;
 use Drupal\graph\Settings\GraphMapLayout;
 use Drupal\graph\Settings\GraphSettings;
+use Drupal\graph\Settings\GraphTabLayout;
 use Drupal\graph\Settings\Preset;
 use Drupal\graph\Ui\Controller\GraphController;
 use Drupal\graph\Ui\Controller\GraphNeighborhoodController;
@@ -604,14 +605,15 @@ final class GraphMapTest extends GraphTabTestBase {
   /**
    * Tests the defaults as installed.
    *
-   * The map is enabled by the default preset, with one hop at first and one hop per Expand, soft navigation, and
+   * The default preset's layout places the map, with one hop at first and one hop per Expand, soft navigation, and
    * buttons with an icon and text, valid by the schema. A site without the setting has soft navigation. With no preset,
-   * the map is enabled.
+   * the map is shown.
    */
   public function testDefaults(): void {
-    self::assertTrue($this->preset()->get('map'));
+    self::assertNull($this->preset()->get('map'));
+    self::assertTrue(Preset::fromEntity($this->preset())->mapEnabled());
     $this->assertConfigSchemaByName('graph.preset.default');
-    self::assertTrue(Preset::defaults()->mapEnabled);
+    self::assertTrue(Preset::defaults()->mapEnabled());
     self::assertSame(['hops' => 1, 'expand' => 1, 'layout' => 'forceatlas2', 'soft-navigation' => TRUE, 'buttons' => ['expand' => ['enabled' => TRUE]]], $this->config('graph.settings')->get('neighborhood'));
     $this->assertConfigSchemaByName('graph.settings');
     $settings = $this->container->get(GraphSettings::class);
@@ -652,43 +654,43 @@ final class GraphMapTest extends GraphTabTestBase {
   }
 
   /**
-   * Tests that disabling the map on the preset removes the map.
+   * Tests that taking the map out of the preset layout removes the map.
    *
-   * The map endpoint returns not found for the nodes of the preset, whatever the user permissions. When enabled again,
-   * both are back. The endpoint route stays, as the preset belongs to the node.
+   * The map endpoint returns not found for the nodes of the preset, whatever the user permissions. With the map placed
+   * again, both are back. The endpoint route stays, as the preset belongs to the node.
    */
   public function testDisabled(): void {
     $this->setUpCurrentUser([], self::MAP);
 
-    $form_state = $this->submitTabForm(['enabled' => NULL]);
+    $form_state = (new FormState())->setValues(['layout' => "used-by | uses\nproperties", 'op' => 'Save']);
+    $this->container->get('form_builder')->submitForm($this->presetForm(), $form_state);
     self::assertSame([], $form_state->getErrors());
-    self::assertFalse($this->preset()->get('map'));
-    self::assertFalse($this->presetFor(Bridge\Node\DrupalEntityNode::fromEntity($this->image))->mapEnabled);
+    self::assertFalse($this->presetFor(Bridge\Node\DrupalEntityNode::fromEntity($this->image))->mapEnabled());
 
     self::assertTrue($this->neighborhoodRouted());
     self::assertNull($this->map($this->image));
     self::assertStringNotContainsString('data-graph-map', $this->html($this->page($this->image)));
     try {
       $this->neighborhood($this->image);
-      self::fail('The endpoint answers for a node whose preset disables the map.');
+      self::fail('The endpoint answers for a node whose preset layout has no map.');
     }
     catch (NotFoundHttpException) {
     }
 
-    $this->setPreset(['map' => TRUE]);
+    $this->setPreset(['layout' => GraphTabLayout::fromText("map\nused-by | uses")->toConfig()]);
     self::assertNotNull($this->map($this->image));
     self::assertNotEmpty($this->neighborhood($this->image)['nodes']);
   }
 
   /**
-   * Tests disabling the map however the preset is saved, such as by `drush cset` or a config import, not only the form.
+   * Tests taking the map out of the layout however the preset is saved, such as by `drush cset` or a config import, not only the form.
    *
    * The preset read for the request is cleared.
    */
   public function testDisabledConfig(): void {
-    self::assertTrue($this->presetFor(Bridge\Node\DrupalEntityNode::fromEntity($this->image))->mapEnabled);
-    $this->config('graph.preset.default')->set('map', FALSE)->save();
-    self::assertFalse($this->presetFor(Bridge\Node\DrupalEntityNode::fromEntity($this->image))->mapEnabled);
+    self::assertTrue($this->presetFor(Bridge\Node\DrupalEntityNode::fromEntity($this->image))->mapEnabled());
+    $this->config('graph.preset.default')->set('layout', [['columns' => [['uses']]]])->save();
+    self::assertFalse($this->presetFor(Bridge\Node\DrupalEntityNode::fromEntity($this->image))->mapEnabled());
     self::assertNull($this->map($this->image));
     // The Graph tab still exists.
     self::assertSame('/node/{node}/graph', $this->container->get('router.route_provider')->getRouteByName('entity.node.graph')->getPath());
@@ -775,19 +777,6 @@ final class GraphMapTest extends GraphTabTestBase {
     $this->useGraph();
 
     return Url::fromRoute('graph.neighborhood', ['id' => $id])->access();
-  }
-
-  /**
-   * Submits the form of the `default` preset with the given map values, and the other values unchanged.
-   *
-   * @param array<string, mixed> $neighborhood
-   *   The map values: enabled (NULL unticks the checkbox).
-   */
-  private function submitTabForm(array $neighborhood): FormStateInterface {
-    $form_state = (new FormState())->setValues(['neighborhood' => $neighborhood, 'op' => 'Save']);
-    $this->container->get('form_builder')->submitForm($this->presetForm(), $form_state);
-
-    return $form_state;
   }
 
   /**

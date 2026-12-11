@@ -19,6 +19,7 @@ use Drupal\graph\Settings\Event\CollectPresetsEvent;
 use Drupal\graph\Settings\EventListener\PresetEntitiesListener;
 use Drupal\graph\Settings\GraphPresets;
 use Drupal\graph\Settings\GraphTabCounts;
+use Drupal\graph\Settings\GraphTabLayout;
 use Drupal\graph\Settings\Preset;
 use Drupal\graph\Settings\PresetConditions;
 use Drupal\KernelTests\KernelTestBase;
@@ -64,7 +65,7 @@ final class GraphPresetsTest extends KernelTestBase {
     self::assertSame('default', $preset->id);
     self::assertEquals(Preset::defaults()->usedByAnchors, $preset->usedByAnchors);
     self::assertEquals(Preset::defaults()->usesCarriers, $preset->usesCarriers);
-    self::assertTrue($preset->mapEnabled);
+    self::assertTrue($preset->mapEnabled());
     // Edited on the preset form.
     self::assertSame('entity.graph_preset.edit_form', $preset->editUrl?->getRouteName());
     self::assertSame(['graph_preset' => 'default'], $preset->editUrl->getRouteParameters());
@@ -72,13 +73,13 @@ final class GraphPresetsTest extends KernelTestBase {
     self::assertSame($preset, $this->presetFor(self::node()));
 
     // Saving a preset clears the presets read.
-    $this->setPreset(['uses-reach' => 'full', 'used-by-count-reach' => 'full', 'uses-count-reach' => 'direct', 'map' => FALSE]);
+    $this->setPreset(['uses-reach' => 'full', 'used-by-count-reach' => 'full', 'uses-count-reach' => 'direct', 'layout' => GraphTabLayout::fromText('used-by | uses')->toConfig()]);
     $changed = $this->presetFor(self::node());
     self::assertNotSame($preset, $changed);
     self::assertSame(Bridge\Usage\Reach::Full, $changed->usesReach);
     self::assertSame(Bridge\Usage\Reach::Full, $changed->usedByCountReach);
     self::assertSame(Bridge\Usage\Reach::Direct, $changed->usesCountReach);
-    self::assertFalse($changed->mapEnabled);
+    self::assertFalse($changed->mapEnabled());
   }
 
   /**
@@ -283,7 +284,7 @@ final class GraphPresetsTest extends KernelTestBase {
       'conditions' => ['conjunction' => 'or', 'conditions' => [['property' => 'type', 'value' => 'media']], 'groups' => []],
       'uses-reach' => 'full',
       'used-by-count-reach' => 'full',
-      'map' => FALSE,
+      'layout' => GraphTabLayout::fromText('used-by | uses')->toConfig(),
     ]);
     GraphPreset::create(['id' => 'heavy', 'label' => 'Heavy', 'weight' => 5])->save();
     $original = $this->preset()->toArray();
@@ -324,7 +325,7 @@ final class GraphPresetsTest extends KernelTestBase {
    * The event gives the listener the node.
    */
   public function testListener(): void {
-    $added = new Preset('added', [], [], [], [], Bridge\Usage\Reach::Full, Bridge\Usage\Reach::Full, Bridge\Usage\Reach::Full, Bridge\Usage\Reach::Full, FALSE, GraphTabCounts::None);
+    $added = new Preset('added', [], [], [], [], Bridge\Usage\Reach::Full, Bridge\Usage\Reach::Full, Bridge\Usage\Reach::Full, Bridge\Usage\Reach::Full, GraphTabCounts::None, GraphTabLayout::defaults());
     $nodes = [];
     $this->container->get('event_dispatcher')->addListener(CollectPresetsEvent::class, static function (CollectPresetsEvent $event) use ($added, &$nodes): void {
       $nodes[] = $event->node;
@@ -351,7 +352,7 @@ final class GraphPresetsTest extends KernelTestBase {
    * Tests that the presets are sorted by weight, lowest first, and presets with equal weights stay in the order added.
    */
   public function testEventOrder(): void {
-    $preset = static fn (string $id): Preset => new Preset($id, [], [], [], [], Bridge\Usage\Reach::Direct, Bridge\Usage\Reach::Direct, Bridge\Usage\Reach::Direct, Bridge\Usage\Reach::Direct, TRUE, GraphTabCounts::None);
+    $preset = static fn (string $id): Preset => new Preset($id, [], [], [], [], Bridge\Usage\Reach::Direct, Bridge\Usage\Reach::Direct, Bridge\Usage\Reach::Direct, Bridge\Usage\Reach::Direct, GraphTabCounts::None, GraphTabLayout::defaults());
     $event = new CollectPresetsEvent(self::node());
     self::assertNull($event->first());
 

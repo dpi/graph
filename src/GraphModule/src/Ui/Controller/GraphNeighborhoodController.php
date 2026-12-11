@@ -74,7 +74,7 @@ final class GraphNeighborhoodController implements ContainerInjectionInterface {
   /**
    * Returns the neighborhood as JSON.
    *
-   * Not found when the node preset disables the map.
+   * Not found when the layout of the node preset has no map.
    */
   public function __invoke(
     string $id,
@@ -83,7 +83,7 @@ final class GraphNeighborhoodController implements ContainerInjectionInterface {
     #[MapQueryParameter] bool $uses = TRUE,
     #[MapQueryParameter(name: 'used_by')] bool $usedBy = TRUE,
   ): JsonResponse {
-    if (!$preset->mapEnabled) {
+    if (!$preset->mapEnabled()) {
       throw new NotFoundHttpException();
     }
     $event = $this->settings->profiling !== GraphProfiling::Off

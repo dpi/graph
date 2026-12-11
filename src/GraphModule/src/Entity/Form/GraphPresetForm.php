@@ -15,7 +15,10 @@ use Drupal\graph\Entity\GraphPreset;
 use Drupal\graph\Settings\Conjunction;
 use Drupal\graph\Settings\GraphFacets;
 use Drupal\graph\Settings\GraphSelectors;
+use Drupal\graph\Settings\GraphSettings;
+use Drupal\graph\Settings\GraphTabBlock;
 use Drupal\graph\Settings\GraphTabCounts;
+use Drupal\graph\Settings\GraphTabLayout;
 use Drupal\graph\Settings\Preset;
 use Drupal\graph\Settings\PresetConditions;
 
@@ -28,7 +31,7 @@ use Drupal\graph\Settings\PresetConditions;
  * - the anchors and carriers of each search (Used by, and Uses). Each selector of node props is a table row, with a
  *   GraphProps field that suggests from the facets of the graph sources (GraphFacets), and a column per role.
  * - how far each search follows references.
- * - whether the tab shows the map.
+ * - the layout of the tab (GraphLayout).
  *
  * How the tab and the map are displayed is set in GraphSettingsForm.
  *
@@ -48,6 +51,7 @@ final class GraphPresetForm extends EntityForm {
 
   public function __construct(
     protected readonly GraphFacets $facets,
+    protected readonly GraphSettings $settings,
   ) {
   }
 
@@ -121,18 +125,14 @@ final class GraphPresetForm extends EntityForm {
       '#default_value' => $settings->tabCounts->value,
     ];
 
-    $form['neighborhood'] = [
-      '#type' => 'details',
-      '#title' => $this->t('Map'),
-      '#description' => $this->t('The map at the top of the Graph tab: the nodes around the entity, by references either way. How the map is laid out and how many hops the map shows are on the <a href=":settings">settings page</a>.', [':settings' => Url::fromRoute('graph.settings')->toString()]),
-      '#open' => TRUE,
-      '#tree' => TRUE,
-    ];
-    $form['neighborhood']['enabled'] = [
-      '#type' => 'checkbox',
-      '#title' => $this->t('Show the map'),
-      '#description' => $this->t("Disabled, the Graph tab of a node the preset is chosen for has no map, and the map's endpoint answers no request for the node, whatever the user's permissions."),
-      '#default_value' => $settings->mapEnabled,
+    $form['layout'] = [
+      '#type' => 'graph_layout',
+      '#title' => $this->t('Layout'),
+      '#description' => $this->t('The sections of the Graph tab, top to bottom, each of one or two columns, and the blocks in each column. A block in no column is not shown. The map is the nodes around the entity, by references either way, for users who may view the map; with no map in the layout, the map\'s endpoint answers no request for the preset\'s nodes. How the map is laid out and how many hops the map shows are on the <a href=":settings">settings page</a>, as is whether the Properties table shows: Properties can be placed either way. A column with nothing to show is left out, and so is a section. Without JavaScript, the layout is a line per section, <code>|</code> between the columns and commas between the blocks of a column, such as <code>used-by | uses</code>.', [':settings' => Url::fromRoute('graph.settings')->toString()]),
+      '#default_value' => $settings->layout,
+      '#notes' => $this->settings->propertiesEnabled ? [] : [
+        GraphTabBlock::Properties->value => $this->t('Off in the settings'),
+      ],
     ];
 
     return $form;
@@ -216,7 +216,8 @@ final class GraphPresetForm extends EntityForm {
     }
     $tabCounts = $form_state->getValue('tab-counts');
     $entity->set('tab-counts', (GraphTabCounts::tryFrom(\is_string($tabCounts) ? $tabCounts : '') ?? GraphTabCounts::None)->value);
-    $entity->set('map', (bool) $form_state->getValue(['neighborhood', 'enabled']));
+    $layout = $form_state->getValue('layout');
+    $entity->set('layout', ($layout instanceof GraphTabLayout ? $layout : GraphTabLayout::fromConfig($entity->get('layout')))->toConfig());
   }
 
   /**
