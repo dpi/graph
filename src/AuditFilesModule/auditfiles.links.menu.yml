@@ -81,24 +81,28 @@ auditfiles.file_entities:
   description: 'Every file entity.'
   parent: auditfiles.file_audit
   route_name: auditfiles.file_entities
+  weight: 1
 
 auditfiles.media_files:
   title: 'Media files'
   description: 'Every self-hosted media item: media of a file the site stores, not remote media such as a YouTube video.'
   parent: auditfiles.file_audit
   route_name: auditfiles.media_files
+  weight: 1
 
 auditfiles.disk_files:
   title: 'Files on disk'
   description: 'Every file on disk or in Flysystem, or the files of one directory.'
   parent: auditfiles.file_audit
   route_name: auditfiles.disk_files
+  weight: 1
 
 auditfiles.webform_files:
   title: 'Webform files'
   description: 'Every file uploaded with a webform submission, with the webform, who made the submission and the element of the upload.'
   parent: auditfiles.file_audit
   route_name: auditfiles.webform_files
+  weight: 1
 
 auditfiles.settings:
   title: 'File audit'
