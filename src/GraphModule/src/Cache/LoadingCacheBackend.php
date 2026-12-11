@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\graph\Cache;
 
 use Drupal\Core\Cache\CacheBackendInterface;
+use Drupal\Core\Cache\CacheTagsInvalidatorInterface;
 
 /**
  * Decorates a cache bin to skip writes while a graph load command runs.
@@ -18,7 +19,7 @@ use Drupal\Core\Cache\CacheBackendInterface;
  *
  * @internal
  */
-final class LoadingCacheBackend implements CacheBackendInterface {
+final class LoadingCacheBackend implements CacheBackendInterface, CacheTagsInvalidatorInterface {
 
   public function __construct(
     private readonly CacheBackendInterface $inner,
@@ -114,6 +115,17 @@ final class LoadingCacheBackend implements CacheBackendInterface {
 
   public function invalidateAll(): void {
     $this->inner->invalidateAll();
+  }
+
+  /**
+   * Invalidates the tags in the decorated bin, when the decorated bin invalidates tags itself.
+   *
+   * @phpstan-param list<string> $tags
+   */
+  public function invalidateTags(array $tags): void {
+    if ($this->inner instanceof CacheTagsInvalidatorInterface) {
+      $this->inner->invalidateTags($tags);
+    }
   }
 
   public function garbageCollection(): void {

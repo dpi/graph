@@ -9,6 +9,7 @@ use Dpi\Graph\Bridge\Drupal\DependencyInjection\DrupalServiceRegistrar;
 use Dpi\Graph\Bridge\Drupal\Field\TextField;
 use Dpi\Graph\Bridge\Drupal\Html\FormattedText;
 use Dpi\Graph\Console\Command\GraphBenchCommand;
+use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\entity_test\Entity\EntityTest;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
@@ -110,6 +111,20 @@ final class GraphLoadingTest extends KernelTestBase {
     $storage->resetCache([$id]);
     $storage->load($id);
     self::assertNotFalse($cache->get($cid));
+  }
+
+  /**
+   * Tests that a cache tag invalidation reaches the entity cache during a load command.
+   *
+   * Entity storage clears the cached revisions of an entity by the `{type}:{id}:revisions` cache tag.
+   */
+  public function testEntityCacheTags(): void {
+    $cache = $this->container->get('cache.entity');
+    $cache->set('revision', 'cached', CacheBackendInterface::CACHE_PERMANENT, ['user:1:revisions']);
+    $this->start($this->seedCommand());
+
+    $this->container->get('cache_tags.invalidator')->invalidateTags(['user:1:revisions']);
+    self::assertFalse($cache->get('revision'));
   }
 
   /**
