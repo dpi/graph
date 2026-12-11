@@ -12,8 +12,15 @@ declare(strict_types=1);
 namespace Dpi\Graph\Bridge\Drupal\Html;
 
 use Dpi\Graph\Bridge\Drupal as Bridge;
+use Drupal\Core\Cache\Cache;
+use Drupal\Core\Cache\CacheableMetadata;
+use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Render\RendererInterface;
+use Drupal\filter\FilterFormatInterface;
+use Drupal\filter\FilterPluginCollection;
+use Drupal\filter\Plugin\FilterBase;
 use Drupal\filter\Plugin\FilterInterface;
 
 /**
@@ -37,6 +44,16 @@ use Drupal\filter\Plugin\FilterInterface;
  *
  * The output is kept for the most recent texts filtered, removing the oldest
  * first. Each URL collector filters the same text in turn.
+ *
+ * The filters of the format run directly, in the order and with the rules of
+ * the core `processed_text`. The filters that never change a URL
+ * (LINK_NEUTRAL) are skipped. A format that does not exist or is disabled goes
+ * through the renderer.
+ *
+ * With a cache backend, the output is also cached by a hash of the format,
+ * language and text, with the cache tags of the format and the filters. A text
+ * that has not changed is not filtered again by the next load. The renderer
+ * output is not cached.
  */
 final class FormattedText
 {
@@ -44,6 +61,26 @@ final class FormattedText
      * The number of texts whose output is kept.
      */
     private const KEPT = 200;
+
+    /**
+     * The filters that are skipped: each only reformats the markup.
+     *
+     * A filter listed here never adds, removes or changes a URL. Each filter
+     * costs a full parse and serialize of the text.
+     *
+     * @var list<string>
+     */
+    private const LINK_NEUTRAL = [
+        'filter_htmlcorrector',
+    ];
+
+    /**
+     * The version of the filtered output in the cache.
+     *
+     * Increase the version when the filtering changes, so the output cached
+     * before the change is not used.
+     */
+    private const CACHE_VERSION = '1';
 
     /**
      * @var array<string, string>
@@ -59,6 +96,8 @@ final class FormattedText
 
     public function __construct(
         private readonly RendererInterface $renderer,
+        private readonly ?EntityTypeManagerInterface $entityTypeManager = null,
+        private readonly ?CacheBackendInterface $cache = null,
     ) {
         $this->order = new \SplQueue();
     }
@@ -93,15 +132,78 @@ final class FormattedText
             }
             $this->order->enqueue($key);
 
-            $element = [
-                '#type' => 'processed_text',
-                '#text' => $text,
-                '#format' => $format,
-                '#langcode' => $langcode,
-                '#filter_types_to_skip' => [FilterInterface::TYPE_TRANSFORM_REVERSIBLE],
-            ];
+            $cid = self::CACHE_VERSION . ':' . $key;
+            $cached = $this->cache?->get($cid);
+            if (is_object($cached) && is_string($cached->data)) {
+                return $cached->data;
+            }
 
-            return (string) $this->renderer->renderInIsolation($element);
+            $processed = $this->process($text, $format, $langcode);
+            if (null === $processed) {
+                $element = [
+                    '#type' => 'processed_text',
+                    '#text' => $text,
+                    '#format' => $format,
+                    '#langcode' => $langcode,
+                    '#filter_types_to_skip' => [FilterInterface::TYPE_TRANSFORM_REVERSIBLE],
+                ];
+
+                return (string) $this->renderer->renderInIsolation($element);
+            }
+            [$output, $cacheability] = $processed;
+            if (Cache::PERMANENT === $cacheability->getCacheMaxAge()) {
+                $this->cache?->set($cid, $output, Cache::PERMANENT, $cacheability->getCacheTags());
+            }
+
+            return $output;
         })();
+    }
+
+    /**
+     * Runs the filters of an enabled format on a text.
+     *
+     * The filters run as in ProcessedText::preRenderText(), without the
+     * reversible transformations and the link-neutral filters (LINK_NEUTRAL).
+     * HTML restrictors always run.
+     *
+     * @return array{0: string, 1: CacheableMetadata}|null
+     *   the output and its cacheability, or null when the format does not
+     *   exist or is disabled
+     */
+    private function process(string $text, ?string $formatId, string $langcode): ?array
+    {
+        if (null === $formatId || null === $this->entityTypeManager) {
+            return null;
+        }
+        $format = $this->entityTypeManager->getStorage('filter_format')->load($formatId);
+        if (!$format instanceof FilterFormatInterface || !$format->status()) {
+            return null;
+        }
+        $collection = $format->filters();
+        \assert($collection instanceof FilterPluginCollection);
+        $filters = [];
+        foreach ($collection as $filter) {
+            // ProcessedText::preRenderText() also reads the status property of
+            // FilterBase.
+            \assert($filter instanceof FilterBase);
+            $type = $filter->getType();
+            $applies = FilterInterface::TYPE_HTML_RESTRICTOR === $type
+                || (FilterInterface::TYPE_TRANSFORM_REVERSIBLE !== $type && !in_array($filter->getPluginId(), self::LINK_NEUTRAL, true));
+            if (true === $filter->status && $applies) {
+                $filters[] = $filter;
+            }
+        }
+        $cacheability = CacheableMetadata::createFromObject($format);
+        $text = str_replace(["\r\n", "\r"], "\n", $text);
+        foreach ($filters as $filter) {
+            $text = $filter->prepare($text, $langcode);
+        }
+        foreach ($filters as $filter) {
+            $result = $filter->process($text, $langcode);
+            $cacheability = $cacheability->merge(CacheableMetadata::createFromObject($result));
+            $text = $result->getProcessedText();
+        }
+
+        return [$text, $cacheability];
     }
 }

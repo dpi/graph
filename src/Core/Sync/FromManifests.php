@@ -58,7 +58,9 @@ trait FromManifests
      */
     final public function edges(): \Generator
     {
-        if (null === $this->combined) {
+        // The combined manifests release the edges once every edge is read, so
+        // a second read of the edges reads the manifests again.
+        if (null === $this->combined || $this->combined->released()) {
             foreach ($this->nodes() as $_) {
                 // nodes() reads the manifests, and the manifests have the
                 // edges.

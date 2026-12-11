@@ -17,6 +17,7 @@ use Dpi\Graph\Node;
 use Dpi\Graph\Props;
 use Dpi\Graph\Source;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
 
@@ -35,6 +36,11 @@ use Symfony\Component\DependencyInjection\Reference;
 final class DrupalServiceRegistrar
 {
     /**
+     * The service id of the cache bin for the filtered text of formatted text.
+     */
+    public const FORMATTED_TEXT_CACHE_BIN = 'cache.graph_formatted_text';
+
+    /**
      * @param list<NamespaceSettings> $namespaces
      *   the settings for each namespace of a connection, including the
      *   listeners enabled for the namespace (EntityGraphListenersPass)
@@ -45,7 +51,6 @@ final class DrupalServiceRegistrar
             // Builds the drupal:// adapters. Connections per settings.php.
             Bridge\Adapter\DrupalAdapterFactory::class,
             // Site sources.
-            Bridge\Source\EntityGraphSource::class,
             Bridge\Source\DrupalFileSystemSource::class,
             Bridge\Source\MenuGraphSource::class,
             Bridge\Source\BlockGraphSource::class,
@@ -53,7 +58,6 @@ final class DrupalServiceRegistrar
             Bridge\Field\ReferenceMap::class,
             Bridge\Entity\DisplayModes::class,
             Bridge\Entity\EntityIds::class,
-            Bridge\Html\FormattedText::class,
             Bridge\Url\LinkUris::class,
             Bridge\Url\InboundPaths::class,
             Bridge\Url\Visitor::class,
@@ -102,6 +106,13 @@ final class DrupalServiceRegistrar
         self::define($container, Bridge\File\DrupalFileUrls::class, self::autowired(Bridge\File\DrupalFileUrls::class)
             ->setFactory([Bridge\File\DrupalFileUrls::class, 'create'])
             ->setArguments([new Reference('stream_wrapper_manager'), new Reference(Source\FileSystem\FileSystems::class)]));
+
+        self::define($container, Bridge\Source\EntityGraphSource::class, self::autowired(Bridge\Source\EntityGraphSource::class)
+            ->setArgument('$entityMemoryCache', new Reference('entity.memory_cache', ContainerInterface::NULL_ON_INVALID_REFERENCE)));
+        // Caches the filtered text of formatted text fields, when the site has
+        // the formatted text cache bin.
+        self::define($container, Bridge\Html\FormattedText::class, self::autowired(Bridge\Html\FormattedText::class)
+            ->setArgument('$cache', new Reference(self::FORMATTED_TEXT_CACHE_BIN, ContainerInterface::NULL_ON_INVALID_REFERENCE)));
 
         $container->addCompilerPass(new EntityGraphListenersPass($namespaces));
     }
