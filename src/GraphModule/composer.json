@@ -49,12 +49,5 @@
             "php-http/discovery": false
         },
         "discard-changes": true
-    },
-    "extra": {
-        "patches": {
-            "drupal/core": {
-                "PHP 8.6: replace spl_object_hash() with spl_object_id() (#3616553)": "patches/core-3616553-spl-object-id.patch"
-            }
-        }
     }
 }
