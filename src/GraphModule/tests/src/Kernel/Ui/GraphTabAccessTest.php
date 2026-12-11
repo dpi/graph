@@ -8,8 +8,10 @@ use Dpi\Graph\Bridge\Drupal as Bridge;
 use Dpi\Graph\GraphStoreInterface;
 use Dpi\Graph\Id;
 use Dpi\Graph\Node;
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Url;
+use Drupal\entity_test\Entity\EntityTestExternal;
 use Drupal\graph\Display\GraphEntities;
 use Drupal\graph\Ui\Controller\EntityGraphController;
 use Drupal\graph\Ui\Controller\GraphController;
@@ -171,6 +173,34 @@ final class GraphTabAccessTest extends GraphTabTestBase {
     self::assertArrayHasKey('graph', $listBuilder->getOperations($this->article));
     $this->setUpCurrentUser([], ['access content', GraphTabAccess::MAP_PERMISSION]);
     self::assertArrayNotHasKey('graph', $listBuilder->getOperations($this->article));
+  }
+
+  /**
+   * Tests the Graph tab URL and operation of an entity whose page is a URL of another site.
+   *
+   * The entity class returns http://example.com for the canonical URL, which is not a route of the site. The tab is
+   * still under the canonical link template.
+   */
+  public function testExternalPage(): void {
+    $this->enableModules(['entity_test']);
+    $this->installEntitySchema('entity_test_external');
+    $this->container->get('router.builder')->rebuild();
+    $entity = EntityTestExternal::create(['name' => 'Elsewhere']);
+    $entity->save();
+    self::assertFalse($entity->toUrl('canonical')->isRouted());
+
+    $url = GraphRoutes::entityUrl($entity);
+    self::assertSame('entity.entity_test_external.graph', $url->getRouteName());
+    self::assertSame(['entity_test_external' => $entity->id()], $url->getRouteParameters());
+    self::assertStringEndsWith('/entity_test_external/' . $entity->id() . '/graph', $url->toString());
+
+    $this->setUpCurrentUser([], [...self::GRAPH, 'administer entity_test content']);
+    $hooks = $this->container->get(GraphTabHooks::class);
+    self::assertInstanceOf(GraphTabHooks::class, $hooks);
+    $operations = $hooks->entityOperation($entity, new CacheableMetadata());
+    $operation = $operations['graph']['url'] ?? NULL;
+    self::assertInstanceOf(Url::class, $operation);
+    self::assertSame($url->toString(), $operation->toString());
   }
 
   /**
