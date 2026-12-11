@@ -124,7 +124,8 @@ final readonly class GraphRoutes {
       $type->hasLinkTemplate('edit-form') => 'edit-form',
       default => NULL,
     };
-    $parameters = $rel === NULL ? [] : $entity->toUrl($rel)->getRouteParameters();
+    $page = $rel === NULL ? NULL : $entity->toUrl($rel);
+    $parameters = $page !== NULL && $page->isRouted() ? $page->getRouteParameters() : [];
 
     return Url::fromRoute("entity.{$id}.graph", [$id => $entity->id()] + $parameters);
   }

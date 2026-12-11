@@ -100,7 +100,7 @@ final class RenderedPageListener
         } catch (\Exception) {
             return null;
         }
-        if (!$this->visitor->canAccess($url)) {
+        if (!$url->isRouted() || !$this->visitor->canAccess($url)) {
             return null;
         }
 

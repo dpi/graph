@@ -11,6 +11,7 @@ use Dpi\Graph\Source;
 use Drupal\Core\Entity\Entity\EntityViewDisplay;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\Session\UserSession;
+use Drupal\entity_test\Entity\EntityTestExternal;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\filter\Entity\FilterFormat;
@@ -604,6 +605,34 @@ final class SiteUrlsGraphTest extends KernelTestBase {
     self::assertSame(['link:body:*:default+latest', 'page-link::*:default+latest'], $edges[$contact]['references'] ?? NULL);
     self::assertSame(['link:body:*:default+latest', 'page-link::*:default+latest'], $edges[self::nodeId($page) . ' > ' . $this->remote('https://elsewhere.com/cat.jpg')]['references'] ?? NULL);
     self::assertSame(['link:body:*:default+latest'], $edges[self::nodeId($hidden) . ' > ' . Bridge\Node\UrlNode::for(self::LOCAL . 'contact')]['references'] ?? NULL);
+  }
+
+  /**
+   * Tests that an entity whose page is a URL of another site is not rendered.
+   *
+   * The entity class returns http://example.com for the canonical URL, which is not a route of the site.
+   */
+  public function testRenderedPageExternal(): void {
+    $this->enableModules(['entity_test']);
+    $this->installEntitySchema('entity_test_external');
+    $this->letVisitorsView();
+    $entity = EntityTestExternal::create(['name' => 'Elsewhere']);
+    $entity->save();
+    self::assertFalse($entity->toUrl('canonical')->isRouted());
+
+    $this->setFeature(Bridge\Source\EventListener\RenderedPageListener::ID, TRUE);
+    $this->graph = $this->newGraph();
+    $this->build(['entity_test_external']);
+
+    $from = self::nodeId($entity) . ' > ';
+    $pageLinks = [];
+    foreach ($this->edges() as $edge => $props) {
+      $references = $props['references'] ?? [];
+      if (\str_starts_with($edge, $from) && \is_array($references) && \in_array('page-link::*:default+latest', $references, TRUE)) {
+        $pageLinks[] = $edge;
+      }
+    }
+    self::assertSame([], $pageLinks);
   }
 
   /**
