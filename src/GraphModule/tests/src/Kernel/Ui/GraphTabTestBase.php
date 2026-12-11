@@ -79,6 +79,7 @@ abstract class GraphTabTestBase extends KernelTestBase {
     $this->installSchema('file', ['file_usage']);
     $this->installSchema('node', ['node_access']);
     $this->installConfig(['field', 'system', 'image', 'file', 'media', 'node', 'filter', 'graph']);
+    $this->config('graph.settings')->set('default-connection', 'drupal')->save();
     // Run before the test builds graphs or sets services, as enabling features rebuilds the container. The bundle and
     // owner features are also enabled, as the features are disabled by default. The tests list the bundle of an entity,
     // such as the content type of an article, and the owner of the entity.
@@ -111,7 +112,7 @@ abstract class GraphTabTestBase extends KernelTestBase {
     // The graph the Graph tab reads the node map and props from.
     $this->container->set(GraphStoreInterface::class, $this->graph);
     // The graph the node of a page is read from (graph.node).
-    $this->container->set(GraphNodeConverter::class, new GraphNodeConverter(fn () => $this->graph, [new EntityGraphNodeRedirect($this->container->get('router.route_provider'), $this->container->get('entity_type.manager'))], $this->container->get('request_stack')));
+    $this->container->set(GraphNodeConverter::class, new GraphNodeConverter(fn () => $this->graph, [new EntityGraphNodeRedirect($this->container->get('router.route_provider'), $this->container->get('entity_type.manager'))], $this->container->get('request_stack'), 'drupal'));
     // The tests below cover the whole network. The Direct uses tests set the reach back.
     $this->setPreset(['uses-reach' => 'full', 'used-by-reach' => 'full', 'uses-count-reach' => 'full', 'used-by-count-reach' => 'full']);
 

@@ -13,6 +13,7 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\ParamConverter\ParamConverterInterface;
 use Drupal\graph\Settings\GraphPresets;
 use Drupal\graph\Settings\Preset;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 use Symfony\Component\Routing\Route;
 
@@ -43,11 +44,15 @@ final readonly class PresetConverter implements ParamConverterInterface {
    * @param \Closure(): \Dpi\Graph\GraphStoreInterface $graph
    *   The graph in the default connection, built only when an id is converted. The routes are built with the
    *   converter, and building the routes must not need the default connection to be reachable.
+   * @param string|null $defaultConnection
+   *   The default connection, or NULL when there is none.
    */
   public function __construct(
     private GraphPresets $presets,
     #[AutowireServiceClosure(GraphStoreInterface::class)]
     private \Closure $graph,
+    #[Autowire('%graph.default_connection%')]
+    private ?string $defaultConnection = NULL,
   ) {
   }
 
@@ -61,6 +66,10 @@ final readonly class PresetConverter implements ParamConverterInterface {
    * @phpstan-param array<string, mixed> $defaults
    */
   public function convert($value, $definition, $name, array $defaults): ?Preset {
+    if ($this->defaultConnection === NULL) {
+      return NULL;
+    }
+
     $subject = \is_string($value) ? $defaults[$value] ?? NULL : NULL;
     $node = match (TRUE) {
       $subject instanceof Node\NodeInterface => $subject,
