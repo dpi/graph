@@ -62,7 +62,7 @@ final class GraphTabWebformTest extends GraphTabTestBase {
     // Enabling a module rebuilt the container, without the graph that GraphTabTestBase::setUp() set on the container.
     $this->container->set(Bridge\Usage\UsageResolver::class, new Bridge\Usage\UsageResolver($this->graph));
     $this->container->set(GraphStoreInterface::class, $this->graph);
-    $this->container->set(GraphNodeConverter::class, new GraphNodeConverter(fn () => $this->graph, [new EntityGraphNodeRedirect($this->container->get('router.route_provider'), $this->container->get('entity_type.manager'))], $this->container->get('request_stack')));
+    $this->container->set(GraphNodeConverter::class, new GraphNodeConverter(fn () => $this->graph, [new EntityGraphNodeRedirect($this->container->get('router.route_provider'), $this->container->get('entity_type.manager'))], $this->container->get('request_stack'), 'drupal'));
     $this->setUpCurrentUser([], ['access content', 'view entity graph', 'view any webform submission']);
   }
 

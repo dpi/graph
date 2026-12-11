@@ -117,6 +117,25 @@ final class GraphTabLinksTest extends GraphTabTestBase {
   }
 
   /**
+   * With no default graph or default connection, the Graph routes are not found, and there is no tab or operation.
+   */
+  public function testNoDefaultConnection(): void {
+    $this->config('graph.settings')->set('default-connection', NULL)->save();
+    $this->container->get('kernel')->rebuildContainer();
+
+    foreach (['/node/' . $this->article->id() . '/graph', '/admin/graph/' . Bridge\Node\DrupalEntityNode::fromEntity($this->article)->id()] as $path) {
+      try {
+        $this->container->get('router.no_access_checks')->match($path);
+        self::fail('Found ' . $path);
+      }
+      catch (ParamNotConvertedException) {
+      }
+    }
+    self::assertFalse(Url::fromRoute('entity.node.graph', ['node' => $this->article->id()])->access());
+    self::assertArrayNotHasKey('graph', $this->container->get('entity_type.manager')->getListBuilder('node')->getOperations($this->article));
+  }
+
+  /**
    * Tests that the page of an entity node, by id, redirects to the Graph tab of the entity.
    *
    * Content entities and config entities both redirect.

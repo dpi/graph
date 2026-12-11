@@ -89,6 +89,7 @@ final class LayoutBuilderTest extends KernelTestBase {
     $this->installSchema('node', ['node_access']);
     $this->installSchema('layout_builder', ['inline_block_usage']);
     $this->installConfig(['field', 'system', 'image', 'file', 'media', 'node', 'filter', 'graph']);
+    $this->config('graph.settings')->set('default-connection', 'drupal')->save();
     // Run before the test builds graphs or sets services, as enabling features rebuilds the container.
     $this->enableFeatures();
 

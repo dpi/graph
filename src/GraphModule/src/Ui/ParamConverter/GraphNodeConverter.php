@@ -11,6 +11,7 @@ use Drupal\Core\Form\EnforcedResponseException;
 use Drupal\Core\ParamConverter\ParamConverterInterface;
 use Drupal\Core\Routing\LocalRedirectResponse;
 use Drupal\graph\Ui\Redirect\GraphNodeRedirectInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -43,6 +44,8 @@ final readonly class GraphNodeConverter implements ParamConverterInterface {
    * @param \Symfony\Component\HttpFoundation\RequestStack|null $requestStack
    *   The request stack, for the query a redirect keeps. Without a request stack, a redirect has only the query of the
    *   redirect URL.
+   * @param string|null $defaultConnection
+   *   The default connection, or NULL when there is none.
    */
   public function __construct(
     #[AutowireServiceClosure(GraphStoreInterface::class)]
@@ -50,6 +53,8 @@ final readonly class GraphNodeConverter implements ParamConverterInterface {
     #[AutowireIterator(GraphNodeRedirectInterface::TAG)]
     private iterable $redirects,
     private ?RequestStack $requestStack = NULL,
+    #[Autowire('%graph.default_connection%')]
+    private ?string $defaultConnection = NULL,
   ) {
   }
 
@@ -62,7 +67,7 @@ final readonly class GraphNodeConverter implements ParamConverterInterface {
    * @phpstan-param array<string, mixed> $defaults
    */
   public function convert($value, $definition, $name, array $defaults): ?Node\NodeInterface {
-    if (!\is_string($value) || $value === '') {
+    if ($this->defaultConnection === NULL || !\is_string($value) || $value === '') {
       return NULL;
     }
     try {
