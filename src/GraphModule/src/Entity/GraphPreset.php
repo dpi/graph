@@ -11,6 +11,7 @@ use Drupal\Core\Entity\Routing\AdminHtmlRouteProvider;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\graph\Entity\Form\GraphPresetForm;
 use Drupal\graph\Entity\ListBuilder\GraphPresetListBuilder;
+use Drupal\graph\Settings\GraphTabLayout;
 
 /**
  * Defines a preset of Graph tab settings.
@@ -18,7 +19,7 @@ use Drupal\graph\Entity\ListBuilder\GraphPresetListBuilder;
  * A preset stores:
  * - the anchors and carriers of each search (Used by, and Uses), each a selector of node props (GraphSelectors).
  * - how far each search and each count (UsageCounter) follows references.
- * - whether the Graph tab shows the map.
+ * - the layout of the Graph tab (GraphTabLayout).
  *
  * GraphPresets::for() chooses the preset for the pages of a graph node,
  * as a Preset, from the presets collected for the node (CollectPresetsEvent).
@@ -77,8 +78,8 @@ use Drupal\graph\Entity\ListBuilder\GraphPresetListBuilder;
     'uses-reach',
     'used-by-count-reach',
     'uses-count-reach',
-    'map',
     'tab-counts',
+    'layout',
   ],
 )]
 final class GraphPreset extends ConfigEntityBase {
@@ -113,11 +114,6 @@ final class GraphPreset extends ConfigEntityBase {
   protected array $conditions = ['conjunction' => 'and', 'conditions' => [], 'groups' => []];
 
   /**
-   * Whether the Graph tab shows the map.
-   */
-  protected bool $map = TRUE;
-
-  /**
    * Sets the defaults for the settings.
    *
    * @phpstan-param array<string, mixed> $values
@@ -134,6 +130,7 @@ final class GraphPreset extends ConfigEntityBase {
       'used-by-count-reach' => 'direct',
       'uses-count-reach' => 'direct',
       'tab-counts' => 'none',
+      'layout' => GraphTabLayout::defaults()->toConfig(),
     ], $entity_type);
   }
 

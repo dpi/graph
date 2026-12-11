@@ -111,3 +111,23 @@
 .graph-path__separator {
   color: light-dark(#8a9099, #7d838c);
 }
+
+/* The sections of the Graph tab. */
+.graph-tab-row {
+  margin-block-end: 1rem;
+}
+
+.graph-tab-row--columns-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.graph-tab-row__column {
+  min-width: 0;
+}
+
+.graph-tab-row__column > :first-child {
+  margin-block-start: 0;
+}

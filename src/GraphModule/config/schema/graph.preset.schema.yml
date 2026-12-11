@@ -1,6 +1,6 @@
 graph.preset.*:
   type: config_entity
-  label: "Graph tab preset: what the Graph tab lists, how far the tab's searches and the counts reach, and whether the tab shows the map, for the nodes the preset is chosen for (GraphPresets)"
+  label: "Graph tab preset: what the Graph tab lists, how far the tab's searches and the counts reach, and the tab's layout, for the nodes the preset is chosen for (GraphPresets)"
   mapping:
     id:
       type: machine_name
@@ -54,9 +54,6 @@ graph.preset.*:
         Choice:
           - full
           - direct
-    map:
-      type: boolean
-      label: 'Whether the Graph tab shows the map, and the map''s endpoint answers for the node'
     tab-counts:
       type: string
       label: 'Which counts the label of an entity''s Graph tab shows: none, both, used-by, uses or total'
@@ -67,3 +64,25 @@ graph.preset.*:
           - used-by
           - uses
           - total
+    layout:
+      type: sequence
+      label: 'The sections of the Graph tab, in order'
+      sequence:
+        type: mapping
+        label: 'A section'
+        mapping:
+          columns:
+            type: sequence
+            label: 'The columns of the section'
+            sequence:
+              type: sequence
+              label: 'The blocks of the column, in order'
+              sequence:
+                type: string
+                label: 'A block'
+                constraints:
+                  Choice:
+                    - map
+                    - used-by
+                    - uses
+                    - properties

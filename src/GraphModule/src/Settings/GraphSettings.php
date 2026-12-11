@@ -46,7 +46,7 @@ final class GraphSettings {
   }
 
   /**
-   * Whether the Graph tab shows the node props, as stored in the graph, in a table under Uses.
+   * Whether the Graph tab shows the node props, as stored in the graph, in a table.
    */
   public bool $propertiesEnabled {
     get => $this->config()->get('properties') !== FALSE;

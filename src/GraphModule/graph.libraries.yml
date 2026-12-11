@@ -50,3 +50,19 @@ props:
     name: GPL-2.0-or-later
     url: https://www.drupal.org/licensing/faq
     gpl-compatible: true
+
+layout:
+  js:
+    js/graph-layout.js: {}
+  css:
+    component:
+      css/graph-layout.css: {}
+  dependencies:
+    - core/drupal
+    - core/once
+    - core/drupal.announce
+    - core/sortable
+  license:
+    name: GPL-2.0-or-later
+    url: https://www.drupal.org/licensing/faq
+    gpl-compatible: true

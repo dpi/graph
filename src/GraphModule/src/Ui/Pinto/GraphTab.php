@@ -6,15 +6,14 @@ namespace Drupal\graph\Ui\Pinto;
 
 use Drupal\Core\Cache\RefinableCacheableDependencyInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\graph\Settings\GraphTabBlock;
+use Drupal\graph\Settings\GraphTabLayout;
 use Drupal\pinto\Object\DrupalInvokableSlotsTrait;
 use Pinto\Attribute\Asset\Css;
 use Pinto\Slots\Build;
 
 /**
- * Shows the Graph tab of an entity (graph_tab).
- *
- * The tab shows a map of the nodes around the entity, when enabled, then the nodes that use the entity, and the nodes
- * the entity uses. Each section is in a details element.
+ * Shows the Graph tab of an entity (graph_tab), in the preset layout.
  *
  * @internal
  */
@@ -25,7 +24,7 @@ final class GraphTab implements RefinableCacheableDependencyInterface {
 
   /**
    * @param GraphMap|null $map
-   *   The map of the nodes around the entity. NULL when the map is turned off, or the user cannot view the map.
+   *   The map of the nodes around the entity. NULL when the layout has no map, or the user cannot view the map.
    * @param string|\Stringable $usedByAnchors
    *   The labels of the anchors Used by stops at, or "nothing".
    * @param string|\Stringable $usedByCarriers
@@ -46,6 +45,8 @@ final class GraphTab implements RefinableCacheableDependencyInterface {
    *   The node props as stored in the graph, or NULL when the node is not in the graph.
    * @param bool $propertiesEnabled
    *   Whether the tab shows the node props. When disabled, the tab has no Properties table.
+   * @param \Drupal\graph\Settings\GraphTabLayout $layout
+   *   The layout of the tab.
    */
   public function __construct(
     public readonly ?GraphMap $map,
@@ -59,6 +60,7 @@ final class GraphTab implements RefinableCacheableDependencyInterface {
     public readonly GraphTabSection $uses,
     public readonly ?array $props,
     public readonly bool $propertiesEnabled,
+    public readonly GraphTabLayout $layout,
   ) {
     // The graph changes without invalidating any cache tag.
     $this->mergeCacheMaxAge(0);
@@ -67,16 +69,61 @@ final class GraphTab implements RefinableCacheableDependencyInterface {
   protected function build(Build $build): Build {
     // The map, with the core htmx integration for soft navigation (GraphMap). Each section is in a details element,
     // which is a render array, so the sections are built here.
-    $map = $this->map === NULL ? [] : ($this->map)();
-    if ($this->map?->softNavigation) {
+    $map = $this->map === NULL ? NULL : ($this->map)();
+    if ($map !== NULL && $this->map?->softNavigation) {
       $map['#attached']['library'][] = 'core/drupal.htmx';
     }
+    $blocks = [
+      GraphTabBlock::Map->value => $map,
+      GraphTabBlock::UsedBy->value => self::details($this->usedBy),
+      GraphTabBlock::Uses->value => self::details($this->uses),
+      GraphTabBlock::Properties->value => $this->propertiesEnabled ? $this->props() : NULL,
+    ];
 
+    // The blocks are rendered in the layout only.
     return $build
-      ->set('map', $map)
-      ->set('usedBy', self::details($this->usedBy))
-      ->set('uses', self::details($this->uses))
-      ->set('props', $this->propertiesEnabled ? $this->props() : []);
+      ->set('map', NULL)
+      ->set('usedBy', NULL)
+      ->set('uses', NULL)
+      ->set('props', NULL)
+      ->set('layout', $this->rows($blocks));
+  }
+
+  /**
+   * Gets the rows of the tab, without what has nothing to show.
+   *
+   * @param array<string, array<string, mixed>|null> $blocks
+   *   The render array of each block, keyed by block value. NULL when not shown.
+   *
+   * @return list<\Drupal\graph\Ui\Pinto\GraphTabRow>
+   *   The rows.
+   */
+  private function rows(array $blocks): array {
+    $rows = [];
+    $intro = FALSE;
+    foreach ($this->layout->sections as $section) {
+      $columns = [];
+      $searches = FALSE;
+      foreach ($section as $column) {
+        $shown = [];
+        foreach ($column as $block) {
+          $searches = $searches || $block === GraphTabBlock::UsedBy || $block === GraphTabBlock::Uses;
+          if (($build = $blocks[$block->value] ?? NULL) !== NULL) {
+            $shown[] = $build;
+          }
+        }
+        if ($shown !== []) {
+          $columns[] = $shown;
+        }
+      }
+      if ($columns === []) {
+        continue;
+      }
+      $rows[] = GraphTabRow::create($columns, intro: $searches && !$intro);
+      $intro = $intro || $searches;
+    }
+
+    return $rows;
   }
 
   /**
