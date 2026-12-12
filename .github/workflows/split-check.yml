@@ -4,6 +4,7 @@ name: split-check
 # check before a release, so a problem found here would block the next tag.
 on:
   push:
+    branches: [main]
     paths:
       - 'src/**'
       - 'composer.json'
