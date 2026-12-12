@@ -2,6 +2,7 @@ name: graph
 
 on:
   push:
+    branches: [main]
     paths: &paths
       - 'src/**'
       - 'bench/**'
