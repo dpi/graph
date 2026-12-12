@@ -24,3 +24,34 @@
   line-height: 1.5em;
   text-align: center;
 }
+
+.graph-tab-count-badge-arrow {
+  --graph-tab-count-badge-arrow-turn: 0deg;
+
+  width: 0.8em;
+  height: 0.8em;
+  margin-inline-end: 0.2em;
+  vertical-align: -0.05em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: rotate(var(--graph-tab-count-badge-arrow-turn));
+  transition: transform 0.3s cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.graph-tab-count-badge-arrow--in {
+  --graph-tab-count-badge-arrow-turn: 180deg;
+}
+
+:is(a:hover, a:focus-visible) .graph-tab-count-badge-arrow {
+  transform: rotate(var(--graph-tab-count-badge-arrow-turn)) translate(0.1em, -0.1em);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(a:hover, a:focus-visible) .graph-tab-count-badge-arrow {
+    transform: rotate(var(--graph-tab-count-badge-arrow-turn));
+  }
+}
