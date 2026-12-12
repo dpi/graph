@@ -1,7 +1,7 @@
 {#
 /**
  * @file
- * The file ids that Drupal records usage of, and that no file entity has, as of when the graph was last built.
+ * The file ids that Drupal records usage of, and that no file entity has.
  *
  * Available variables:
  * - table: the table of the file ids. Each row has the file id and the usage.
@@ -17,7 +17,7 @@
   pager: 'array<string, mixed>',
   graph: 'string|null',
 } %}
-<p>{% trans %}File ids that Drupal records usage of but that no file entity has, as of when the graph was last built (<code>dr graph:seed</code>). The usage is left over from a file deleted without its usage.{% endtrans %}</p>
+<p>{% trans %}File ids that Drupal records usage of but that no file entity has. The usage is left over from a file deleted without its usage.{% endtrans %}</p>
 {% if graph %}
   <p>{% trans %}The audited graph does not have the file usage source, so the audited graph has no file usage. Add <em>File usage</em> to <a href="{{ graph }}">the graph's sources</a>, then rebuild the graph.{% endtrans %}</p>
 {% else %}

@@ -14,8 +14,8 @@ use Pinto\Slots\Slot;
 /**
  * The Broken file links page (auditfiles_missing_files).
  *
- * The page lists the files that content links to and that no file system had, as of when the graph was last built. The
- * table has each file and the referrers that use the file, then the pager.
+ * The page lists the files that content links to and that no file system has. The table has each file and the referrers
+ * that use the file, then the pager.
  *
  * @internal
  */

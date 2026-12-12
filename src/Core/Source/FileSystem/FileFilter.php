@@ -16,7 +16,7 @@ namespace Dpi\Graph\Source\FileSystem;
  * exclude list, or both.
  *
  * With no patterns, the filter includes every file. The empty filter is the
- * default for LocalFileSystem and FlysystemFileSystem.
+ * default filter of each file system.
  *
  * A pattern matches the whole path, relative to the file system root, and `*`
  * also matches `/`. The filter checks the file first, then each parent

@@ -14,9 +14,9 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 /**
  * The Unused media report.
  *
- * The report lists the media items whose source is a file entity, and that nothing references or embeds, as of when the
- * graph was last built. The media items are the media nodes with `present` and `managedFile`, and no edge to the node,
- * in label order. Media of remote content, such as a remote video, are not listed.
+ * The report lists the media items whose source is a file entity, and that nothing references or embeds. The media
+ * items are the media nodes with `present` and `managedFile`, and no edge to the node, in label order. Media of remote
+ * content, such as a remote video, are not listed.
  *
  * Any edge to a media item counts: a reference field, or an embed in text, in the default or the latest revision. A
  * media item is still listed when only something that the audited graph does not read uses the media item. Examples are

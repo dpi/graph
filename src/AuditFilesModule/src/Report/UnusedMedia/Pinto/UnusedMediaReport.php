@@ -14,8 +14,8 @@ use Pinto\Slots\Slot;
 /**
  * The Unused media page (auditfiles_unused_media).
  *
- * The page lists the media items of a file that nothing references or embeds, as of when the graph was last built. The
- * table has each media item and the media type, then the pager.
+ * The page lists the media items of a file that nothing references or embeds. The table has each media item and the
+ * media type, then the pager.
  *
  * @internal
  */

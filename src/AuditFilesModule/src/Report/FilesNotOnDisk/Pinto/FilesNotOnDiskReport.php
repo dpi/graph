@@ -14,8 +14,8 @@ use Pinto\Slots\Slot;
 /**
  * The Files not on disk page (auditfiles_files_not_on_disk).
  *
- * The page lists the file entities whose file is not on disk or in Flysystem, as of when the graph was last built. The
- * table has each file entity id, the file entity and the `uri`, then the pager.
+ * The page lists the file entities whose file is not in the site file systems. The table has each file entity id, the
+ * file entity and the `uri`, then the pager.
  *
  * @internal
  */

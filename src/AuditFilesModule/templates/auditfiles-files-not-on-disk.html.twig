@@ -3,7 +3,7 @@
  * @file
  * The Files not on disk report.
  *
- * The report lists the file entities whose file is not on disk or in Flysystem, as of when the graph was last built.
+ * The report lists the file entities whose file is not in the site file systems.
  *
  * Available variables:
  * - table: the table of the file entities. Each row has the file entity id, the file entity and the `uri`.
@@ -16,6 +16,6 @@
   table: 'array<string, mixed>',
   pager: 'array<string, mixed>',
 } %}
-<p>{% trans %}File entities whose file was not on disk or in Flysystem, as of when the graph was last built (<code>dr graph:seed</code>).{% endtrans %}</p>
+<p>{% trans %}File entities whose file is not in the site file systems.{% endtrans %}</p>
 {{ table }}
 {{ pager }}

@@ -13,9 +13,9 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 /**
  * The Media files report.
  *
- * The report lists every media item whose source is a file entity, as of when the graph was last built. The media items
- * are the media nodes with `present` and `managedFile` (EntityPropsListener::MANAGED_FILE), in label order. Media of
- * remote content, such as a remote video, are not listed.
+ * The report lists every media item whose source is a file entity. The media items are the media nodes with `present`
+ * and `managedFile` (EntityPropsListener::MANAGED_FILE), in label order. Media of remote content, such as a remote
+ * video, are not listed.
  *
  * The store selects the media whose `label` matches the filter (FileNodes). So no other node and no edge is read.
  *

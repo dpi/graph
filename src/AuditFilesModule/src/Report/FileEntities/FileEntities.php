@@ -13,8 +13,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 /**
  * The File entities report.
  *
- * The report lists every file entity, as of when the graph was last built. The file entities are the file entity nodes
- * with `present`, in `uri` order.
+ * The report lists every file entity. The file entities are the file entity nodes with `present`, in `uri` order.
  *
  * The store selects the file entities whose `uri` matches the filter (FileNodes). So no other node and no edge is
  * read.

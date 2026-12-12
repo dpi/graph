@@ -65,7 +65,7 @@ export class Editor {
    * The media item is named after the file without the extension (ada.jpg becomes "ada"). With `as`, the fixture is
    * uploaded under that file name instead, so one fixture can be several media items with different names.
    */
-  async uploadImage(mediaType: 'image' | 'headshot', fileName: string, alt: string, as?: string) {
+  async uploadImage(mediaType: 'image' | 'headshot' | 'sponsor_logo', fileName: string, alt: string, as?: string) {
     const page = this.page;
     await page.goto(`/media/add/${mediaType}`);
     // The upload label depends on the theme ("Add a new file" in Claro, the field label in Stark).
@@ -137,11 +137,11 @@ export class Editor {
   }
 
   /**
-   * Gets the file URL of a media item as a root-relative URL.
+   * Gets the file URL of a media item: root-relative for a file the site serves, absolute for a file another host serves.
    *
    * The media item is found in the media overview and opened. For example:
    * - a file on disk: /sites/default/files/2026-09/ada.jpg.
-   * - a file in the S3 bucket, which Drupal serves: /flysystem/files/s3?file=2026-09%2Fada.jpg.
+   * - a file in the bucket of Flysystem, which Drupal serves: /flysystem/files/fly?file=2026-09%2Fada.jpg.
    * - a file in the private file system: /system/files/2026-09/speaker-agreement.pdf.
    */
   async mediaFileUrl(mediaName: string): Promise<string> {
@@ -154,7 +154,7 @@ export class Editor {
     const href = await file.getAttribute('href');
     if (!href) throw new Error(`Media ${mediaName} has no file link`);
     const url = new URL(href, page.url());
-    return url.pathname + url.search;
+    return url.origin === new URL(page.url()).origin ? url.pathname + url.search : url.href;
   }
 
   // ---------------------------------------------------------------- form fields

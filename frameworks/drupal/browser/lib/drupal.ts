@@ -403,7 +403,7 @@ export class Drupal {
     await expect(page.getByRole('row', { name: new RegExp(`^${field.label} field_`) })).toBeVisible();
   }
 
-  /** Sets the "Upload destination" of a file or image field, e.g. "Flysystem: s3". */
+  /** Sets the "Upload destination" of a file or image field, e.g. "Flysystem: fly". */
   async setUploadDestination(bundle: Bundle, label: string, destination: string) {
     const page = this.page;
     await page.goto(fieldsUrl(bundle));

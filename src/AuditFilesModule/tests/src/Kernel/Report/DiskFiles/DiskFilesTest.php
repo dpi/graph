@@ -70,7 +70,7 @@ final class DiskFilesTest extends FileReportTestBase {
     self::assertSame([], $report->trail);
     $page = (new Reports\DiskFiles\Controller\DiskFilesController($this->diskFilesReport(), $this->container->get('date.formatter'), $this->reportTable()))(Request::create('/admin/reports/file-audit/files'));
     $html = (string) $renderer->renderInIsolation($page);
-    self::assertStringContainsString('<p>Files on disk or in Flysystem', $html);
+    self::assertStringContainsString('<p>Files in the site file systems', $html);
     self::assertStringNotContainsString('public://gone.pdf', $html);
     self::assertSame(0, $page['#cache']['max-age'] ?? NULL);
     // Each filter link fetches the main content of the page (htmx), replaces
@@ -87,7 +87,7 @@ final class DiskFilesTest extends FileReportTestBase {
       'data-hx-push-url' => $url,
     ], DiskFilesPinto\DiskFilesReport::htmx((new Reports\DiskFiles\DiskFileFilter())->withByDirectory(TRUE)));
     self::assertStringContainsString('data-hx-get="' . $url . '"', $html);
-    self::assertSame(3, \substr_count($html, 'data-hx-get='), 'By directory, Local and Flysystem: every file and all file systems are the current filters, which are no links');
+    self::assertSame(4, \substr_count($html, 'data-hx-get='), 'By directory and each kind of file system: every file and all file systems are the current filters, which are no links');
     self::assertContains('core/drupal.htmx', $page['#attached']['library'] ?? []);
     $attributes = $report->pager['#attributes'] ?? NULL;
     self::assertIsArray($attributes);

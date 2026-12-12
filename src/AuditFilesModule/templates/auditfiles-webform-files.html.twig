@@ -1,7 +1,7 @@
 {#
 /**
  * @file
- * The files uploaded with webform submissions, as of when the graph was last built.
+ * The files uploaded with webform submissions.
  *
  * Available variables:
  * - table: the table of the files. Each row has the file, the `uri`, the webform, the submission, the user who made
@@ -17,7 +17,7 @@
   pager: 'array<string, mixed>',
   available: 'bool',
 } %}
-<p>{% trans %}Files uploaded with webform submissions, as of when the graph was last built (<code>dr graph:seed</code>).{% endtrans %}</p>
+<p>{% trans %}Files uploaded with webform submissions.{% endtrans %}</p>
 {% if available %}
   {{ table }}
   {{ pager }}

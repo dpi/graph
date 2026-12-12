@@ -16,7 +16,7 @@ use Drupal\Core\Url;
 /**
  * Reads the file nodes that the reports list.
  *
- * The nodes are file entity nodes, media nodes of a file entity, and the nodes of files on disk or in Flysystem. Each
+ * The nodes are file entity nodes, media nodes of a file entity, and the nodes of files in the site file systems. Each
  * node is read from the audited graph store (auditfiles.graph_store).
  *
  * Nodes are selected by node id prefix. The node factory also uses the prefix to choose the node class. The store
@@ -52,7 +52,7 @@ final readonly class FileNodes {
   }
 
   /**
-   * Matches the edge from a file entity to the file on disk or in Flysystem.
+   * Matches the edge from a file entity to the file node.
    *
    * The entity source adds the edge only when a file system has the file of the file entity.
    */
@@ -161,7 +161,7 @@ final readonly class FileNodes {
   }
 
   /**
-   * Reads the nodes of files on disk or in Flysystem that match the conditions and text.
+   * Reads the file nodes that match the conditions and text.
    *
    * @param list<\Dpi\Graph\Filter\Condition> $conditions
    *   The conditions.

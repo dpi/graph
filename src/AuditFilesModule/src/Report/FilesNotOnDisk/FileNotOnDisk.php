@@ -7,7 +7,7 @@ namespace Drupal\auditfiles\Report\FilesNotOnDisk;
 use Drupal\Core\Url;
 
 /**
- * A file entity whose file is not on disk or in Flysystem (FilesNotOnDisk).
+ * A file entity whose file is not in the site file systems (FilesNotOnDisk).
  *
  * @internal
  */

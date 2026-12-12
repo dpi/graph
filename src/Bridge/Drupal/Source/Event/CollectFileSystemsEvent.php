@@ -17,8 +17,7 @@ use Symfony\Contracts\EventDispatcher\Event;
 /**
  * Collects the site file systems, once, when DrupalFileSystems builds them.
  *
- * Each listener adds the file systems of the schemes that the listener knows,
- * such as the local stream wrappers or the Flysystem schemes.
+ * Each listener adds the file systems of the schemes that the listener knows.
  */
 final class CollectFileSystemsEvent extends Event
 {

@@ -40,6 +40,7 @@ final class DrupalNodeFactory implements Node\NodeFactoryInterface
         FrontNode::class,
         Source\FileSystem\LocalFileNode::class,
         Source\FileSystem\FlysystemFileNode::class,
+        Source\FileSystem\S3FileNode::class,
         Source\Remote\RemoteNode::class,
     ];
 

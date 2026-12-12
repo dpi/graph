@@ -14,8 +14,8 @@ use Pinto\Slots\Slot;
 /**
  * The Shared media files page (auditfiles_shared_media_files).
  *
- * The page lists the file entities that two or more media items are of, as of when the graph was last built. The table
- * has each file entity, the `uri` and the media items, then the pager.
+ * The page lists the file entities that two or more media items are of. The table has each file entity, the `uri` and
+ * the media items, then the pager.
  *
  * @internal
  */

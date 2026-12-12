@@ -47,7 +47,7 @@ final class FileEntitiesTest extends FileReportTestBase {
     // The page has the intro, then the table, and is never cached.
     $page = $controller();
     $html = (string) $renderer->renderInIsolation($page);
-    self::assertStringContainsString('<p>Every file entity, as of when the graph was last built', $html);
+    self::assertStringContainsString('<p>Every file entity', $html);
     self::assertStringNotContainsString('public://unused.txt', $html);
     self::assertSame(0, $page['#cache']['max-age'] ?? NULL);
     $rows = [];
@@ -86,7 +86,7 @@ final class FileEntitiesTest extends FileReportTestBase {
     self::assertSame(2, $report->entries()->total());
 
     $path = '/admin/reports/file-audit/file-entities';
-    $this->assertReportPage('auditfiles.file_entities', $path, ['Every file entity, as of when the graph was last built', 'public://brochure.pdf', 'public://leaflet.pdf'], ['public://gone.pdf'], [1, 2], [
+    $this->assertReportPage('auditfiles.file_entities', $path, ['Every file entity', 'public://brochure.pdf', 'public://leaflet.pdf'], ['public://gone.pdf'], [1, 2], [
       ['File', 'URI'],
       ['brochure.pdf', 'public://brochure.pdf'],
       ['leaflet.pdf', 'public://leaflet.pdf'],

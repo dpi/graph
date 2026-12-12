@@ -17,10 +17,10 @@ services:
   Dpi\Graph\Source\File\FileSource:
     arguments: ['%app.root%/../var/graph']
 
-  stream_wrapper.flysystem.s3:
+  stream_wrapper.flysystem.fly:
     class: Drupal\flysystem\StreamWrapper\FlysystemStreamWrapper
     public: true
     calls:
       - [setFactory, ['@flysystem.filesystem_factory']]
     tags:
-      - { name: stream_wrapper, scheme: s3 }
+      - { name: stream_wrapper, scheme: fly }

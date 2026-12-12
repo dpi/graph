@@ -32,7 +32,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 #[Source\AsGraphSource(
     name: 'filesystem',
     label: 'Files on disk',
-    description: 'Each file in the file systems, such as public, private and Flysystem storage.',
+    description: 'Each file in the site file systems.',
 )]
 final class DrupalFileSystemSource implements Sync\ManifestSourceInterface, Source\Facet\FacetProviderInterface
 {

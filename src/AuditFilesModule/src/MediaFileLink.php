@@ -28,8 +28,8 @@ final readonly class MediaFileLink {
    * @param \Dpi\Graph\Props\NodePropsInterface|null $fileProps
    *   The file entity props. NULL when the graph has no file entity node.
    * @param bool $onDisk
-   *   Whether the file entity has an edge to the file node (Relation::FILE). Only a file on disk or in Flysystem has
-   *   the edge.
+   *   Whether the file entity has an edge to the file node (Relation::FILE). Only a file in a file system has the
+   *   edge.
    */
   public function __construct(
     public Bridge\Node\DrupalEntityNode $media,

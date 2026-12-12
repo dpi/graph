@@ -22,5 +22,6 @@ listeners:
   - layout-section
   - local-files
   - flysystem-files
+  - s3fs-files
   - missing-entities
 updates: live

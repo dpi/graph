@@ -38,8 +38,8 @@ test('Embed media and content in rich text', async ({ page }) => {
     await expect(embed.getByRole('link')).toHaveAttribute('href', `/node/${id}`);
   }
   // Embed media: the media is rendered through the display, so the image is an image style, not the original file.
-  // The image comes from the files directory, or for a headshot, from the S3 bucket through Drupal
-  // (/flysystem/files/s3?file=styles%2F…).
+  // The image comes from the files directory, or for a headshot, from the bucket of Flysystem through Drupal
+  // (/flysystem/files/fly?file=styles%2F…).
   for (const alt of ['Keynote stage', 'Ada Lovelace', 'Grace Hopper']) {
     const img = page.getByRole('img', { name: alt, exact: true });
     await expect(img).toBeVisible();

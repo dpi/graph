@@ -14,8 +14,7 @@ use Pinto\Slots\Slot;
 /**
  * The File entities page (auditfiles_file_entities).
  *
- * The page lists every file entity, as of when the graph was last built. The table has each file entity and the `uri`,
- * then the pager.
+ * The page lists every file entity. The table has each file entity and the `uri`, then the pager.
  *
  * @internal
  */

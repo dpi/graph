@@ -10,8 +10,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 /**
  * The kind of file system that stores a file.
  *
- * A file is on a local disk (LocalFileNode), or in Flysystem (FlysystemFileNode), such as an S3 bucket. Each kind has
- * a node class, and the node ids of that class start with the kind prefix.
+ * Each kind has a node class, such as LocalFileNode, and the node ids of that class start with the kind prefix.
  *
  * @internal
  */
@@ -19,6 +18,7 @@ enum FileSystemKind: string {
 
   case Local = 'local';
   case Flysystem = 'flysystem';
+  case S3 = 's3';
 
   /**
    * Gets the file system kind of a file node, by the node id prefix.
@@ -42,6 +42,7 @@ enum FileSystemKind: string {
     return match ($this) {
       self::Local => Source\FileSystem\LocalFileNode::PREFIX,
       self::Flysystem => Source\FileSystem\FlysystemFileNode::PREFIX,
+      self::S3 => Source\FileSystem\S3FileNode::PREFIX,
     };
   }
 
@@ -52,6 +53,7 @@ enum FileSystemKind: string {
     return match ($this) {
       self::Local => new TranslatableMarkup('Local'),
       self::Flysystem => new TranslatableMarkup('Flysystem'),
+      self::S3 => new TranslatableMarkup('S3'),
     };
   }
 

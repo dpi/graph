@@ -22,9 +22,9 @@ use Drupal\webform\WebformSubmissionInterface;
 /**
  * The Webform files report.
  *
- * The report lists each file uploaded with a webform submission, as of when the graph was last built, in `uri` order.
- * The uploads are the edges from a submission node to a file entity node with `present` (WebformListener). Each entry
- * has the webform, the submission, the user who made the submission, and the webform element of the upload.
+ * The report lists each file uploaded with a webform submission, in `uri` order. The uploads are the edges from a
+ * submission node to a file entity node with `present` (WebformListener). Each entry has the webform, the submission,
+ * the user who made the submission, and the webform element of the upload.
  *
  * The webforms, the owners and the element titles are read from the submission entities, only for the files on the
  * page of the query. Without the Webform module, the report is not available.

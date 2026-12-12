@@ -14,8 +14,8 @@ use Pinto\Slots\Slot;
 /**
  * The Unused files page (auditfiles_managed_not_used).
  *
- * The page lists the file entities that Drupal records no usage of, as of when the graph was last built. The table has
- * each file entity and the `uri`, then the pager.
+ * The page lists the file entities that Drupal records no usage of. The table has each file entity and the `uri`, then
+ * the pager.
  *
  * @internal
  */

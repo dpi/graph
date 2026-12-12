@@ -1,7 +1,7 @@
 {#
 /**
  * @file
- * The files on disk or in Flysystem, as of when the graph was last built.
+ * The files in the site file systems.
  *
  * The page lists every file, or the files of one directory.
  *
@@ -29,7 +29,7 @@
   pager: 'array<string, mixed>',
 } %}
 <div id="auditfiles-disk-files">
-  <p>{% trans %}Files on disk or in Flysystem, as of when the graph was last built (<code>dr graph:seed</code>).{% endtrans %}</p>
+  <p>{% trans %}Files in the site file systems.{% endtrans %}</p>
   {{ export }}
   {{ filters }}
   {{ trail }}

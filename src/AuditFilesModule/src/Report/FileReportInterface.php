@@ -9,8 +9,8 @@ use Drupal\auditfiles\Export;
 /**
  * A file audit report.
  *
- * The report reads the entries from the graph, as of when the graph was last built. The entries are a collection of
- * the report entry class, for the report page and the export.
+ * The report reads the entries from the graph. The entries are a collection of the report entry class, for the report
+ * page and the export.
  *
  * Only the report reads the graph nodes and edges. An entry has what a page or an export shows, such as a `uri` and the
  * link to the graph page of the file.

@@ -94,7 +94,7 @@ final readonly class FileReports {
    * Counts the items of each record in the graph.
    *
    * The records are:
-   * - `disk`: the files on disk or in Flysystem.
+   * - `disk`: the files in the site file systems.
    * - `file-entity`: the file entities.
    * - `usage`: the files that Drupal records usage of.
    * - `references`: the references to files in content. A reference is an edge to a file entity, such as from a file

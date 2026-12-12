@@ -1,5 +1,5 @@
 {
-    "_hash": "df8a8dbdf3e466fe4b60528f8268deafd433464cfa4ea0bf47a7588be5655dd6",
+    "_hash": "3d2fb8355a5adba3ea39cbb5777d58238f4fc7fec0ef41f883eefab2460bda47",
     "patches": {
         "drupal/core": [
             {
@@ -8,6 +8,18 @@
                 "url": "patches/drupal-core-3616553-spl-object-id.patch",
                 "sha256": "aec65dbd3adcef4136b6ed05b49a1b24e67864c01c1629f947c91e21526f30f5",
                 "depth": 2,
+                "extra": {
+                    "provenance": "root"
+                }
+            }
+        ],
+        "drupal/flysystem": [
+            {
+                "package": "drupal/flysystem",
+                "description": "Fix uploads failing when s3fs is also enabled: chmod() with a NULL mode uses the default mode",
+                "url": "patches/drupal-flysystem-chmod-null-mode.patch",
+                "sha256": "64603d7c1413274d1201afb07619243df1e883df335dd363eaf64ab034517645",
+                "depth": 1,
                 "extra": {
                     "provenance": "root"
                 }

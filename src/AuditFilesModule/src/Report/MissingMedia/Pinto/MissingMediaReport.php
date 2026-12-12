@@ -14,8 +14,8 @@ use Pinto\Slots\Slot;
 /**
  * The Missing media page (auditfiles_missing_media).
  *
- * The page lists the references and embeds in content of media items that do not exist, as of when the graph was last
- * built. The table has the missing media item, the referrer, and the field and kind of reference, then the pager.
+ * The page lists the references and embeds in content of media items that do not exist. The table has the missing media
+ * item, the referrer, and the field and kind of reference, then the pager.
  *
  * @internal
  */

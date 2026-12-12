@@ -9,7 +9,7 @@ use PHPUnit\Framework\Attributes;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Tests a directory of files on disk or in Flysystem.
+ * Tests a directory of files.
  */
 #[Attributes\CoversClass(Reports\DiskFiles\DiskDirectory::class)]
 final class DiskDirectoryTest extends TestCase {

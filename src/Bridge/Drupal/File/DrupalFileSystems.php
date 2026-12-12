@@ -24,9 +24,8 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 /**
  * The site file systems, one per scheme.
  *
- * The listeners to `CollectFileSystemsEvent` find the file systems:
- * - `LocalFilesListener` finds the files on disk (`public://` and `private://`).
- * - `FlysystemFilesListener` finds the files in Flysystem, such as an S3 bucket.
+ * The listeners to `CollectFileSystemsEvent` find the file systems. Each
+ * listener is a feature that the site enables or disables.
  *
  * The `filesystem` source scans the file systems. The entity source finds the
  * file of a file entity in the same file systems.

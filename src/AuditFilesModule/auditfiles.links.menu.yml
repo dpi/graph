@@ -1,24 +1,24 @@
 auditfiles.file_audit:
   title: 'File audit'
-  description: 'Where the file entities, the usage Drupal records, the files content references and the files on disk disagree, as of when the graph was last built.'
+  description: 'Where the file entities, the usage Drupal records, the files content references and the files on disk disagree.'
   parent: system.admin_reports
   route_name: auditfiles.file_audit
 
 auditfiles.orphaned_files:
   title: 'Orphaned files'
-  description: 'Files on disk or in Flysystem that no file entity has.'
+  description: 'Files that no file entity has.'
   parent: auditfiles.file_audit
   route_name: auditfiles.orphaned_files
 
 auditfiles.files_not_on_disk:
   title: 'Files not on disk'
-  description: 'File entities whose file is not on disk or in Flysystem.'
+  description: 'File entities whose file is not in the site file systems.'
   parent: auditfiles.file_audit
   route_name: auditfiles.files_not_on_disk
 
 auditfiles.broken_file_links:
   title: 'Broken file links'
-  description: 'Links in content to files that are not on disk or in Flysystem.'
+  description: 'Links in content to files that are not in the site file systems.'
   parent: auditfiles.file_audit
   route_name: auditfiles.broken_file_links
 
@@ -48,7 +48,7 @@ auditfiles.untracked_files:
 
 auditfiles.broken_media:
   title: 'Broken media'
-  description: 'Self-hosted media whose file entity was deleted, or whose file is not on disk or in Flysystem.'
+  description: 'Self-hosted media whose file entity was deleted, or whose file is not in the site file systems.'
   parent: auditfiles.file_audit
   route_name: auditfiles.broken_media
 
@@ -92,7 +92,7 @@ auditfiles.media_files:
 
 auditfiles.disk_files:
   title: 'Files on disk'
-  description: 'Every file on disk or in Flysystem, or the files of one directory.'
+  description: 'Every file in the site file systems, or the files of one directory.'
   parent: auditfiles.file_audit
   route_name: auditfiles.disk_files
   weight: 1

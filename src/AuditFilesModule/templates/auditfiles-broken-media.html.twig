@@ -1,7 +1,7 @@
 {#
 /**
  * @file
- * Self-hosted media whose file is not there, as of when the graph was last built.
+ * Self-hosted media whose file is not there.
  *
  * Available variables:
  * - table: the table of the media. Each row has the media item, the media type, the file `uri` and the problem.
@@ -14,6 +14,6 @@
   table: 'array<string, mixed>',
   pager: 'array<string, mixed>',
 } %}
-<p>{% trans %}Self-hosted media whose file is not there, as of when the graph was last built (<code>dr graph:seed</code>): the media's file entity was deleted, or the file is not on disk or in Flysystem. Self-hosted media is media of a file the site stores; remote media, such as a YouTube video, is not checked.{% endtrans %}</p>
+<p>{% trans %}Self-hosted media whose file is not there: the media's file entity was deleted, or the file is not in the site file systems. Self-hosted media is media of a file the site stores; remote media, such as a YouTube video, is not checked.{% endtrans %}</p>
 {{ table }}
 {{ pager }}

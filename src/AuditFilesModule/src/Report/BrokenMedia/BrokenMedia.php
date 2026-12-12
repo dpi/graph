@@ -14,10 +14,9 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 /**
  * The Broken media report.
  *
- * The report lists the media items whose source is a file entity and whose file is not there, as of when the graph was
- * last built. A file is not there when:
+ * The report lists the media items whose source is a file entity and whose file is not there. A file is not there when:
  * - the media source field references no file entity that exists. The field is empty, or the file entity was deleted.
- * - the file of the file entity is not on disk or in Flysystem.
+ * - the file of the file entity is not in the site file systems.
  *
  * The media items are in label order. Media of remote content, such as a remote video, are never broken here. The
  * media items and the files are read from the map (MediaFileMap), and filtered by the media `label`.

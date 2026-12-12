@@ -14,8 +14,8 @@ use Pinto\Slots\Slot;
 /**
  * The Stale usage page (auditfiles_used_not_referenced).
  *
- * The page lists the file entities that Drupal records usage of and that no content references, as of when the graph
- * was last built. The table has each file entity, the `uri` and the usage, then the pager.
+ * The page lists the file entities that Drupal records usage of and that no content references. The table has each file
+ * entity, the `uri` and the usage, then the pager.
  *
  * @internal
  */

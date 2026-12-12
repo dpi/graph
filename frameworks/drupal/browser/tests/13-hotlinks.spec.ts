@@ -4,8 +4,8 @@ import { Editor } from '../lib/editor';
 // Stage 4 of the content, beside the landing pages. The hotlinks page needs only the media, and waits until now to use
 // the workers that the landing pages leave idle (playwright.config.ts).
 //
-// Only the images on disk are hotlinked. The headshots are in the S3 bucket, served by Drupal
-// (/flysystem/files/s3?file=…), and the "Restrict images to this site" filter of Rich text removes an image that is
+// Only the images on disk are hotlinked. The headshots are in the bucket of Flysystem, served by Drupal
+// (/flysystem/files/fly?file=…), and the "Restrict images to this site" filter of Rich text removes an image that is
 // not a local file.
 const hotlinked = ['keynote', 'hall', 'garden'];
 

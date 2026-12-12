@@ -18,8 +18,8 @@ use Drupal\graph\Display\GraphEntities;
 /**
  * The Files on disk report.
  *
- * The report lists the files on disk or in Flysystem, as of when the graph was last built. The files are the file nodes
- * that are `present`, in `uri` order, as the filter selects (DiskFileFilter, filtered()).
+ * The report lists the files in the site file systems. The files are the file nodes that are `present`, in `uri` order,
+ * as the filter selects (DiskFileFilter, filtered()).
  *
  * The report lists every file, or the files directly in one directory. The store selects the files of a directory by
  * the node `scheme` and `directory` (FileNodeProps). The store selects a kind of file system by the node id prefix

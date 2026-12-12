@@ -8,6 +8,8 @@ use Dpi\Graph\Bridge\Drupal as Bridge;
 use Drupal\Core\Site\Settings;
 use Drupal\Core\StreamWrapper\LocalStream;
 use Drupal\Core\StreamWrapper\StreamWrapperManagerInterface;
+use Drupal\s3fs\StreamWrapper\PublicS3fsStream;
+use Drupal\s3fs\StreamWrapper\S3fsStream;
 use Drupal\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -126,9 +128,12 @@ final class DrupalFileFilterFactoryTest extends UnitTestCase {
    * @phpstan-param array<string, mixed> $settings
    * @phpstan-param array<string, array<string, mixed>> $config
    * @phpstan-param array<string, string> $local
+   * @phpstan-param array<string, class-string> $wrappers
    */
-  private function filter(string $scheme, array $settings = [], array $config = [], array $local = []): Bridge\File\DrupalFileFilter {
+  private function filter(string $scheme, array $settings = [], array $config = [], array $local = [], array $wrappers = []): Bridge\File\DrupalFileFilter {
     $streamWrappers = $this->createStub(StreamWrapperManagerInterface::class);
+    $streamWrappers->method('getWrappers')->willReturn(\array_fill_keys(\array_keys($wrappers), []));
+    $streamWrappers->method('getClass')->willReturnCallback(static fn (string $scheme): string|false => $wrappers[$scheme] ?? FALSE);
     $streamWrappers->method('getViaScheme')->willReturnCallback(function (string $scheme) use ($local): LocalStream|false {
       if (!isset($local[$scheme])) {
         return FALSE;
@@ -137,8 +142,18 @@ final class DrupalFileFilterFactoryTest extends UnitTestCase {
       $wrapper->method('getDirectoryPath')->willReturn($local[$scheme]);
       return $wrapper;
     });
-    $factory = new Bridge\File\DrupalFileFilterFactory($streamWrappers, $this->getConfigFactoryStub($config + ['locale.settings' => [], 'media.settings' => []]), new Settings($settings + ['file_public_path' => self::PUBLIC]), 'sites/default');
+    $factory = new Bridge\File\DrupalFileFilterFactory($streamWrappers, $this->getConfigFactoryStub($config + ['locale.settings' => [], 'media.settings' => [], 's3fs.settings' => []]), new Settings($settings + ['file_public_path' => self::PUBLIC]), 'sites/default');
     return $factory->create($scheme);
+  }
+
+  /**
+   * The s3fs scheme skips the folder of public files when s3fs stores the public files.
+   */
+  public function testS3fsFolders(): void {
+    $wrappers = ['s3' => S3fsStream::class, 'public' => PublicS3fsStream::class];
+
+    self::assertContains('s3fs-public', self::excluded($this->filter('s3', wrappers: $wrappers)));
+    self::assertNotContains('s3fs-public', self::excluded($this->filter('s3', wrappers: ['s3' => S3fsStream::class])));
   }
 
   /**

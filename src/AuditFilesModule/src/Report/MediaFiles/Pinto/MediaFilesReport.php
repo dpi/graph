@@ -14,8 +14,8 @@ use Pinto\Slots\Slot;
 /**
  * The Media files page (auditfiles_media_files).
  *
- * The page lists every media item whose source is a file entity, as of when the graph was last built. The table has each
- * media item and the media type, then the pager.
+ * The page lists every media item whose source is a file entity. The table has each media item and the media type, then
+ * the pager.
  *
  * @internal
  */
