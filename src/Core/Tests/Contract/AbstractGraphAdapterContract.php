@@ -73,6 +73,17 @@ abstract class AbstractGraphAdapterContract extends TestCase
     }
 
     /**
+     * The property names from unusualPropertyNames() that this adapter rejects
+     * with UnsupportedPropertyNameException.
+     *
+     * @return list<string>
+     */
+    protected static function unsupportedPropertyNames(): array
+    {
+        return [];
+    }
+
+    /**
      * Saves the adapter writes to storage, for adapters that keep writes in
      * memory until save.
      */
@@ -505,7 +516,7 @@ abstract class AbstractGraphAdapterContract extends TestCase
         ))?->ids());
 
         $this->expectException(\InvalidArgumentException::class);
-        (void) $this->adapter->withIdProperty('not a property');
+        (void) $this->adapter->withIdProperty(Adapter\Storage\StorageIds::QUALIFIED_ID_PROPERTY);
     }
 
     final public function testNamespaceIdProperty(): void
@@ -1812,6 +1823,82 @@ abstract class AbstractGraphAdapterContract extends TestCase
     }
 
     /**
+     * A property name that is not a plain identifier works in writes, filters
+     * and algorithms, or the adapter rejects the name in each of them.
+     */
+    #[DataProvider('unusualPropertyNames')]
+    final public function testUnusualPropertyName(string $name): void
+    {
+        [$a, $b] = [Id\NodeId::of('U1'), Id\NodeId::of('U2')];
+        $writes = [
+            fn () => $this->store->upsertNode($a, Props\NodeProps::of([$name => 'x'])),
+            fn () => $this->store->upsertNode($b, Props\NodeProps::of([$name => 'x'])),
+            fn () => $this->store->connect($a, $b, Props\EdgeProps::of([$name => 2])),
+            fn () => $this->store->savePath(Id\PathId::of('unusual'), [$a, $b], Props\Props::of([$name => 'p'])),
+        ];
+        $reads = [
+            fn () => Node\Nodes::of($this->store->nodes(new Filter\Criteria\NodeCriteria(conditions: [Filter\Condition::eq($name, 'x')])))->ids(),
+            fn () => Node\Nodes::of($this->store->nodes(new Filter\Criteria\NodeCriteria(text: [Filter\TextMatch::startsWith($name, 'x')])))->ids(),
+            fn () => self::ends($this->store->edges(new Filter\Criteria\EdgeCriteria(conditions: [Filter\Condition::eq($name, 2)]))),
+            fn () => array_map(static fn (Traversal\Path $p): array => $p->ids(), $this->store->algorithm(Algorithm\CheapestPaths\CheapestPaths::class)->find(new Algorithm\CheapestPaths\CheapestPathsQuery(
+                from: $a,
+                to: $b,
+                weightProp: $name,
+                costCap: new Algorithm\CheapestPaths\CostCap(prop: $name, max: 5),
+            ))),
+            fn () => $this->store->algorithm(Algorithm\FewestHops\FewestHops::class)->find(new Algorithm\FewestHops\FewestHopsQuery(
+                from: $a,
+                to: $b,
+                filter: new Filter\PathFilter(edges: [Filter\Condition::eq($name, 2)]),
+            ))?->ids(),
+        ];
+
+        if (in_array($name, static::unsupportedPropertyNames(), true)) {
+            $this->store->upsertNode($a, Props\NodeProps::of());
+            $this->store->upsertNode($b, Props\NodeProps::of());
+            foreach ([...$writes, ...$reads] as $i => $call) {
+                try {
+                    $call();
+                    self::fail("Call {$i} accepted the name");
+                } catch (Props\UnsupportedPropertyNameException $e) {
+                    self::assertSame($name, $e->name);
+                }
+            }
+
+            return;
+        }
+
+        foreach ($writes as $write) {
+            $write();
+        }
+        $this->persist($this->adapter);
+        self::assertSame([$name => 'x'], $this->store->loadNode($a)?->props->toArray());
+        self::assertSame(2, iterator_to_array($this->store->edges(new Filter\Criteria\EdgeCriteria(ids: [Edge\Edge::of(new Node\Node($a), new Node\Node($b))])), false)[0][$name] ?? null);
+        self::assertSame('p', $this->store->loadPath(Id\PathId::of('unusual'))?->props[$name]);
+        self::assertEqualsCanonicalizing([$a, $b], $reads[0]());
+        self::assertEqualsCanonicalizing([$a, $b], $reads[1]());
+        self::assertSame([[$a, $b]], $reads[2]());
+        self::assertSame([[$a, $b]], $reads[3]());
+        self::assertSame([$a, $b], $reads[4]());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    final public static function unusualPropertyNames(): iterable
+    {
+        yield 'dash' => ['a-b'];
+        yield 'space' => ['a b'];
+        yield 'dot' => ['a.b'];
+        yield 'leading digit' => ['1a'];
+        yield 'backtick' => ['a`b'];
+        yield 'bar' => ['a|b'];
+        yield 'quotes' => ['a\'b"c'];
+        yield 'unicode' => ['café'];
+        yield 'injection' => ['a}) DETACH DELETE n //'];
+    }
+
+    /**
      * @param array<string,mixed> $props
      */
     #[DataProvider('badProps')]
@@ -1827,7 +1914,7 @@ abstract class AbstractGraphAdapterContract extends TestCase
     final public static function badProps(): iterable
     {
         yield 'reserved key' => [['id' => 'X']];
-        yield 'injection in key' => [['a}) DETACH DELETE n //' => 1]];
+        yield 'empty key' => [['' => 1]];
         yield 'nested map' => [['a' => ['b' => 1]]];
         yield 'null value' => [['a' => null]];
         yield 'mixed-type list' => [['a' => [1, 'x']]];

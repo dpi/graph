@@ -103,7 +103,7 @@ final class CypherFilter
         $params = [];
         foreach ($matches as $i => $match) {
             $param = "{$prefix}{$i}";
-            [$value, $text] = [$string("{$var}.`{$match->prop}`"), "\${$param}"];
+            [$value, $text] = [$string(self::property($var, $match->prop)), "\${$param}"];
             if ($match->ignoreCase) {
                 [$value, $text] = ["toLower({$value})", "toLower({$text})"];
             }
@@ -120,6 +120,14 @@ final class CypherFilter
     }
 
     /**
+     * Returns `var.`name``, with any backtick in the name doubled.
+     */
+    public static function property(string $var, string $name): string
+    {
+        return "{$var}.`" . str_replace('`', '``', $name) . '`';
+    }
+
+    /**
      * Returns `all(x IN list WHERE test)`.
      *
      * `test` is never null, because each test is wrapped in coalesce().
@@ -129,13 +137,9 @@ final class CypherFilter
         return "all({$var} IN {$list} WHERE {$test})";
     }
 
-    /**
-     * The property name is safe to inline: Condition validated the name as a
-     * plain identifier.
-     */
     private static function test(Filter\Condition $c, string $var, string $param): string
     {
-        $ref = "{$var}.`{$c->prop}`";
+        $ref = self::property($var, $c->prop);
 
         return match ($c->op) {
             Filter\Op::Eq => "coalesce({$ref} = \${$param}, false)",

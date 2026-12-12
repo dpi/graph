@@ -46,8 +46,7 @@ final readonly class StorageIds
 
     /**
      * @throws \InvalidArgumentException
-     *   when the property is not a valid property name, or is
-     *   QUALIFIED_ID_PROPERTY
+     *   when the property cannot hold an id (assertIdProperty())
      */
     public function __construct(
         public string $property = self::DEFAULT_PROPERTY,
@@ -56,12 +55,20 @@ final readonly class StorageIds
     }
 
     /**
+     * Checks that a property can hold an id.
+     *
+     * The property cannot contain a colon, because a qualified id is split at
+     * its first colon.
+     *
      * @throws \InvalidArgumentException
-     *   when the property cannot hold an id
+     *   when the property is empty, contains a colon, or is
+     *   QUALIFIED_ID_PROPERTY
      */
     public static function assertIdProperty(string $property): void
     {
-        Props\Props::assertKey($property);
+        if ('' === $property || str_contains($property, ':')) {
+            throw new \InvalidArgumentException(sprintf('"%s" cannot hold an id: an id property is not empty and has no colon', $property));
+        }
         if (self::QUALIFIED_ID_PROPERTY === $property) {
             throw new \InvalidArgumentException(sprintf('An id cannot be in the property "%s": the store keeps the qualified id there', $property));
         }
@@ -75,7 +82,7 @@ final readonly class StorageIds
      */
     public function qualified(Id\NodeId $id): string
     {
-        if (self::QUALIFIED_ID_PROPERTY === $id->property) {
+        if (null !== $id->property) {
             self::assertIdProperty($id->property);
         }
 

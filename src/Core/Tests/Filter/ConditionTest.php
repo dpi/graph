@@ -49,12 +49,6 @@ final class ConditionTest extends TestCase
         yield 'in missing' => [Filter\Condition::in('t', ['a']), null, false];
     }
 
-    public function testInvalidPropertyName(): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-        Filter\Condition::eq('a`) DETACH DELETE n //', 1);
-    }
-
     public function testInEmptyList(): void
     {
         $this->expectException(\InvalidArgumentException::class);

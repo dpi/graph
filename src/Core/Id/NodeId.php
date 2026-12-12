@@ -11,8 +11,6 @@ declare(strict_types=1);
 
 namespace Dpi\Graph\Id;
 
-use Dpi\Graph\Props;
-
 /**
  * A node id: a value, and the property that stores the value.
  *
@@ -41,17 +39,11 @@ final class NodeId implements \Stringable, \JsonSerializable
      * - An int value becomes a string.
      * - A null property means the adapter id property.
      * - When $id is a NodeId, it is returned directly without checking NodeIdRepository.
-     *
-     * @throws \InvalidArgumentException
-     *   when the property is not a valid property name
      */
     public static function of(self|string|int $id, ?string $property = null): self
     {
         if ($id instanceof self) {
             return $id;
-        }
-        if (null !== $property) {
-            Props\Props::assertKey($property);
         }
 
         return NodeIdRepository::get((string) $id, $property);

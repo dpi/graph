@@ -20,18 +20,4 @@ namespace Dpi\Graph\Props;
 final readonly class Props implements PropsInterface
 {
     use PropsTrait;
-
-    private const KEY = '/^[A-Za-z_][A-Za-z0-9_]*$/';
-
-    /**
-     * @throws \InvalidArgumentException
-     *   when the key is not a valid property name
-     */
-    public static function assertKey(string $key): void
-    {
-        // @todo remove.
-        if (1 !== preg_match(self::KEY, $key)) {
-            throw new \InvalidArgumentException("Invalid property name '{$key}'");
-        }
-    }
 }

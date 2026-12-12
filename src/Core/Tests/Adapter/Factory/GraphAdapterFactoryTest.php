@@ -83,6 +83,6 @@ final class GraphAdapterFactoryTest extends TestCase
     public function testInvalidIdProperty(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        (new Adapter\Factory\GraphAdapterFactory([new Adapter\File\FileAdapterFactory()]))->create(new Adapter\Factory\Dsn('file:///tmp/graph?id_property=not-one'));
+        (new Adapter\Factory\GraphAdapterFactory([new Adapter\File\FileAdapterFactory()]))->create(new Adapter\Factory\Dsn('file:///tmp/graph?id_property=_qualifiedId'));
     }
 }

@@ -68,12 +68,6 @@ final class SelectorTest extends TestCase
         Filter\Selector::ofProps([]);
     }
 
-    public function testInvalidPropertyName(): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-        Filter\Selector::ofProps(['not valid' => 'x']);
-    }
-
     public function testNonScalarValue(): void
     {
         $this->expectException(\InvalidArgumentException::class);

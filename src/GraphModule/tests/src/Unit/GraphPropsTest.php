@@ -57,6 +57,7 @@ final class GraphPropsTest extends UnitTestCase {
     self::assertSame(['property' => 'id', 'value' => '12'], GraphProps::pair("id: '12'"));
     self::assertSame(['property' => 'uri', 'value' => 'public://a.jpg'], GraphProps::pair('uri: public://a.jpg'));
     self::assertSame(['property' => 'title', 'value' => 'a, b'], GraphProps::pair("title: 'a, b'"));
+    self::assertSame(['property' => 'field-name', 'value' => 'x'], GraphProps::pair('field-name: x'));
   }
 
   /**
@@ -76,7 +77,6 @@ final class GraphPropsTest extends UnitTestCase {
     return [
       'no colon' => ['bundle'],
       'no property' => [': article'],
-      'not a property' => ['not valid: x'],
       'no value' => ['bundle:'],
       'a list' => ['bundle: [a, b]'],
       'a mapping' => ['bundle: {a: b}'],
