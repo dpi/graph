@@ -36,6 +36,8 @@ final class GraphTabLabelTest extends GraphTabTestBase {
 
   protected function setUp(): void {
     parent::setUp();
+    // Plain counts in brackets, so the tests of the counts compare text. testBadges() turns badges on.
+    $this->config('graph.settings')->set('tab-count-badges', FALSE)->save();
     $this->setPreset([
       'used-by-anchors' => [['type' => 'node']],
       'used-by-carriers' => [['type' => 'paragraph']],
@@ -75,10 +77,11 @@ final class GraphTabLabelTest extends GraphTabTestBase {
   }
 
   /**
-   * Tests that badges are opt in, by the module settings, whichever preset asks for counts.
+   * Tests that badges follow the module settings, whichever preset asks for counts.
    *
    * There is one badge per count, with the number not in brackets, saying what the count is of. The badges are in one
-   * container however many there are. Without counts, there is no badge and no container.
+   * container however many there are. Used by has an arrow pointing in, Uses an arrow pointing out, and the total no
+   * arrow. Without counts, there is no badge and no container.
    */
   public function testBadges(): void {
     $this->config('graph.settings')->set('tab-count-badges', FALSE)->save();
@@ -88,12 +91,19 @@ final class GraphTabLabelTest extends GraphTabTestBase {
     $this->config('graph.settings')->set('tab-count-badges', TRUE)->save();
     $title = $this->task($this->article)->getTitle();
     self::assertInstanceOf(MarkupInterface::class, $title);
-    self::assertSame('Graph <span class="graph-tab-count-badges"><span class="graph-tab-count-badge" title="Used by"><span class="visually-hidden">Used by </span>1</span></span>', (string) $title);
+    self::assertSame('Graph <span class="graph-tab-count-badges"><span class="graph-tab-count-badge" title="Used by"><span class="visually-hidden">Used by </span><svg class="graph-tab-count-badge-arrow graph-tab-count-badge-arrow--in" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M3 9 9 3M4 3h5v5"/></svg>1</span></span>', (string) $title);
 
     $this->setPreset(['tab-counts' => 'both']);
     $title = (string) $this->task($this->article)->getTitle();
     self::assertSame(1, \substr_count($title, 'class="graph-tab-count-badges"'));
     self::assertSame(2, \substr_count($title, 'class="graph-tab-count-badge"'));
+    self::assertSame(1, \substr_count($title, 'graph-tab-count-badge-arrow--in'));
+    self::assertSame(1, \substr_count($title, 'graph-tab-count-badge-arrow--out'));
+
+    $this->setPreset(['tab-counts' => 'total']);
+    $title = (string) $this->task($this->article)->getTitle();
+    self::assertSame(1, \substr_count($title, 'class="graph-tab-count-badge"'));
+    self::assertStringNotContainsString('<svg', $title);
 
     $this->setPreset(['tab-counts' => 'none']);
     self::assertSame('Graph', (string) $this->task($this->article)->getTitle());

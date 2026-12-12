@@ -47,9 +47,11 @@ final class GraphLocalTask extends LocalTaskDefault implements ContainerFactoryP
   public const ID_PREFIX = 'graph.entity:';
 
   /**
-   * The counts for the label, once computed. Each count is a label for what is counted, and the count.
+   * The counts for the label, once computed.
    *
-   * @var list<array{\Stringable, int}>|null
+   * Each count is a label for what is counted, the count, and the direction of its arrow: in, out, or none.
+   *
+   * @var list<array{\Stringable, int, 'in'|'out'|null}>|null
    */
   protected ?array $numbers = NULL;
 
@@ -104,8 +106,8 @@ final class GraphLocalTask extends LocalTaskDefault implements ContainerFactoryP
     }
 
     $badges = \array_map(static fn (array $number): string => (string) new FormattableMarkup(
-      '<span class="graph-tab-count-badge" title="@of"><span class="visually-hidden">@of </span>@count</span>',
-      ['@of' => $number[0], '@count' => $number[1]],
+      '<span class="graph-tab-count-badge" title="@of"><span class="visually-hidden">@of </span>@arrow@count</span>',
+      ['@of' => $number[0], '@count' => $number[1], '@arrow' => self::arrow($number[2])],
     ), $numbers);
 
     return Markup::create(Html::escape($title) . ' <span class="graph-tab-count-badges">' . \implode(' ', $badges) . '</span>');
@@ -129,11 +131,26 @@ final class GraphLocalTask extends LocalTaskDefault implements ContainerFactoryP
   }
 
   /**
+   * Gets an arrow for a badge, pointing in or out at 45 degrees, or nothing.
+   *
+   * @param 'in'|'out'|null $direction
+   *   The direction of the arrow.
+   */
+  private static function arrow(?string $direction): string|MarkupInterface {
+    if ($direction === NULL) {
+      return '';
+    }
+
+    return Markup::create('<svg class="graph-tab-count-badge-arrow graph-tab-count-badge-arrow--' . $direction . '" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M3 9 9 3M4 3h5v5"/></svg>');
+  }
+
+  /**
    * Gets the counts for the label, in order.
    *
-   * Each count is a label for what is counted, and the count. The list is empty for a label without counts.
+   * Each count is a label for what is counted, the count, and the direction of its arrow. The list is empty for a label
+   * without counts.
    *
-   * @return list<array{\Stringable, int}>
+   * @return list<array{\Stringable, int, 'in'|'out'|null}>
    *   The counts.
    */
   private function numbers(): array {
@@ -141,7 +158,7 @@ final class GraphLocalTask extends LocalTaskDefault implements ContainerFactoryP
   }
 
   /**
-   * @return list<array{\Stringable, int}>
+   * @return list<array{\Stringable, int, 'in'|'out'|null}>
    *   The counts the preset of the entity asks for, when the user can open the tab.
    */
   private function count(): array {
@@ -170,10 +187,10 @@ final class GraphLocalTask extends LocalTaskDefault implements ContainerFactoryP
     $this->uncacheable = TRUE;
 
     return match ($preset->tabCounts) {
-      GraphTabCounts::Both => [[$this->t('Used by'), $counts->usedBy], [$this->t('Uses'), $counts->uses]],
-      GraphTabCounts::UsedBy => [[$this->t('Used by'), $counts->usedBy]],
-      GraphTabCounts::Uses => [[$this->t('Uses'), $counts->uses]],
-      GraphTabCounts::Total => [[$this->t('Used by and Uses'), \count($counts)]],
+      GraphTabCounts::Both => [[$this->t('Used by'), $counts->usedBy, 'in'], [$this->t('Uses'), $counts->uses, 'out']],
+      GraphTabCounts::UsedBy => [[$this->t('Used by'), $counts->usedBy, 'in']],
+      GraphTabCounts::Uses => [[$this->t('Uses'), $counts->uses, 'out']],
+      GraphTabCounts::Total => [[$this->t('Used by and Uses'), \count($counts), NULL]],
     };
   }
 

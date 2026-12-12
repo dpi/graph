@@ -114,18 +114,19 @@ final class GraphTabTest extends BrowserTestBase {
     $this->setPreset(['tab-counts' => 'none']);
     $this->drupalGet($tab);
     $this->assertSession()->elementExists('xpath', $tabLabel('Graph'));
+    // As badges, which the module enables when installed: the number in the badge, not in brackets, with the styles.
     $this->setPreset(['tab-counts' => 'uses', 'uses-count-reach' => 'direct']);
-    $this->drupalGet($tab);
-    $this->assertSession()->elementExists('xpath', $tabLabel('Graph (1)'));
-    $this->drupalGet('node/' . $article->id());
-    $this->assertSession()->elementExists('xpath', $tabLabel('Graph (1)'));
-
-    // As badges, when the module settings enable badges: the number in the badge, not in brackets, with the styles.
-    $this->config('graph.settings')->set('tab-count-badges', TRUE)->save();
     $this->drupalGet($tab);
     $this->assertSession()->elementExists('xpath', "//a[contains(., 'Graph')]/span[@class='graph-tab-count-badges']/span[@class='graph-tab-count-badge' and contains(., '1')]");
     $this->assertSession()->elementNotExists('xpath', $tabLabel('Graph (1)'));
     $this->assertSession()->responseContains('css/graph-tab-count-badges.css');
+
+    // In brackets, when the module settings disable badges, on the tab and on the entity page.
+    $this->config('graph.settings')->set('tab-count-badges', FALSE)->save();
+    $this->drupalGet($tab);
+    $this->assertSession()->elementExists('xpath', $tabLabel('Graph (1)'));
+    $this->drupalGet('node/' . $article->id());
+    $this->assertSession()->elementExists('xpath', $tabLabel('Graph (1)'));
   }
 
   /**
