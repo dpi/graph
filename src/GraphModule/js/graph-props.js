@@ -61,7 +61,8 @@
           shouldLoad: () => true,
           loadThrottle: 150,
           maxOptions: null,
-          plugins: { remove_button: { title: Drupal.t('Remove') } },
+          // A disabled or read-only field's tags cannot be removed, so the tags have no remove button.
+          plugins: input.disabled || input.readOnly ? [] : { remove_button: { title: Drupal.t('Remove') } },
           optgroupField: 'group',
           lockOptgroupOrder: true,
           optgroups: [
