@@ -16,8 +16,8 @@ use Pinto\Slots\Slot;
 /**
  * The Orphaned files page (auditfiles_orphaned_files).
  *
- * The page lists the files on disk or in Flysystem that no file entity has, as of when the graph was last built. The
- * table has each file, the size and when the file was modified, then the pager.
+ * The page lists the files that no file entity has. The table has each file, the size and when the file was modified,
+ * then the pager.
  *
  * @internal
  */

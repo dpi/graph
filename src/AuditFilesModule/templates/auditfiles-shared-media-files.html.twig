@@ -1,7 +1,7 @@
 {#
 /**
  * @file
- * File entities that two or more self-hosted media items are of, as of when the graph was last built.
+ * File entities that two or more self-hosted media items are of.
  *
  * Available variables:
  * - table: the table of the files. Each row has the file entity, the `uri` and the media items.
@@ -14,6 +14,6 @@
   table: 'array<string, mixed>',
   pager: 'array<string, mixed>',
 } %}
-<p>{% trans %}File entities two or more self-hosted media items are of, as of when the graph was last built (<code>dr graph:seed</code>). Deleting one of the media items may delete the file the others are of. Self-hosted media is media of a file the site stores; remote media, such as a YouTube video, is not checked.{% endtrans %}</p>
+<p>{% trans %}File entities two or more self-hosted media items are of. Deleting one of the media items may delete the file the others are of. Self-hosted media is media of a file the site stores; remote media, such as a YouTube video, is not checked.{% endtrans %}</p>
 {{ table }}
 {{ pager }}

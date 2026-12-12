@@ -65,18 +65,24 @@ final class DrupalFacets
     }
 
     /**
-     * Builds a facet of the files on disk and one of the files in Flysystem,
-     * each with a facet per scheme.
+     * Builds a facet per kind of file system, each with a facet per scheme.
      *
-     * Skips a kind of file system that the site does not have.
+     * The kind is the `fileSystem` node property. Skips a kind of file system
+     * that the site does not have.
      */
     public static function files(Source\FileSystem\FileSystems $fileSystems): Source\Facet\Facets
     {
-        $schemes = [Source\FileSystem\LocalFileNode::FILE_SYSTEM => [], Source\FileSystem\FlysystemFileNode::FILE_SYSTEM => []];
+        $kinds = [
+            Source\FileSystem\LocalFileNode::FILE_SYSTEM => [new TranslatableMarkup('File on disk'), new TranslatableMarkup('Files on disk')],
+            Source\FileSystem\FlysystemFileNode::FILE_SYSTEM => [new TranslatableMarkup('Flysystem file'), new TranslatableMarkup('Flysystem files')],
+            Source\FileSystem\S3FileNode::FILE_SYSTEM => [new TranslatableMarkup('S3 file'), new TranslatableMarkup('S3 files')],
+        ];
+        $schemes = array_fill_keys(array_keys($kinds), []);
         foreach ($fileSystems as $scheme => $system) {
             $fileSystem = match (true) {
                 $system instanceof Source\FileSystem\LocalFileSystem => Source\FileSystem\LocalFileNode::FILE_SYSTEM,
                 $system instanceof Source\FileSystem\FlysystemFileSystem => Source\FileSystem\FlysystemFileNode::FILE_SYSTEM,
+                $system instanceof Source\FileSystem\S3FileSystem => Source\FileSystem\S3FileNode::FILE_SYSTEM,
                 default => null,
             };
             if (null !== $fileSystem) {
@@ -88,21 +94,15 @@ final class DrupalFacets
         }
 
         $facets = [];
-        if ([] !== $schemes[Source\FileSystem\LocalFileNode::FILE_SYSTEM]) {
-            $facets[] = new Source\Facet\Facet(
-                selector: Filter\Selector::ofProps(['fileSystem' => Source\FileSystem\LocalFileNode::FILE_SYSTEM]),
-                label: new TranslatableMarkup('File on disk'),
-                pluralLabel: new TranslatableMarkup('Files on disk'),
-                children: new Source\Facet\Facets(...$schemes[Source\FileSystem\LocalFileNode::FILE_SYSTEM]),
-            );
-        }
-        if ([] !== $schemes[Source\FileSystem\FlysystemFileNode::FILE_SYSTEM]) {
-            $facets[] = new Source\Facet\Facet(
-                selector: Filter\Selector::ofProps(['fileSystem' => Source\FileSystem\FlysystemFileNode::FILE_SYSTEM]),
-                label: new TranslatableMarkup('Flysystem file'),
-                pluralLabel: new TranslatableMarkup('Flysystem files'),
-                children: new Source\Facet\Facets(...$schemes[Source\FileSystem\FlysystemFileNode::FILE_SYSTEM]),
-            );
+        foreach ($kinds as $fileSystem => [$label, $pluralLabel]) {
+            if ([] !== $schemes[$fileSystem]) {
+                $facets[] = new Source\Facet\Facet(
+                    selector: Filter\Selector::ofProps(['fileSystem' => $fileSystem]),
+                    label: $label,
+                    pluralLabel: $pluralLabel,
+                    children: new Source\Facet\Facets(...$schemes[$fileSystem]),
+                );
+            }
         }
 
         return new Source\Facet\Facets(...$facets);

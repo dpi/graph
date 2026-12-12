@@ -17,7 +17,7 @@ enum MediaFileProblem: string {
   // deleted.
   case NoFile = 'no-file';
 
-  // The file entity exists, and the file of the file entity is not on disk or in Flysystem.
+  // The file entity exists, and the file of the file entity is not in the site file systems.
   case NotOnDisk = 'not-on-disk';
 
   /**

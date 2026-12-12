@@ -1,0 +1,22 @@
+Fixes uploads failing when s3fs and Flysystem are both enabled.
+
+Drupal calls $fileSystem->chmod($uri) without a mode after an upload. s3fs wraps
+the file_system service and always passes the mode on, so Flysystem receives
+chmod($uri, NULL) instead of its default 0755, and modeToVisibility(int) throws
+a TypeError. A NULL mode now means the site's default mode, as in core.
+
+--- a/src/FileSystem/FlysystemFileSystem.php
++++ b/src/FileSystem/FlysystemFileSystem.php
+@@ -94,7 +94,11 @@
+   /**
+    * {@inheritdoc}
+    */
+-  public function chmod($uri, $mode = 0755): bool {
++  public function chmod($uri, $mode = NULL): bool {
++    // NULL means the site's default mode, as in core's FileSystem::chmod().
++    $mode ??= is_dir($uri)
++      ? $this->settings->get('file_chmod_directory', 0775)
++      : $this->settings->get('file_chmod_file', 0664);
+     $scheme = $this->getScheme($uri);
+     if (!$scheme) {
+       // Plain local path — fall back to PHP chmod.

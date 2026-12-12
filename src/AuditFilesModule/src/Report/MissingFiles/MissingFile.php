@@ -8,7 +8,7 @@ use Drupal\auditfiles\Report as Reports;
 use Drupal\Core\Url;
 
 /**
- * A file that content links to, and that no file system had (MissingFiles).
+ * A file that content links to, and that no file system has (MissingFiles).
  *
  * @internal
  */

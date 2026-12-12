@@ -60,7 +60,7 @@
   --graph-badge-border: light-dark(#d5d9df, #44484f);
 }
 
-/* A file, on disk or in Flysystem. */
+/* A file in one of the site file systems. */
 .graph-badge--file {
   --graph-badge-bg: light-dark(#fdf3df, #3a2e14);
   --graph-badge-fg: light-dark(#7a4f00, #f3cf86);

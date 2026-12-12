@@ -142,8 +142,9 @@ jobs:
           cp -R ~/drupal-site/files web/sites/default/files
           cp -R ~/drupal-site/private private
           gunzip -c ~/drupal-site/drupal.sql.gz | docker exec -i ${{ job.services.db.id }} mariadb -udb -pdb db
-      # The bucket of the s3:// scheme stores the headshots, so the bucket is part of the site. RustFS stores the bucket
-      # in ~/drupal-site, so the cache restores the bucket with the rest of the site.
+      # The buckets store the headshots (`graph`, of the fly:// scheme of Flysystem) and the sponsor logos (`graph-s3fs`,
+      # of the s3:// scheme of the S3 File System module), so the buckets are part of the site. RustFS stores every
+      # bucket in ~/drupal-site, so the cache restores the buckets with the rest of the site.
       #
       # RustFS is started here instead of as a service, so RustFS starts on the restored data. RustFS runs as the
       # runner user, so the cache can read the files RustFS writes. The settings match .ddev/docker-compose.s3.yaml.
@@ -155,28 +156,25 @@ jobs:
             -e RUSTFS_ACCESS_KEY=graph -e RUSTFS_SECRET_KEY=graph-secret rustfs/rustfs:1.0.1
           curl -fsS --retry 30 --retry-all-errors --retry-delay 1 -o /dev/null http://s3:9000/health
 
-      # Installs pnpm at the version in packageManager of package.json, then Node, which caches the pnpm store.
+      # Installs pnpm at the version in packageManager of package.json, then Node, which caches the pnpm store. The
+      # browser builds the site, and checks the graph in every run (build.sh --checks).
       - uses: pnpm/action-setup@v4
-        if: steps.site-cache.outputs.cache-hit != 'true'
         with:
           package_json_file: frameworks/drupal/browser/package.json
       - uses: actions/setup-node@v4
-        if: steps.site-cache.outputs.cache-hit != 'true'
         with:
           node-version-file: frameworks/drupal/browser/.nvmrc
           cache: pnpm
           cache-dependency-path: frameworks/drupal/browser/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-        if: steps.site-cache.outputs.cache-hit != 'true'
         working-directory: frameworks/drupal/browser
-      # Chromium is cached per Playwright version. The Chromium system libraries are installed every time.
+      # Firefox (browser/playwright.config.ts) is cached per Playwright version. The Firefox system libraries are
+      # installed every time.
       - uses: actions/cache@v4
-        if: steps.site-cache.outputs.cache-hit != 'true'
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ hashFiles('frameworks/drupal/browser/pnpm-lock.yaml') }}
-      - run: pnpm exec playwright install --with-deps --only-shell chromium
-        if: steps.site-cache.outputs.cache-hit != 'true'
+          key: playwright-firefox-${{ hashFiles('frameworks/drupal/browser/pnpm-lock.yaml') }}
+      - run: pnpm exec playwright install --with-deps firefox
         working-directory: frameworks/drupal/browser
 
       - name: Install the site
@@ -184,7 +182,6 @@ jobs:
         run: ./build.sh --site
       # Starts several PHP workers, so requests from the browsers are served in parallel.
       - name: Start the web server
-        if: steps.site-cache.outputs.cache-hit != 'true'
         working-directory: frameworks/drupal/web
         run: |
           PHP_CLI_SERVER_WORKERS=8 nohup php -S 127.0.0.1:8080 .ht.router.php > "$RUNNER_TEMP/php-server.log" 2>&1 &
@@ -211,6 +208,8 @@ jobs:
 
       - name: The graph in Drupal's database
         run: ./build.sh --graph
+      - name: Check the graph in the browser
+        run: ./build.sh --checks
 
       - name: The graph on FalkorDB
         run: vendor/bin/dr graph:load falkordb --reset

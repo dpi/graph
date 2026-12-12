@@ -9,7 +9,7 @@ use Drupal\auditfiles\Report as Reports;
 /**
  * The entries of the Files on disk report (DiskFiles).
  *
- * Each entry is a file on disk or in Flysystem that the filter selects.
+ * Each entry is a file node that the filter selects.
  *
  * @extends Reports\EntryCollection<Reports\DiskFiles\DiskFile>
  *

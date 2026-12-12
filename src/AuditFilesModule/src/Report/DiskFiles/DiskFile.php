@@ -8,7 +8,7 @@ use Drupal\auditfiles\FileSystemKind;
 use Drupal\Core\Url;
 
 /**
- * A file on disk or in Flysystem (DiskFiles).
+ * A file in the site file systems (DiskFiles).
  *
  * @internal
  */

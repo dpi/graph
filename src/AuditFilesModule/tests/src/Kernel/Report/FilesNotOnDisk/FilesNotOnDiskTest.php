@@ -53,7 +53,7 @@ final class FilesNotOnDiskTest extends FileReportTestBase {
     // The page has the intro, then the table, and is never cached.
     $page = $controller();
     $html = (string) $this->container->get('renderer')->renderInIsolation($page);
-    self::assertStringContainsString('<p>File entities whose file was not on disk or in Flysystem', $html);
+    self::assertStringContainsString('<p>File entities whose file is not in the site file systems', $html);
     self::assertSame(0, $page['#cache']['max-age'] ?? NULL);
 
     // In `uri` order, each with the file entity id first.
@@ -88,7 +88,7 @@ final class FilesNotOnDiskTest extends FileReportTestBase {
     self::assertSame(1, $report->entries()->total());
 
     $path = '/admin/reports/file-audit/files-not-on-disk';
-    $this->assertReportPage('auditfiles.files_not_on_disk', $path, ['File entities whose file was not on disk or in Flysystem', 'File ID', 'public://leaflet.pdf'], ['public://brochure.pdf'], [1, 2], [
+    $this->assertReportPage('auditfiles.files_not_on_disk', $path, ['File entities whose file is not in the site file systems', 'File ID', 'public://leaflet.pdf'], ['public://brochure.pdf'], [1, 2], [
       ['File', 'URI'],
       ['leaflet.pdf', 'public://leaflet.pdf'],
     ]);

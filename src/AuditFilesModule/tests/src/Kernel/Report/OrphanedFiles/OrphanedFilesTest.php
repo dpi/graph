@@ -56,7 +56,7 @@ final class OrphanedFilesTest extends FileReportTestBase {
     // The page has the intro, then the table, and is never cached.
     $page = $controller();
     $html = (string) $renderer->renderInIsolation($page);
-    self::assertStringContainsString('<p>Files on disk or in Flysystem that no file entity has', $html);
+    self::assertStringContainsString('<p>Files that no file entity has', $html);
     self::assertStringContainsString('public://unused.txt', $html);
     self::assertSame(0, $page['#cache']['max-age'] ?? NULL);
     $uris = $links = [];

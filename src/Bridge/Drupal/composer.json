@@ -22,7 +22,8 @@
     },
     "conflict": {
         "drupal/dynamic_entity_reference": "<5",
-        "drupal/flysystem": "<3"
+        "drupal/flysystem": "<3",
+        "drupal/s3fs": "<3"
     },
     "suggest": {
         "dpi/graph-falkor-adapter": "The falkordb:// adapter (needs the phpredis extension and a FalkorDB server)",
@@ -34,7 +35,8 @@
         "drupal/entity_embed": "Content embedded in formatted text (<drupal-entity>) as edges",
         "drupal/entity_reference_revisions": "Entity reference revisions fields (Paragraphs) as edges",
         "drupal/flysystem": "Files of Flysystem schemes (an S3 bucket, say) as file nodes, through drupal/flysystem 3.x",
-        "drupal/redirect": "Redirects from old URLs as the site's URL nodes, leading on to the page they redirect to"
+        "drupal/redirect": "Redirects from old URLs as the site's URL nodes, leading on to the page they redirect to",
+        "drupal/s3fs": "Files in the S3 bucket of the S3 File System module as file nodes (3.x)"
     },
     "autoload": {
         "psr-4": {

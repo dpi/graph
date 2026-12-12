@@ -171,11 +171,11 @@ final class GraphEntities implements Bridge\Map\NodeVisibility {
   }
 
   /**
-   * Gets the URL of a file on disk or in Flysystem, when the user can download the file.
+   * Gets the URL of a file node, when the user can download the file.
    *
    * A public file always has a URL, as the web server serves public files. Any other file needs a file entity with the
-   * same uri that the user can download. So an orphaned private or Flysystem file, which Drupal does not serve, has no
-   * URL.
+   * same uri that the user can download. So an orphaned file outside the public scheme, which Drupal does not serve, has
+   * no URL.
    */
   public function fileUrl(Source\FileSystem\FileNodeInterface $node): ?Url {
     $uri = (string) $node->uri();

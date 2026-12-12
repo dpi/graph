@@ -80,6 +80,39 @@ final class DrupalFileUrlsTest extends TestCase
     }
 
     /**
+     * @return iterable<string, array{0: string, 1: string|null}>
+     */
+    public static function remoteUrls(): iterable
+    {
+        yield 'a file in the bucket' => ['http://s3.example.net:9000/bucket/site/2026/hero.jpg', 's3://2026/hero.jpg'];
+        yield 'a public file in the bucket' => ['http://s3.example.net:9000/bucket/site/s3fs-public/hero.jpg', 'public://hero.jpg'];
+        yield 'https, encoded' => ['https://s3.example.net:9000/bucket/site/caf%C3%A9.pdf', 's3://café.pdf'];
+        yield 'a file on the CDN' => ['https://cdn.example.org/report.pdf', 'cdn://report.pdf'];
+        yield 'a path on the site is no file in the bucket' => ['/bucket/site/2026/hero.jpg', null];
+        yield 'a page on the site is no file on the CDN' => ['/node/12', null];
+        yield 'on the site, not the CDN' => ['https://example.com/report.pdf', null];
+        yield 'another bucket' => ['http://s3.example.net:9000/other/site/hero.jpg', null];
+        yield 'a path still finds a file of the site' => ['/system/files/contract.pdf', 'private://contract.pdf'];
+    }
+
+    /**
+     * Finds the file that a URL points to when a scheme serves the files from
+     * another host, such as an S3 bucket or a CDN.
+     */
+    #[DataProvider('remoteUrls')]
+    public function testFileOfRemoteUrl(string $url, ?string $uri): void
+    {
+        $urls = Bridge\File\DrupalFileUrls::fromUrls([
+            's3' => 'http://s3.example.net:9000/bucket/site/',
+            'public' => 'http://s3.example.net:9000/bucket/site/s3fs-public/',
+            'private' => 'https://example.com/system/files/',
+            'cdn' => 'https://cdn.example.org/',
+        ], 'https://example.com');
+
+        self::assertSame($uri, null === ($found = $urls->uri($url)) ? null : (string) $found);
+    }
+
+    /**
      * The longer prefix wins.
      */
     public function testLongerPrefix(): void

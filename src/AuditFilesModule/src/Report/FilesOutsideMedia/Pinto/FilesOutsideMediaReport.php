@@ -14,8 +14,8 @@ use Pinto\Slots\Slot;
 /**
  * The Files outside media page (auditfiles_files_outside_media).
  *
- * The page lists the file entities that no media item is of, as of when the graph was last built. The table has each
- * file entity, the `uri` and the referrers that use the file, then the pager.
+ * The page lists the file entities that no media item is of. The table has each file entity, the `uri` and the
+ * referrers that use the file, then the pager.
  *
  * @internal
  */

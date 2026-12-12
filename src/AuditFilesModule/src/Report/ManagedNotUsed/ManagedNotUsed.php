@@ -15,8 +15,8 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 /**
  * The Unused files report.
  *
- * The report lists the file entities that Drupal records no usage of, as of when the graph was last built. The file
- * entities are the file entity nodes with `present` and no edge from a usage node (FileUsageSource), in `uri` order.
+ * The report lists the file entities that Drupal records no usage of. The file entities are the file entity nodes with
+ * `present` and no edge from a usage node (FileUsageSource), in `uri` order.
  *
  * The store selects the file entities without a usage edge whose `uri` matches the filter (FileNodes). So the report
  * does not read every node or every edge.

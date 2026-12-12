@@ -205,21 +205,21 @@ enum AuditReport: string {
    */
   public function description(): TranslatableMarkup {
     return match ($this) {
-      self::OrphanedFiles => new TranslatableMarkup('Files on disk or in Flysystem that no file entity has.'),
-      self::FilesNotOnDisk => new TranslatableMarkup('File entities whose file is not on disk or in Flysystem.'),
-      self::BrokenFileLinks => new TranslatableMarkup('Links in content to files that are not on disk or in Flysystem.'),
+      self::OrphanedFiles => new TranslatableMarkup('Files that no file entity has.'),
+      self::FilesNotOnDisk => new TranslatableMarkup('File entities whose file is not in the site file systems.'),
+      self::BrokenFileLinks => new TranslatableMarkup('Links in content to files that are not in the site file systems.'),
       self::UnusedFiles => new TranslatableMarkup('File entities Drupal records no usage of, which a clean up of unused files may delete.'),
       self::DanglingUsage => new TranslatableMarkup('Usage Drupal records of file ids that no file entity has.'),
       self::StaleUsage => new TranslatableMarkup('Usage Drupal records of files that no content references.'),
       self::UntrackedFiles => new TranslatableMarkup('Files content references that Drupal records no usage of, which a clean up of unused files may delete.'),
-      self::BrokenMedia => new TranslatableMarkup('Self-hosted media whose file entity was deleted, or whose file is not on disk or in Flysystem.'),
+      self::BrokenMedia => new TranslatableMarkup('Self-hosted media whose file entity was deleted, or whose file is not in the site file systems.'),
       self::UnusedMedia => new TranslatableMarkup('Self-hosted media that no content references or embeds.'),
       self::FilesOutsideMedia => new TranslatableMarkup('File entities no self-hosted media item is of: files uploaded to a file or image field rather than to the media library.'),
       self::SharedMediaFiles => new TranslatableMarkup('File entities two or more self-hosted media items are of, where deleting one media item may delete the file of the others.'),
       self::MissingMedia => new TranslatableMarkup('References and embeds in content of media items that no longer exist.'),
       self::FileEntities => new TranslatableMarkup('Every file entity.'),
       self::MediaFiles => new TranslatableMarkup('Every self-hosted media item: media of a file the site stores, not remote media such as a YouTube video.'),
-      self::DiskFiles => new TranslatableMarkup('Every file on disk or in Flysystem, or the files of one directory.'),
+      self::DiskFiles => new TranslatableMarkup('Every file in the site file systems, or the files of one directory.'),
       self::WebformFiles => new TranslatableMarkup('Every file uploaded with a webform submission, with the webform, who made the submission and the element of the upload.'),
     };
   }

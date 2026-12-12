@@ -22,6 +22,7 @@ listeners:
   - entity-props
   - local-files
   - flysystem-files
+  - s3fs-files
   - remote-media
   - linked-remote
   - canonical-url

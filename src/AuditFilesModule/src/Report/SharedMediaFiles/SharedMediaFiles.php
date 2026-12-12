@@ -15,9 +15,9 @@ use Drupal\graph\Display\GraphEntities;
 /**
  * The Shared media files report.
  *
- * The report lists the file entities that two or more media items are of, as of when the graph was last built. The file
- * entities are in `uri` order, each with the media items. Cloning a media item or a migration can create such media.
- * Deleting one of the media items can delete the file of the other media items.
+ * The report lists the file entities that two or more media items are of. The file entities are in `uri` order, each
+ * with the media items. Cloning a media item or a migration can create such media. Deleting one of the media items can
+ * delete the file of the other media items.
  *
  * The media items and the files are read from the map (MediaFileMap), and filtered by the file `uri`.
  *

@@ -62,7 +62,7 @@ final class WebformFilesTest extends FileUsageReportTestBase {
     $controller = $this->controller();
     $page = $controller();
     $html = (string) $this->container->get('renderer')->renderInIsolation($page);
-    self::assertStringContainsString('<p>Files uploaded with webform submissions, as of when the graph was last built', $html);
+    self::assertStringContainsString('<p>Files uploaded with webform submissions', $html);
     self::assertStringNotContainsString('stray.pdf', $html);
     self::assertSame(0, $page['report']['#cache']['max-age'] ?? $page['#cache']['max-age'] ?? NULL);
     self::assertSame([

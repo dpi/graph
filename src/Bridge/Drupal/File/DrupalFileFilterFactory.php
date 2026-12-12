@@ -24,7 +24,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * The filter skips the directories that the site settings and config place in
  * the scheme: aggregated assets, PHP storage, Locale translations, Media icons,
  * and the config export directory. Each directory is skipped only when inside
- * the scheme.
+ * the scheme. The filter also skips the folders of the other s3fs schemes in
+ * the scheme (S3fsSchemes::hidden()).
  */
 final readonly class DrupalFileFilterFactory
 {
@@ -86,6 +87,10 @@ final readonly class DrupalFileFilterFactory
             if (null !== $path && '' !== $path) {
                 $exclude[] = $path;
             }
+        }
+
+        foreach (S3fsSchemes::create($this->streamWrappers, $this->configFactory)->hidden($scheme) as $folder) {
+            $exclude[] = $folder;
         }
 
         return new DrupalFileFilter($exclude);

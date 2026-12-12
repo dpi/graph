@@ -19,6 +19,7 @@
         "thecodingmachine/safe": "^3.4"
     },
     "require-dev": {
+        "aws/aws-sdk-php": "^3.408",
         "brianium/paratest": "^7.8.5",
         "crazy-goat/ladybug-php": "^0.5",
         "cweagans/composer-patches": "^2.0",
@@ -57,6 +58,7 @@
         "dpi/graph-youtrackdb-adapter": "self.version"
     },
     "suggest": {
+        "aws/aws-sdk-php": "S3FileSystem: an S3 bucket (or a prefix in one) as a scheme of files, through the AWS SDK",
         "crazy-goat/ladybug-php": "The ladybug:// adapter (embedded LadybugDB; install its extension with `pie install crazy-goat/ladybug-ext`)",
         "doctrine/dbal": "The SQL adapter: mysql://, postgresql://, sqlite://",
         "drupal/dynamic_entity_reference": "Dynamic entity reference fields as edges, to whichever entity type each item names (5.x)",

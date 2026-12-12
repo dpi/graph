@@ -16,8 +16,8 @@ use Drupal\graph\Display\GraphEntities;
 /**
  * The Orphaned files report.
  *
- * The report lists the files on disk or in Flysystem that no file entity has, as of when the graph was last built. The
- * files are the file nodes that are `orphaned` (DrupalFileSystemSource), in `uri` order.
+ * The report lists the files that no file entity has. The files are the file nodes that are `orphaned`
+ * (DrupalFileSystemSource), in `uri` order.
  *
  * Nothing references an orphaned file, so the Graph tab of an entity never reaches the file. This report lists the
  * orphaned files instead.

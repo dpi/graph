@@ -3,7 +3,7 @@
  * @file
  * The Orphaned files report.
  *
- * The report lists the files on disk or in Flysystem that no file entity has, as of when the graph was last built.
+ * The report lists the files that no file entity has.
  *
  * Available variables:
  * - table: the table of the files. Each row has the file, the size, and when the file was modified.
@@ -16,6 +16,6 @@
   table: 'array<string, mixed>',
   pager: 'array<string, mixed>',
 } %}
-<p>{% trans %}Files on disk or in Flysystem that no file entity has, as of when the graph was last built (<code>dr graph:seed</code>).{% endtrans %}</p>
+<p>{% trans %}Files that no file entity has.{% endtrans %}</p>
 {{ table }}
 {{ pager }}

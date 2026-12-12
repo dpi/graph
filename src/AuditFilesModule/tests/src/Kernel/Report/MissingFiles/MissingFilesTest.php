@@ -63,7 +63,7 @@ final class MissingFilesTest extends FileReportTestBase {
     // The page has the intro, then the table, and is never cached.
     $report = $controller();
     $html = (string) $renderer->renderInIsolation($report);
-    self::assertStringContainsString('<p>Files that content links to but that were not on disk or in Flysystem', $html);
+    self::assertStringContainsString('<p>Files that content links to but that are not in the site file systems', $html);
     self::assertStringContainsString('public://gone.pdf', $html);
     self::assertSame(0, $report['#cache']['max-age'] ?? NULL);
     $graphOf = static fn (string $id): string => Url::fromRoute('graph.node', ['subject' => $id])->toString();
@@ -111,7 +111,7 @@ final class MissingFilesTest extends FileReportTestBase {
     self::assertSame(2, $report->entries()->total());
 
     $path = '/admin/reports/file-audit/broken-file-links';
-    $this->assertReportPage('auditfiles.broken_file_links', $path, ['Files that content links to but that were not on disk or in Flysystem', 'public://2026/clip.mp4', 'public://gone.pdf', 'Linking'], ['public://brochure.pdf'], [0, 1], [
+    $this->assertReportPage('auditfiles.broken_file_links', $path, ['Files that content links to but that are not in the site file systems', 'public://2026/clip.mp4', 'public://gone.pdf', 'Linking'], ['public://brochure.pdf'], [0, 1], [
       ['File', 'Used by'],
       ['public://2026/clip.mp4', 'Linking'],
       ['public://gone.pdf', 'Linking'],

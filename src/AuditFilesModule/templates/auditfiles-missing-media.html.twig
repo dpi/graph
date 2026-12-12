@@ -1,7 +1,7 @@
 {#
 /**
  * @file
- * References and embeds in content of media items that no longer exist, as of when the graph was last built.
+ * References and embeds in content of media items that no longer exist.
  *
  * Available variables:
  * - table: the table of the references. Each row has the missing media item, the referrer, the field, and the kind
@@ -15,6 +15,6 @@
   table: 'array<string, mixed>',
   pager: 'array<string, mixed>',
 } %}
-<p>{% trans %}References and embeds in content of media items that no longer exist, such as a page embedding a deleted image, as of when the graph was last built (<code>dr graph:seed</code>). The graph has them while it enables the <em>missing-entities</em> feature. Every broken reference, of any entity type, is on the Broken references report, under Reports.{% endtrans %}</p>
+<p>{% trans %}References and embeds in content of media items that no longer exist, such as a page embedding a deleted image. The graph has them while it enables the <em>missing-entities</em> feature. Every broken reference, of any entity type, is on the Broken references report, under Reports.{% endtrans %}</p>
 {{ table }}
 {{ pager }}

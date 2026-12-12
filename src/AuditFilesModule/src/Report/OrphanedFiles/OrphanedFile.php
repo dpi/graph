@@ -7,7 +7,7 @@ namespace Drupal\auditfiles\Report\OrphanedFiles;
 use Drupal\Core\Url;
 
 /**
- * A file on disk or in Flysystem that no file entity has (OrphanedFiles).
+ * A file that no file entity has (OrphanedFiles).
  *
  * @internal
  */

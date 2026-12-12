@@ -29,6 +29,7 @@ install:
   - redirect
   # Adds the s3:// scheme (config/flysystem.filesystem.s3.yml). The Headshot media type uploads to the scheme.
   - flysystem
+  - s3fs
   - graph
   - graph_dev
   # The orphaned and missing files reports.
@@ -91,6 +92,13 @@ config:
           - 'https://graph.ddev.site/'
           - 'http://web/'
           - 'http://localhost/'
+    s3fs.settings:
+      simpleConfigUpdate:
+        bucket: graph-s3fs
+        region: us-east-1
+        use_customhost: true
+        hostname: 'http://s3:9000'
+        use_path_style_endpoint: true
     # Follows the light or dark colour scheme of the browser.
     gin.settings:
       simpleConfigUpdate:

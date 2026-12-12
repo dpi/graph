@@ -1,6 +1,6 @@
 name: 'Graph development'
 type: module
-description: 'Adds the graph connections of the monorepo dev stack (compose, FalkorDB, Ladybug, files) and the s3:// scheme. Enabled by the graph_dev recipe.'
+description: 'Adds the graph connections of the monorepo dev stack (compose, FalkorDB, Ladybug, files) and the fly:// scheme of Flysystem. Enabled by the graph_dev recipe.'
 package: Graph
 core_version_requirement: ^11.4
 dependencies:

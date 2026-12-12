@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Drupal\auditfiles\Report\DiskFiles;
 
 /**
- * A directory of files on disk or in Flysystem, or the root of a scheme (DiskFiles::directories()).
+ * A directory of files in the site file systems, or the root of a scheme (DiskFiles::directories()).
  *
  * The directory has the number of files in the directory or below, and the total size.
  *

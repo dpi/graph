@@ -14,8 +14,8 @@ use Pinto\Slots\Slot;
 /**
  * The Dangling usage page (auditfiles_used_not_managed).
  *
- * The page lists the file ids that Drupal records usage of and that no file entity has, as of when the graph was last
- * built. The table has each file id and the usage, then the pager.
+ * The page lists the file ids that Drupal records usage of and that no file entity has. The table has each file id and
+ * the usage, then the pager.
  *
  * @internal
  */

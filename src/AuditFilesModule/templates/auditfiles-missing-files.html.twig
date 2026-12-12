@@ -3,7 +3,7 @@
  * @file
  * The Broken file links report.
  *
- * The report lists the files that content links to and that no file system had, as of when the graph was last built.
+ * The report lists the files that content links to and that no file system has.
  *
  * Available variables:
  * - table: the table of the files. Each row has the file and the referrers that use the file.
@@ -16,6 +16,6 @@
   table: 'array<string, mixed>',
   pager: 'array<string, mixed>',
 } %}
-<p>{% trans %}Files that content links to but that were not on disk or in Flysystem, as of when the graph was last built (<code>dr graph:seed</code>).{% endtrans %}</p>
+<p>{% trans %}Files that content links to but that are not in the site file systems.{% endtrans %}</p>
 {{ table }}
 {{ pager }}

@@ -16,7 +16,7 @@
 #   ddev-mysql / ddev-postgres / ddev-valkey: TablePlus on DDEV's MariaDB 11.4, PostgreSQL and Valkey, the graph_dev
 #     connections' servers. Each is published on a random host port, read from `docker port`.
 #   ddev-neo4j: Neo4j Browser on DDEV's Neo4j, connecting to its Bolt port on the host; neo4j / secret-password.
-#   ddev-s3: the RustFS console; graph / graph-secret.
+#   ddev-s3: the RustFS console, with the buckets of the fly:// and s3:// schemes; graph / graph-secret.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

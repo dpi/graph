@@ -26,7 +26,7 @@ use Dpi\Graph\Source;
 #[Source\AsGraphSource(
     name: 'filesystem',
     label: 'Files on disk',
-    description: 'Each file in the file systems, such as local directories and Flysystem storage.',
+    description: 'Each file in the file systems.',
 )]
 final readonly class FileSystemSource implements Source\GraphSourceInterface
 {

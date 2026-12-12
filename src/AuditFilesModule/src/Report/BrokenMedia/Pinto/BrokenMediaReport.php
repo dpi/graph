@@ -14,8 +14,8 @@ use Pinto\Slots\Slot;
 /**
  * The Broken media page (auditfiles_broken_media).
  *
- * The page lists the media items whose file is not there, as of when the graph was last built. The table has each media
- * item, the media type, the file `uri` and the problem, then the pager.
+ * The page lists the media items whose file is not there. The table has each media item, the media type, the file `uri`
+ * and the problem, then the pager.
  *
  * @internal
  */

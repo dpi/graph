@@ -13,10 +13,9 @@ use Drupal\graph\Report\BrokenReferences;
 /**
  * The Missing media report.
  *
- * The report lists the references and embeds in content of media items that do not exist, as of when the graph was last
- * built. The entries are the broken references to media in the audited graph (BrokenReferences). The entries are in
- * order of the missing media item id, then the referrer. The filter matches the referrer label, or the id or uuid of the
- * missing media item.
+ * The report lists the references and embeds in content of media items that do not exist. The entries are the broken
+ * references to media in the audited graph (BrokenReferences). The entries are in order of the missing media item id,
+ * then the referrer. The filter matches the referrer label, or the id or uuid of the missing media item.
  *
  * The audited graph has broken references only when the graph enables the `missing-entities` feature. Without the
  * feature, the report has no entries.

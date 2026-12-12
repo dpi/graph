@@ -14,8 +14,8 @@ use Pinto\Slots\Slot;
 /**
  * The Untracked files page (auditfiles_referenced_not_used).
  *
- * The page lists the file entities that content references and that Drupal records no usage of, as of when the graph
- * was last built. The table has each file entity, the `uri` and the referrers that use the file, then the pager.
+ * The page lists the file entities that content references and that Drupal records no usage of. The table has each file
+ * entity, the `uri` and the referrers that use the file, then the pager.
  *
  * @internal
  */

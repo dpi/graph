@@ -105,7 +105,7 @@ final class DrupalServiceRegistrar
         self::define($container, Bridge\File\DrupalFileFilterFactory::class, self::autowired(Bridge\File\DrupalFileFilterFactory::class));
         self::define($container, Bridge\File\DrupalFileUrls::class, self::autowired(Bridge\File\DrupalFileUrls::class)
             ->setFactory([Bridge\File\DrupalFileUrls::class, 'create'])
-            ->setArguments([new Reference('stream_wrapper_manager'), new Reference(Source\FileSystem\FileSystems::class)]));
+            ->setArguments([new Reference('stream_wrapper_manager'), new Reference(Source\FileSystem\FileSystems::class), new Reference('router.request_context')]));
 
         self::define($container, Bridge\Source\EntityGraphSource::class, self::autowired(Bridge\Source\EntityGraphSource::class)
             ->setArgument('$entityMemoryCache', new Reference('entity.memory_cache', ContainerInterface::NULL_ON_INVALID_REFERENCE)));

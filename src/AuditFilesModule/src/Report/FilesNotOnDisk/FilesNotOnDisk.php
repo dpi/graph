@@ -14,9 +14,8 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 /**
  * The Files not on disk report.
  *
- * The report lists the file entities whose file is not on disk or in Flysystem, as of when the graph was last built.
- * The file entities are the file entity nodes with `present` and no edge to a file node (FileNodes::onDisk()), in
- * `uri` order, each with the file entity id.
+ * The report lists the file entities whose file is not in the site file systems. The file entities are the file entity
+ * nodes with `present` and no edge to a file node (FileNodes::onDisk()), in `uri` order, each with the file entity id.
  *
  * The store selects the file entities without the edge whose `uri` matches the filter (FileNodes). So the report
  * does not read every node or every edge.

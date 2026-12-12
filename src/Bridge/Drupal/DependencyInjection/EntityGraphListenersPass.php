@@ -94,6 +94,7 @@ final class EntityGraphListenersPass implements CompilerPassInterface
         Bridge\Source\EventListener\EntityPropsListener::ID => Bridge\Source\EventListener\EntityPropsListener::class,
         Bridge\Source\EventListener\LocalFilesListener::ID => Bridge\Source\EventListener\LocalFilesListener::class,
         Bridge\Source\EventListener\FlysystemFilesListener::ID => Bridge\Source\EventListener\FlysystemFilesListener::class,
+        Bridge\Source\EventListener\S3fsFilesListener::ID => Bridge\Source\EventListener\S3fsFilesListener::class,
         Bridge\Source\EventListener\RemoteMediaListener::ID => Bridge\Source\EventListener\RemoteMediaListener::class,
         Bridge\Source\EventListener\LinkedRemoteListener::ID => Bridge\Source\EventListener\LinkedRemoteListener::class,
         Bridge\Source\EventListener\CanonicalUrlListener::ID => Bridge\Source\EventListener\CanonicalUrlListener::class,

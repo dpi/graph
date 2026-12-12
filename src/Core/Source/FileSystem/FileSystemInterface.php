@@ -18,9 +18,7 @@ namespace Dpi\Graph\Source\FileSystem;
  * FileSystemSource scans each file system for files, and FileSystems finds the
  * file node from the file uri.
  *
- * LocalFileSystem is a directory on a local disk. A remote file system (such as
- * an S3 bucket, with Flysystem) is another implementation, with a separate node
- * class.
+ * Each implementation has a separate node class (FileNodeInterface).
  */
 interface FileSystemInterface
 {

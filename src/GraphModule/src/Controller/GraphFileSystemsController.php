@@ -39,7 +39,7 @@ final class GraphFileSystemsController implements ContainerInjectionInterface {
   public function page(): array {
     return [
       'file_systems' => ($this->fileSystems())(),
-      '#cache' => ['tags' => ['config:locale.settings', 'config:media.settings']],
+      '#cache' => ['tags' => ['config:locale.settings', 'config:media.settings', 'config:s3fs.settings']],
     ];
   }
 
@@ -67,6 +67,7 @@ final class GraphFileSystemsController implements ContainerInjectionInterface {
     return match (TRUE) {
       $fileSystem instanceof Source\FileSystem\LocalFileSystem => $this->t('Local directory'),
       $fileSystem instanceof Source\FileSystem\FlysystemFileSystem => $this->t('Flysystem'),
+      $fileSystem instanceof Source\FileSystem\S3FileSystem => $this->t('S3 bucket'),
       default => (new \ReflectionClass($fileSystem))->getShortName(),
     };
   }
