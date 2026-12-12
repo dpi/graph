@@ -60,7 +60,7 @@ final class StorageIdsTest extends TestCase
 
     public function testQualifiedIdProperty(): void
     {
-        foreach ([static fn (): Adapter\Storage\StorageIds => new Adapter\Storage\StorageIds(Adapter\Storage\StorageIds::QUALIFIED_ID_PROPERTY), static fn (): string => (new Adapter\Storage\StorageIds())->qualified(Id\NodeId::of('LON', Adapter\Storage\StorageIds::QUALIFIED_ID_PROPERTY)), static fn (): Adapter\Storage\StorageIds => new Adapter\Storage\StorageIds('not one')] as $call) {
+        foreach ([static fn (): Adapter\Storage\StorageIds => new Adapter\Storage\StorageIds(Adapter\Storage\StorageIds::QUALIFIED_ID_PROPERTY), static fn (): string => (new Adapter\Storage\StorageIds())->qualified(Id\NodeId::of('LON', Adapter\Storage\StorageIds::QUALIFIED_ID_PROPERTY)), static fn (): Adapter\Storage\StorageIds => new Adapter\Storage\StorageIds(''), static fn (): Adapter\Storage\StorageIds => new Adapter\Storage\StorageIds('a:b'), static fn (): string => (new Adapter\Storage\StorageIds())->qualified(Id\NodeId::of('LON', 'a:b'))] as $call) {
             try {
                 $call();
                 self::fail();

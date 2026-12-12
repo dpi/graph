@@ -46,7 +46,9 @@ trait PropsTrait
         }
         $reserved = static::reserved();
         foreach ($values as $key => $value) {
-            Props::assertKey((string) $key);
+            if ('' === (string) $key) {
+                throw new \InvalidArgumentException('A property name cannot be empty');
+            }
             if (in_array($key, $reserved, true)) {
                 throw new \InvalidArgumentException("Property '{$key}' is reserved");
             }

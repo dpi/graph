@@ -29,8 +29,9 @@ use Dpi\Graph\Traversal;
  * any native algorithms (algorithms()).
  *
  * The queries keep to the common core of Cypher, and user input goes only
- * through parameters. Property names and hop limits cannot be parameters, so
- * names are checked again before reaching a query.
+ * through parameters. Property names and hop limits cannot be parameters:
+ * names are quoted with backticks, and a subclass may reject names its engine
+ * cannot handle (assertPropertyName()).
  */
 abstract class AbstractCypherAdapter implements Adapter\GraphAdapterInterface, Adapter\Storage\NodeFactoryAwareInterface, Adapter\Storage\PropsFactoryAwareInterface, Algorithm\Search\Source\SearchSourceInterface
 {
@@ -98,6 +99,18 @@ abstract class AbstractCypherAdapter implements Adapter\GraphAdapterInterface, A
      * a string, and null otherwise (see CypherFilter::text()).
      */
     abstract protected function stringOrNull(string $property): string;
+
+    /**
+     * Checks a property name before a filter puts the name into a query.
+     *
+     * By default, every name is allowed, because CypherFilter quotes names.
+     *
+     * @throws Props\UnsupportedPropertyNameException
+     *   when the engine cannot use the name
+     */
+    protected function assertPropertyName(string $name): void
+    {
+    }
 
     /**
      * How import() sends a batch: the expression that import() UNWINDs, and the
@@ -184,6 +197,7 @@ abstract class AbstractCypherAdapter implements Adapter\GraphAdapterInterface, A
             $pattern = Traversal\Direction::In === $test->direction ? "(n)<-[e{$i}:EDGE]-()" : "(n)-[e{$i}:EDGE]->()";
             $where = '';
             if ([] !== $test->conditions) {
+                array_map(fn (Filter\Condition $c) => $this->assertPropertyName($c->prop), $test->conditions);
                 [$where, $conditionParams] = CypherFilter::conditions($test->conditions, "e{$i}", "e{$i}c");
                 $where = " WHERE {$where}";
                 $params += $conditionParams;
@@ -301,6 +315,9 @@ abstract class AbstractCypherAdapter implements Adapter\GraphAdapterInterface, A
     {
         $params = [];
         $tests = [];
+        foreach ([...$propTests->conditions, ...$propTests->text] as $test) {
+            $this->assertPropertyName($test->prop);
+        }
         if ([] !== $propTests->conditions) {
             [$tests[], $conditionParams] = CypherFilter::conditions($propTests->conditions, $var, 'c');
             $params += $conditionParams;

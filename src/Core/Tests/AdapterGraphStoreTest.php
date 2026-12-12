@@ -138,23 +138,12 @@ final class AdapterGraphStoreTest extends TestCase
         yield 'reserved edge key from' => [static fn (AdapterGraphStore $s) => $s->connect(Id\NodeId::of('A'), Id\NodeId::of('B'), Props\EdgeProps::of(['from' => 'x']))];
         yield 'reserved edge key to' => [static fn (AdapterGraphStore $s) => $s->connect(Id\NodeId::of('A'), Id\NodeId::of('B'), Props\EdgeProps::of(['to' => 'x']))];
         yield 'reserved path key' => [static fn (AdapterGraphStore $s) => $s->savePath(Id\PathId::of('p'), Id\NodeId::list(['A', 'B']), Props\Props::of(['id' => 'x']))];
-        yield 'injection in a key' => [static fn (AdapterGraphStore $s) => $s->upsertNode(Id\NodeId::of('A'), Props\NodeProps::of(['a}) DETACH DELETE n //' => 1]))];
+        yield 'empty key' => [static fn (AdapterGraphStore $s) => $s->upsertNode(Id\NodeId::of('A'), Props\NodeProps::of(['' => 1]))];
         yield 'nested value' => [static fn (AdapterGraphStore $s) => $s->upsertNode(Id\NodeId::of('A'), Props\NodeProps::of(['a' => ['b' => 1]]))];
         yield 'mixed-type list' => [static fn (AdapterGraphStore $s) => $s->upsertNode(Id\NodeId::of('A'), Props\NodeProps::of(['a' => [1, 'x']]))];
         yield 'int and float list' => [static fn (AdapterGraphStore $s) => $s->upsertNode(Id\NodeId::of('A'), Props\NodeProps::of(['a' => [1, 2.5]]))];
         yield 'null value' => [static fn (AdapterGraphStore $s) => $s->upsertNode(Id\NodeId::of('A'), Props\NodeProps::of(['a' => null]))];
         yield 'path of one node' => [static fn (AdapterGraphStore $s) => $s->savePath(Id\PathId::of('p'), Id\NodeId::list(['A']))];
-        yield 'bad weight name' => [static fn (AdapterGraphStore $s) => $s->algorithm(Algorithm\CheapestPaths\CheapestPaths::class)->find(new Algorithm\CheapestPaths\CheapestPathsQuery(
-            from: Id\NodeId::of('A'),
-            to: Id\NodeId::of('B'),
-            weightProp: 'w`) //',
-        ))];
-        yield 'bad cost name' => [static fn (AdapterGraphStore $s) => $s->algorithm(Algorithm\CheapestPaths\CheapestPaths::class)->find(new Algorithm\CheapestPaths\CheapestPathsQuery(
-            from: Id\NodeId::of('A'),
-            to: Id\NodeId::of('B'),
-            weightProp: 'w',
-            costCap: new Algorithm\CheapestPaths\CostCap(prop: 'c c', max: 5),
-        ))];
     }
 
     public function testPathNodeIds(): void

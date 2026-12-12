@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\graph\Element;
 
-use Dpi\Graph\Props;
 use Drupal\Component\Serialization\Json;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Render\Attribute\FormElement;
@@ -211,8 +210,7 @@ final class GraphProps extends Textfield {
    * @phpstan-return PairArray
    *
    * @throws \InvalidArgumentException
-   *   When the item has no colon, the property is not a valid property name, or the value is not a string, number or
-   *   boolean.
+   *   When the item has no colon, the property is empty, or the value is not a string, number or boolean.
    */
   public static function pair(string $item): array {
     $colon = \strpos($item, ':');
@@ -220,7 +218,9 @@ final class GraphProps extends Textfield {
       throw new \InvalidArgumentException('A pair is a property, a colon and a value.');
     }
     $property = \trim(\substr($item, 0, $colon));
-    Props\Props::assertKey($property);
+    if ($property === '') {
+      throw new \InvalidArgumentException('A pair needs a property before the colon.');
+    }
 
     return ['property' => $property, 'value' => PresetConditions::parseValue(\trim(\substr($item, $colon + 1)))];
   }

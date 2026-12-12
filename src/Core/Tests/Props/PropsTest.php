@@ -74,7 +74,7 @@ final class PropsTest extends TestCase
     public static function invalidProps(): iterable
     {
         yield 'a list' => [static fn () => Props\Props::of([1, 2])];
-        yield 'a key that is no name' => [static fn () => Props\Props::of(['a b' => 1])];
+        yield 'an empty key' => [static fn () => Props\Props::of(['' => 1])];
         yield 'a nested value' => [static fn () => Props\Props::of(['a' => ['b' => 1]])];
         yield 'a list of mixed types' => [static fn () => Props\Props::of(['a' => [1, 'x']])];
         yield 'null' => [static fn () => Props\Props::of(['a' => null])];
@@ -83,7 +83,6 @@ final class PropsTest extends TestCase
         yield 'an edge\'s to, added' => [static fn () => Props\EdgeProps::of()->with(['to' => 'B'])];
         yield 'an edge\'s from, as of()' => [static fn () => Props\EdgeProps::of(Props\Props::of(['from' => 'A']))];
         yield 'a key the caller reserves' => [static fn () => Props\Props::of(['id' => 'x'])->assertNotReserved('id')];
-        yield 'a key that is no name, checked alone' => [static fn () => Props\Props::assertKey('a-b')];
     }
 
     /**

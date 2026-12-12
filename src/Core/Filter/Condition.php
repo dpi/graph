@@ -32,8 +32,6 @@ final readonly class Condition
         public Op $op,
         public mixed $value,
     ) {
-        Props\Props::assertKey($prop);
-
         if (Op::In === $op) {
             if (!is_array($value) || [] === $value) {
                 throw new \InvalidArgumentException("'in' needs a non-empty list of scalars");

@@ -70,12 +70,6 @@ final class NodeIdTest extends TestCase
         }
     }
 
-    public function testInvalidProperty(): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-        Id\NodeId::of('node-id-test:a', 'not one');
-    }
-
     public function testWeakReference(): void
     {
         $before = Id\NodeIdRepository::count();

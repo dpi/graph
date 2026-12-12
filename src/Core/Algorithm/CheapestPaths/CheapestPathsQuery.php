@@ -13,7 +13,6 @@ namespace Dpi\Graph\Algorithm\CheapestPaths;
 
 use Dpi\Graph\Filter;
 use Dpi\Graph\Id;
-use Dpi\Graph\Props;
 
 /**
  * A search for the $limit cheapest paths from $from to $to, by the sum of the
@@ -37,10 +36,6 @@ final readonly class CheapestPathsQuery
 
     public ?Filter\PathFilter $filter;
 
-    /**
-     * @throws \InvalidArgumentException
-     *   when $weightProp is not a valid property name
-     */
     public function __construct(
         public Id\NodeId $from,
         public Id\NodeId $to,
@@ -50,7 +45,6 @@ final readonly class CheapestPathsQuery
         int $maxHops = self::MAX_HOPS,
         ?Filter\PathFilter $filter = null,
     ) {
-        Props\Props::assertKey($weightProp);
         $this->limit = clamp($limit, 1, self::MAX_LIMIT);
         $this->maxHops = clamp($maxHops, 1, self::MAX_HOPS);
         $this->filter = null === $filter || $filter->isEmpty() ? null : $filter;

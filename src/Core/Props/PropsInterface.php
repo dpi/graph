@@ -12,8 +12,11 @@ declare(strict_types=1);
 namespace Dpi\Graph\Props;
 
 /**
- * The properties of a node, edge or saved path: a map of plain identifiers
- * (Props::assertKey()) to scalars, or to flat lists of scalars of one type.
+ * The properties of a node, edge or saved path: a map of non-empty names to
+ * scalars, or to flat lists of scalars of one type.
+ *
+ * An adapter may reject names its engine cannot store or query
+ * (UnsupportedPropertyNameException).
  *
  * Props are immutable: with() and without() return a changed copy of the same
  * class. Two props objects are equal (equals(), hash()) when the keys and

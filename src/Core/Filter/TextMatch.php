@@ -11,8 +11,6 @@ declare(strict_types=1);
 
 namespace Dpi\Graph\Filter;
 
-use Dpi\Graph\Props;
-
 /**
  * A partial match on a string property: the value starts with, ends with or
  * contains the text.
@@ -30,7 +28,6 @@ final readonly class TextMatch
         public string $text,
         public bool $ignoreCase,
     ) {
-        Props\Props::assertKey($prop);
     }
 
     public static function startsWith(string $prop, string $text, bool $ignoreCase = false): self

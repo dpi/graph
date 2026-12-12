@@ -39,10 +39,4 @@ final class TextMatchTest extends TestCase
         yield 'text on a list' => [Filter\TextMatch::contains('tags', 'a'), ['a'], false];
         yield 'text on missing' => [Filter\TextMatch::contains('name', ''), null, false];
     }
-
-    public function testInvalidProperty(): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-        Filter\TextMatch::startsWith('a b', 'x');
-    }
 }

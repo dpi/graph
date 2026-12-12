@@ -85,22 +85,6 @@ final class AlgorithmQueriesTest extends TestCase
         )->filter);
     }
 
-    public function testInvalidPropertyName(): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-        new Algorithm\CheapestPaths\CostCap(prop: 'c c', max: 5);
-    }
-
-    public function testInvalidWeight(): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-        new Algorithm\CheapestPaths\CheapestPathsQuery(
-            from: Id\NodeId::of('A'),
-            to: Id\NodeId::of('B'),
-            weightProp: 'w`) //',
-        );
-    }
-
     public function testNeighbours(): void
     {
         self::assertSame([Id\NodeId::of('A')], new Algorithm\Neighbours\NeighboursQuery(
