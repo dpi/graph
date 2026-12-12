@@ -63,7 +63,7 @@ final class EntityGraphLoad
     private Id\IdSet $added;
 
     /**
-     * @var array<class-string, list<object>>
+     * @var array<T of class-string, list<new<T>>>
      *   what the collectors deferred, keyed by class
      */
     private array $deferred = [];
@@ -243,8 +243,7 @@ final class EntityGraphLoad
      */
     public function deferred(string $class): array
     {
-        return array_filter($this->deferred[$class] ?? [], static fn (object $item): bool => $item instanceof $class)
-            |> array_values(...);
+        return $this->deferred[$class] ?? [];
     }
 
     /**
@@ -263,8 +262,7 @@ final class EntityGraphLoad
         $items = $this->deferred[$class] ?? [];
         unset($this->deferred[$class]);
 
-        return array_filter($items, static fn (object $item): bool => $item instanceof $class)
-            |> array_values(...);
+        return $items;
     }
 
     private function forget(): void

@@ -60,7 +60,6 @@ final class MediaFileMap {
    */
   public function links(): array {
     $this->read();
-    \assert($this->links !== NULL);
 
     return $this->links;
   }
@@ -75,13 +74,15 @@ final class MediaFileMap {
    */
   public function isThumbnail(Id\NodeId $file): bool {
     $this->read();
-    \assert($this->thumbnails !== NULL);
 
     return isset($this->thumbnails[$file]);
   }
 
   /**
    * Reads the map from the graph, unless already read.
+   *
+   * @phpstan-assert !null $this->links
+   * @phpstan-assert !null $this->thumbnails
    */
   private function read(): void {
     if ($this->links !== NULL) {
