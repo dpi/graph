@@ -1,0 +1,54 @@
+<?php
+
+/**
+ * @file
+ * Install and update hooks of the Audit files module.
+ */
+
+declare(strict_types=1);
+
+use Drupal\user\Entity\Role;
+
+/**
+ * Implements hook_update_last_removed().
+ *
+ * 8003 is the last update of Audit Files 4.x. A site with an older schema updates to the latest 4.x release first.
+ */
+function auditfiles_update_last_removed(): int {
+  return 8003;
+}
+
+/**
+ * Replaces the Audit Files 4.x settings and permissions with the 5.x ones.
+ */
+function auditfiles_update_11501(): string {
+  // The 4.x config is deleted first. A failed update runs again, and leaves no 4.x config.
+  $config_factory = \Drupal::configFactory();
+  foreach ($config_factory->listAll('auditfiles.') as $name) {
+    $config_factory->getEditable($name)->delete();
+  }
+
+  // Installs the settings and the File audit graph, and overwrites the config of an update that ran before and failed.
+  // The graph and Pinto modules are installed before the update (`drush en graph pinto`), because the container of
+  // auditfiles 5.x cannot be built without them.
+  \Drupal::service('config.installer')->installDefaultConfig('module', 'auditfiles');
+
+  $permissions = [
+    'configure audit files reports' => 'administer auditfiles',
+    'access audit files reports' => 'access file audit reports',
+  ];
+  foreach (Role::loadMultiple() as $role) {
+    $changed = FALSE;
+    foreach ($permissions as $old => $new) {
+      if ($role->hasPermission($old)) {
+        $role->revokePermission($old)->grantPermission($new);
+        $changed = TRUE;
+      }
+    }
+    if ($changed) {
+      $role->save();
+    }
+  }
+
+  return (string) \t('The Audit Files 4.x settings were replaced by the default settings, and the File audit graph was added. Seed the graph to see the reports: dr graph:seed auditfiles');
+}
