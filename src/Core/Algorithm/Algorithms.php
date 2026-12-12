@@ -18,7 +18,7 @@ namespace Dpi\Graph\Algorithm;
 final readonly class Algorithms
 {
     /**
-     * @param array<class-string<Algorithm>, Algorithm> $services
+     * @param class-string-map<T of Algorithm, T> $services
      *   the services, keyed by algorithm interface
      *
      * @throws \LogicException
@@ -47,7 +47,10 @@ final readonly class Algorithms
      */
     public function with(string $algorithm, Algorithm $service): self
     {
-        return new self([$algorithm => $service] + $this->services);
+        $services = $this->services;
+        $services[$algorithm] = $service;
+
+        return new self($services);
     }
 
     /**
@@ -63,11 +66,7 @@ final readonly class Algorithms
      */
     public function get(string $algorithm): ?Algorithm
     {
-        $service = $this->services[$algorithm] ?? null;
-
-        // The constructor checked each service, so the check narrows the type
-        // to T.
-        return $service instanceof $algorithm ? $service : null;
+        return $this->services[$algorithm] ?? null;
     }
 
     /**
