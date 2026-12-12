@@ -36,6 +36,8 @@ final class GraphTabLabelTest extends GraphTabTestBase {
 
   protected function setUp(): void {
     parent::setUp();
+    // Plain counts in brackets, so the tests of the counts compare text. testBadges() turns badges on.
+    $this->config('graph.settings')->set('tab-count-badges', FALSE)->save();
     $this->setPreset([
       'used-by-anchors' => [['type' => 'node']],
       'used-by-carriers' => [['type' => 'paragraph']],
