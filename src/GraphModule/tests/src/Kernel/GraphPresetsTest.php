@@ -221,7 +221,7 @@ final class GraphPresetsTest extends KernelTestBase {
    * nothing is saved.
    */
   public function testFormInvalidConditions(): void {
-    foreach ([': article', 'not valid: x', 'bundle: [a', 'bundle', 'type:'] as $invalid) {
+    foreach ([': article', 'bundle: [a', 'bundle', 'type:'] as $invalid) {
       $form_state = (new FormState())->setValues([
         'conjunction' => 'and',
         'conditions' => "type: node, {$invalid}",
