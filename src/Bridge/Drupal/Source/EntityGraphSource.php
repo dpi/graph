@@ -46,7 +46,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
     label: 'Content entities',
     description: 'Every content entity of every type, not only nodes: media, users, taxonomy terms, files, block content and the rest, the references between them, and their URLs.',
 )]
-final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Source\Facet\FacetProviderInterface
+final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Source\Facet\FacetProviderInterface, Source\StepSourceInterface
 {
     use Sync\FromManifests;
 
@@ -120,6 +120,12 @@ final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Sour
      *   the number of entities loaded, by entity type
      */
     private array $counts = [];
+
+    /**
+     * @var (\Closure(int<0, max>): void)|null
+     *   called with the number of entities in each chunk loaded
+     */
+    private ?\Closure $step = null;
 
     public function __construct(
         private readonly EntityTypeManagerInterface $entityTypeManager,
@@ -214,14 +220,43 @@ final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Sour
 
     public function nodeCount(): int
     {
+        return $this->countIds(omit: true);
+    }
+
+    public function stepUnit(): string
+    {
+        return 'entities';
+    }
+
+    /**
+     * Counts the entity ids, the omitted ones included, as each chunk has them.
+     */
+    public function stepCount(): int
+    {
+        return $this->countIds(omit: false);
+    }
+
+    #[\NoDiscard]
+    public function withStep(?\Closure $step): static
+    {
+        return clone($this, ['step' => $step]);
+    }
+
+    /**
+     * Counts the ids of the entity types this source loads.
+     *
+     * @return int<0, max>
+     */
+    private function countIds(bool $omit): int
+    {
         $count = 0;
         foreach ($this->entityTypeIds() as $entityTypeId) {
             $query = $this->ids->query($entityTypeId);
-            $omitted = $this->omitted($entityTypeId);
+            $omitted = $omit ? $this->omitted($entityTypeId) : [];
             if ([] !== $omitted) {
                 $query->condition($this->ids->key($entityTypeId, 'id'), $omitted, 'NOT IN');
             }
-            $count += (int) $query->count()->execute();
+            $count += max(0, (int) $query->count()->execute());
         }
 
         return $count;
@@ -263,6 +298,7 @@ final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Sour
 
                 foreach ($this->ids->chunks(entityTypeId: $entityTypeId, size: $this->chunk) as $chunk) {
                     $this->counts[$entityTypeId] += $this->collect($load, $storage, $chunk);
+                    $this->step?->__invoke(count($chunk));
                     yield from $this->takeManifests($load);
                     $this->forget($storage, $chunk);
                     if ($gc && 0 === ++$chunks % self::COLLECT_EVERY) {
