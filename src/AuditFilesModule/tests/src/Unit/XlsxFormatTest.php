@@ -31,6 +31,7 @@ use function Safe\unlink;
 #[Attributes\CoversClass(Export\Xlsx\XlsxFormat::class)]
 #[Attributes\CoversClass(Export\ExportLink::class)]
 #[Attributes\CoversClass(Export\ExportTable::class)]
+#[Attributes\Group('auditfiles')]
 final class XlsxFormatTest extends TestCase {
 
   /**

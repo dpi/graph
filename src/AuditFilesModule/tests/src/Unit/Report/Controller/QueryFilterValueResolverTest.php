@@ -17,6 +17,7 @@ use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadataFactory;
  * Tests the resolver of report filters from the URL query.
  */
 #[Attributes\CoversClass(Reports\Controller\QueryFilterValueResolver::class)]
+#[Attributes\Group('auditfiles')]
 final class QueryFilterValueResolverTest extends TestCase {
 
   /**

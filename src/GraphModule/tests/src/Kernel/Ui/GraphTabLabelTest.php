@@ -165,7 +165,7 @@ final class GraphTabLabelTest extends GraphTabTestBase {
    */
   public function testUnreadableGraph(): void {
     $this->setPreset(['tab-counts' => 'both']);
-    $broken = $this->createMock(GraphStoreInterface::class);
+    $broken = $this->createStub(GraphStoreInterface::class);
     $broken->method('algorithm')->willThrowException(new \RuntimeException('The graph is down.'));
     $this->container->set(UsageCounter::class, new UsageCounter(new Bridge\Usage\UsageResolver($broken), $this->container->get(GraphPresets::class)));
 

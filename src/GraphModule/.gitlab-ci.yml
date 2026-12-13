@@ -20,7 +20,7 @@ variables:
   _COMPOSER_PATCHES_FILE: patches/composer.patches.json
   # Dependencies that do not declare Drupal 12 support yet. Composer installs them on Drupal 12 (the lenient plugin),
   # and the phpunit job adds ^12 to the .info.yml files of those modules.
-  _LENIENT_ALLOW_LIST: 'entity_clone,paragraphs,pinto,redirect,replicate,webform'
+  _LENIENT_ALLOW_LIST: 'entity_clone,paragraphs,pinto,redirect,replicate,s3fs,webform'
 
 # Core constraint, PHP version and Composer resolution for each composer and
 # phpunit job pair.
@@ -55,12 +55,18 @@ composer:
     - |
       if [[ $DEPENDENCIES == "lowest" ]]; then
         composer update --prefer-lowest --with-all-dependencies $COMPOSER_EXTRA
+        # The update also downgrades composer-patches, which then leaves the downgraded packages unpatched.
+        composer reinstall $(php -r 'echo implode(" ", array_keys(json_decode(file_get_contents("patches/composer.patches.json"), TRUE)["patches"]));')
         INSTALLED_DRUPAL_VERSION=$(php -r "include 'vendor/autoload.php'; echo \Drupal::VERSION;")
         sed -i "s/^INSTALLED_DRUPAL_VERSION=.*/INSTALLED_DRUPAL_VERSION=$INSTALLED_DRUPAL_VERSION/" build.env
       fi
 
 phpunit:
   extends: [.phpunit-base, .matrix]
+  variables:
+    # As the tests outside drupal.org: from Drupal 11.5, run-tests.sh fails a test on any deprecation, and the
+    # dependencies trigger many.
+    _RUNTESTS_EXTRA: --suppress-deprecations
   script:
     # On Drupal 12, the dependencies of _LENIENT_ALLOW_LIST declare Drupal 12 support, as in the template's
     # "phpunit (next major)" job.

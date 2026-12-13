@@ -36,7 +36,7 @@ final class GraphRouteSubscriberTest extends UnitTestCase {
    * @phpstan-return list<string>
    */
   private function routes(): array {
-    $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
+    $entityTypeManager = $this->createStub(EntityTypeManagerInterface::class);
     $entityTypeManager->method('getDefinitions')->willReturn([]);
     $graphRoutes = new GraphRoutes($entityTypeManager);
     $subscriber = new GraphRouteSubscriber($graphRoutes);

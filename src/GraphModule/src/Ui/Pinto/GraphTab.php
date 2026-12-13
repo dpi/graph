@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\graph\Ui\Pinto;
 
-use Drupal\Core\Cache\RefinableCacheableDependencyInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\graph\Settings\GraphTabBlock;
 use Drupal\graph\Settings\GraphTabLayout;
@@ -18,7 +17,7 @@ use Pinto\Slots\Build;
  * @internal
  */
 #[Css('graph-tab.css')]
-final class GraphTab implements RefinableCacheableDependencyInterface {
+final class GraphTab {
 
   use DrupalInvokableSlotsTrait;
 
@@ -62,8 +61,6 @@ final class GraphTab implements RefinableCacheableDependencyInterface {
     public readonly bool $propertiesEnabled,
     public readonly GraphTabLayout $layout,
   ) {
-    // The graph changes without invalidating any cache tag.
-    $this->mergeCacheMaxAge(0);
   }
 
   protected function build(Build $build): Build {

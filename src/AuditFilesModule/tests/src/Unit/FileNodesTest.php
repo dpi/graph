@@ -19,6 +19,7 @@ use Symfony\Component\Routing\Route;
  * Tests reading the file nodes for the reports.
  */
 #[Attributes\CoversClass(FileNodes::class)]
+#[Attributes\Group('auditfiles')]
 final class FileNodesTest extends TestCase {
 
   /**

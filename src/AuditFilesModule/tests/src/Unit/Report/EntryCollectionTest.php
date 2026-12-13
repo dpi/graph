@@ -15,6 +15,7 @@ use PHPUnit\Framework\TestCase;
  * the entries once.
  */
 #[Attributes\CoversClass(Reports\EntryCollection::class)]
+#[Attributes\Group('auditfiles')]
 final class EntryCollectionTest extends TestCase {
 
   /**

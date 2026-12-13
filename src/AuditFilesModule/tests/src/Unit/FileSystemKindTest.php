@@ -14,6 +14,7 @@ use PHPUnit\Framework\TestCase;
  * Tests the kind of file system that stores a file.
  */
 #[Attributes\CoversClass(FileSystemKind::class)]
+#[Attributes\Group('auditfiles')]
 final class FileSystemKindTest extends TestCase {
 
   /**
