@@ -18,6 +18,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
 use function Safe\json_encode;
+use function Safe\unserialize;
 
 #[CoversClass(Id\NodeId::class)]
 #[CoversClass(Id\NodeIdRepository::class)]
@@ -117,5 +118,17 @@ final class NodeIdTest extends TestCase
         $reference = \WeakReference::create(Edge\Edge::of(new Node\Node(Id\NodeId::of('node-id-test:x')), new Node\Node(Id\NodeId::of('node-id-test:y'))));
         self::assertNull($reference->get());
         self::assertSame($before, Edge\EdgeRepository::count());
+    }
+
+    public function testEdgeSerialize(): void
+    {
+        $this->expectException(\LogicException::class);
+        serialize(Edge\Edge::of(new Node\Node(Id\NodeId::of('node-id-test:a')), new Node\Node(Id\NodeId::of('node-id-test:b'))));
+    }
+
+    public function testEdgeUnserialize(): void
+    {
+        $this->expectException(\LogicException::class);
+        unserialize(sprintf('O:%d:"%s":0:{}', strlen(Edge\Edge::class), Edge\Edge::class));
     }
 }

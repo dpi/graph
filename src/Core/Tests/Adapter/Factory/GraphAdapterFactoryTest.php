@@ -85,4 +85,41 @@ final class GraphAdapterFactoryTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         (new Adapter\Factory\GraphAdapterFactory([new Adapter\File\FileAdapterFactory()]))->create(new Adapter\Factory\Dsn('file:///tmp/graph?id_property=_qualifiedId'));
     }
+
+    public function testSupports(): void
+    {
+        $factory = new Adapter\Factory\GraphAdapterFactory([new Adapter\File\FileAdapterFactory()]);
+
+        self::assertTrue($factory->supports(new Adapter\Factory\Dsn('file:///tmp/graph')));
+        self::assertFalse($factory->supports(new Adapter\Factory\Dsn('none://host')));
+    }
+
+    public function testUnsupported(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Cannot pick a graph adapter for the DSN scheme "none"');
+        (new Adapter\Factory\GraphAdapterFactory([new Adapter\File\FileAdapterFactory()]))->create(new Adapter\Factory\Dsn('none://host'));
+    }
+
+    /**
+     * Throws before creating an adapter whose package is not installed.
+     */
+    public function testMissingPackage(): void
+    {
+        $factory = new #[Adapter\Factory\AsGraphAdapter('Missing', ['missing'], 'missing://host', packages: ['dpi/missing' => 'Dpi\Graph\Tests\Missing'])] class implements Adapter\Factory\GraphAdapterFactoryInterface {
+            public function create(Adapter\Factory\Dsn $dsn): Adapter\GraphAdapterInterface
+            {
+                throw new \LogicException('Not created');
+            }
+
+            public function supports(Adapter\Factory\Dsn $dsn): bool
+            {
+                return 'missing' === $dsn->getScheme();
+            }
+        };
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('The graph adapter for the DSN scheme "missing" needs dpi/missing, which is not installed');
+        (new Adapter\Factory\GraphAdapterFactory([$factory]))->create(new Adapter\Factory\Dsn('missing://host'));
+    }
 }
