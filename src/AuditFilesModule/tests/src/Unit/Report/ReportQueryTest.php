@@ -14,6 +14,7 @@ use PHPUnit\Framework\TestCase;
  * The query selects a page of entries, and counts the page from a total.
  */
 #[Attributes\CoversClass(Reports\ReportQuery::class)]
+#[Attributes\Group('auditfiles')]
 final class ReportQueryTest extends TestCase {
 
   /**

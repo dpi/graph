@@ -15,6 +15,7 @@ use PHPUnit\Framework\TestCase;
  * The filter is read from the URL query of the page.
  */
 #[Attributes\CoversClass(Reports\DiskFiles\DiskFileFilter::class)]
+#[Attributes\Group('auditfiles')]
 final class DiskFileFilterTest extends TestCase {
 
   /**

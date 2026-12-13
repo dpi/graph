@@ -14,6 +14,7 @@ use PHPUnit\Framework\TestCase;
  * Tests a media item and the file entity of the media source field.
  */
 #[Attributes\CoversClass(MediaFileLink::class)]
+#[Attributes\Group('auditfiles')]
 final class MediaFileLinkTest extends TestCase {
 
   /**

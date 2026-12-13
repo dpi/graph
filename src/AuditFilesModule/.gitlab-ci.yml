@@ -55,12 +55,18 @@ composer:
     - |
       if [[ $DEPENDENCIES == "lowest" ]]; then
         composer update --prefer-lowest --with-all-dependencies $COMPOSER_EXTRA
+        # The update also downgrades composer-patches, which then leaves the downgraded packages unpatched.
+        composer reinstall $(php -r 'echo implode(" ", array_keys(json_decode(file_get_contents("patches/composer.patches.json"), TRUE)["patches"]));')
         INSTALLED_DRUPAL_VERSION=$(php -r "include 'vendor/autoload.php'; echo \Drupal::VERSION;")
         sed -i "s/^INSTALLED_DRUPAL_VERSION=.*/INSTALLED_DRUPAL_VERSION=$INSTALLED_DRUPAL_VERSION/" build.env
       fi
 
 phpunit:
   extends: [.phpunit-base, .matrix]
+  variables:
+    # As the tests outside drupal.org: the template checks deprecations from Drupal 11.5, and the dependencies have
+    # many.
+    SYMFONY_DEPRECATIONS_HELPER: disabled
   script:
     # On Drupal 12, the dependencies of _LENIENT_ALLOW_LIST declare Drupal 12 support, as in the template's
     # "phpunit (next major)" job.

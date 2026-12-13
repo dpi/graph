@@ -19,6 +19,7 @@ use function Safe\stream_get_contents;
 #[Attributes\CoversClass(Export\Csv\CsvFormat::class)]
 #[Attributes\CoversClass(Export\ExportTable::class)]
 #[Attributes\CoversClass(Export\ReportExporter::class)]
+#[Attributes\Group('auditfiles')]
 final class CsvFormatTest extends TestCase {
 
   /**

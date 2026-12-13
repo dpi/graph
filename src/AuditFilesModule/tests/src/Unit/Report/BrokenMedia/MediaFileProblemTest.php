@@ -12,6 +12,7 @@ use PHPUnit\Framework\TestCase;
  * Tests the reason that the file of a media item is not there.
  */
 #[Attributes\CoversClass(Reports\BrokenMedia\MediaFileProblem::class)]
+#[Attributes\Group('auditfiles')]
 final class MediaFileProblemTest extends TestCase {
 
   /**

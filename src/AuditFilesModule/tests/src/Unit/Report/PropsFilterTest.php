@@ -18,6 +18,7 @@ use PHPUnit\Framework\TestCase;
  */
 #[Attributes\CoversClass(Reports\PropsFilter::class)]
 #[Attributes\CoversClass(Reports\ReportQuery::class)]
+#[Attributes\Group('auditfiles')]
 final class PropsFilterTest extends TestCase {
 
   /**

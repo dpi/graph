@@ -12,6 +12,7 @@ use PHPUnit\Framework\TestCase;
  * Tests a directory of files.
  */
 #[Attributes\CoversClass(Reports\DiskFiles\DiskDirectory::class)]
+#[Attributes\Group('auditfiles')]
 final class DiskDirectoryTest extends TestCase {
 
   /**
