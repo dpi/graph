@@ -494,4 +494,33 @@ final class EntityGraphSourceTest extends KernelTestBase {
     }
   }
 
+  /**
+   * Tests that the steps are the entities, a chunk at a time, and add up to the step count.
+   *
+   * The node count leaves out the reserved users, while the steps include them, as each chunk has them.
+   */
+  public function testSteps(): void {
+    for ($i = 0; $i < 5; $i++) {
+      Node::create(['type' => 'article', 'title' => 'Page ' . $i])->save();
+    }
+
+    $steps = [];
+    $source = $this->container->get(Bridge\Source\EntityGraphSource::class)
+      ->withEntityTypes(['node', 'user'])
+      ->withChunkSize(2)
+      ->withStep(static function (int $step) use (&$steps): void {
+        $steps[] = $step;
+      });
+    self::assertSame('entities', $source->stepUnit());
+    $users = (int) $this->container->get('entity_type.manager')->getStorage('user')->getQuery()->accessCheck(FALSE)->count()->execute();
+    self::assertSame(5 + $users, $source->stepCount());
+    self::assertSame($source->stepCount() - \count(\array_intersect(Bridge\Source\EntityGraphSource::RESERVED_USER_IDS, $this->container->get('entity_type.manager')->getStorage('user')->getQuery()->accessCheck(FALSE)->execute())), $source->nodeCount());
+
+    foreach ($source->nodes() as $_) {
+      // Reads the nodes, which takes the steps.
+    }
+    self::assertSame([2, 2, 1], \array_slice($steps, 0, 3), 'The articles, in chunks of 2');
+    self::assertSame($source->stepCount(), \array_sum($steps));
+  }
+
 }
