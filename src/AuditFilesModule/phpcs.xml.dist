@@ -35,10 +35,6 @@
   <rule ref="Drupal.Commenting.ClassComment.Missing"><severity>0</severity></rule>
   <rule ref="Drupal.Classes.FullyQualifiedNamespace.UseStatementMissing"><severity>0</severity></rule>
 
-  <!-- Docblock types use the import roots (Export\ExportTable), the same as the code. -->
-  <rule ref="Drupal.Commenting.DataTypeNamespace"><severity>0</severity></rule>
-  <!-- Counts imports used only in docblocks (list<Reports\Referrer>), which the Drupal sniff reports as unused. -->
-  <rule ref="Drupal.Classes.UnusedUseStatement"><severity>0</severity></rule>
   <rule ref="SlevomatCodingStandard.Namespaces.UnusedUses">
     <properties>
       <property name="searchAnnotations" value="true"/>

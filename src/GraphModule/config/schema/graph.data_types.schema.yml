@@ -17,8 +17,9 @@ graph.condition_group:
       label: 'How the conditions and groups join: and (every one) or or (any one)'
       constraints:
         Choice:
-          - and
-          - or
+          choices:
+            - and
+            - or
     conditions:
       type: sequence
       label: 'Conditions'

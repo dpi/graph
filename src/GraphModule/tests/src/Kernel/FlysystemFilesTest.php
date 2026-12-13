@@ -189,7 +189,7 @@ final class FlysystemFilesTest extends KernelTestBase {
    * The page lists no file system when the features are disabled.
    */
   public function testFileSystemsPage(): void {
-    $rows = GraphFileSystemsController::create($this->container)->fileSystems()->fileSystems;
+    $rows = GraphFileSystemsController::create(\Drupal::getContainer())->fileSystems()->fileSystems;
 
     self::assertSame(['public', 's3'], \array_column($rows, 'scheme'));
     [$public, $s3] = $rows;
@@ -205,7 +205,7 @@ final class FlysystemFilesTest extends KernelTestBase {
     self::assertStringContainsString('<dd><code>*.php</code>, <code>*.phtml</code>', $html);
 
     $this->disableFeatures([Bridge\Source\EventListener\LocalFilesListener::ID, Bridge\Source\EventListener\FlysystemFilesListener::ID]);
-    self::assertSame([], GraphFileSystemsController::create($this->container)->fileSystems()->fileSystems);
+    self::assertSame([], GraphFileSystemsController::create(\Drupal::getContainer())->fileSystems()->fileSystems);
     $html = $this->fileSystemsPage();
     self::assertStringContainsString('No file systems', $html);
   }
@@ -214,7 +214,7 @@ final class FlysystemFilesTest extends KernelTestBase {
    * Renders the File systems page.
    */
   private function fileSystemsPage(): string {
-    $page = GraphFileSystemsController::create($this->container)->page();
+    $page = GraphFileSystemsController::create(\Drupal::getContainer())->page();
     return (string) $this->container->get('renderer')->renderInIsolation($page);
   }
 

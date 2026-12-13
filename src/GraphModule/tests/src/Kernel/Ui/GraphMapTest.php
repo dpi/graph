@@ -277,7 +277,9 @@ final class GraphMapTest extends GraphTabTestBase {
       'data-hx-push-url="true"',
       'data-hx-sync="this:replace"',
       'data-hx-preserve',
-      'data-hx-history="false"',
+      'data-hx-headers="{&quot;' . UiPinto\GraphMap::HEADER . '&quot;:&quot;soft&quot;}"',
+      // Beside the kept map, the node of the page, which the map follows.
+      UiPinto\GraphMap::NEXT . ' data-subject="',
     ] as $attribute) {
       self::assertStringContainsString($attribute, $html);
     }
@@ -296,6 +298,7 @@ final class GraphMapTest extends GraphTabTestBase {
     self::assertStringContainsString('data-graph-map', $html);
     self::assertStringNotContainsString('data-soft-navigation', $html);
     self::assertStringNotContainsString('data-hx-', $html);
+    self::assertStringNotContainsString(UiPinto\GraphMap::NEXT, $html);
     self::assertStringNotContainsString('id="' . UiPinto\GraphMap::HTML_ID . '"', $html);
     self::assertNotContains('core/drupal.htmx', $libraries);
   }

@@ -8,8 +8,9 @@
  * Ctrl or Cmd and click on a node opens the node's graph. With soft navigation (data-soft-navigation, GraphMap), the
  * node's graph opens in place, by two requests at once: the map asks for the node's neighborhood, and redraws the map
  * around the node, keeping where the nodes on both maps are; htmx asks for the node's graph page, and swaps the page
- * around the map by the map's htmx attributes, keeping the map. A page without the map (one whose map the user may not
- * view), or a request that fails, loads as a new page instead.
+ * around the map by the map's htmx attributes, keeping the map. The new page's data-graph-map-next element has the
+ * page's node and Focus button label. A page without the map, or a request that fails, loads as a new page instead
+ * (the server answers with HX-Redirect).
  *
  * Each control has a key, and + and - zoom, as a map's keys are: pressed alone, while the map has the focus (the
  * canvas, clicked or tabbed to, or a control). ? shows each control's key on the control, and ? again or Escape hides
@@ -881,37 +882,16 @@ class GraphMap {
   }
 
   /**
-   * Before htmx swaps the page for the node's graph page: a page without the map (the user may not view the node's
-   * map), or a failed request, loads as a new page instead. Else the map takes the node of the new page, and the
-   * Focus button's label, from the new page's map, which htmx drops for this map.
-   *
-   * The new page's <noscript> elements are taken out first: core's htmx integration reads the page with scripts
-   * disabled, so would load the stylesheets in them (Claro's dropbutton-noscript.css, which shows every link of a
-   * dropbutton).
+   * Makes the map follow a page's data-graph-map-next element: the map takes the node of the page, and the Focus
+   * button's label, which htmx drops for the kept map.
    */
-  #beforeSwap(event) {
-    const { detail } = event;
-    if (detail.requestConfig?.elt !== this.#root) {
-      return;
-    }
-    const response = detail.shouldSwap && !detail.isError ? new DOMParser().parseFromString(detail.serverResponse, 'text/html') : null;
-    const next = response?.querySelector(`${this.#page} [data-graph-map][id="${this.#root.id}"]`);
-    if (!next?.dataset.subject) {
-      event.preventDefault();
-      window.location.assign(this.#opening.url);
-      return;
-    }
-    response.querySelectorAll('noscript').forEach((element) => element.remove());
-    detail.serverResponse = response.documentElement.outerHTML;
+  follow(next) {
     if (next.dataset.subject !== this.#subject) {
       this.#rebase(next.dataset.subject);
     }
     this.#root.dataset.subject = this.#subject;
-    const nextFocus = next.querySelector('[data-graph-map-focus]');
-    if (nextFocus) {
-      this.#focusButton.title = nextFocus.title;
-      this.#focusButton.querySelector('.graph-map__text').textContent = nextFocus.querySelector('.graph-map__text')?.textContent ?? nextFocus.title;
-    }
+    this.#focusButton.title = next.dataset.focus;
+    this.#focusButton.querySelector('.graph-map__text').textContent = next.dataset.focus;
   }
 
   // Listeners.
@@ -1048,11 +1028,9 @@ class GraphMap {
     if (!this.#softNavigation) {
       return;
     }
-    // Before core's htmx integration (htmx-assets.js) reads the new page, so a page loaded as a new page instead is
-    // left as the page is.
-    document.addEventListener('htmx:beforeSwap', (event) => this.#beforeSwap(event), true);
-    // htmx keeps no copy of the page (hx-history): going back or forward loads the page.
-    window.htmx.config.refreshOnHistoryMiss = true;
+    // Going back or forward loads the page, as a page swapped back in could not restore the map: history is htmx 4's
+    // setting, and the others htmx 2's, which keep no copy of a page and load the page instead.
+    Object.assign(window.htmx.config, { history: 'reload', historyCacheSize: 0, refreshOnHistoryMiss: true });
   }
 
   /**
@@ -1085,6 +1063,9 @@ class GraphMap {
 
 }
 
+// Each map drawn, by the map's element.
+const maps = new WeakMap();
+
 /**
  * Draws each map once: soft navigation keeps the map (hx-preserve), and core's htmx integration attaches behaviors
  * again to the page around the kept map.
@@ -1096,6 +1077,17 @@ class GraphMap {
  */
 Drupal.behaviors.graphMap = {
   attach(context) {
-    once('graph-map', '[data-graph-map]', context).forEach((root) => new GraphMap(root).start());
+    once('graph-map', '[data-graph-map]', context).forEach((root) => {
+      const map = new GraphMap(root);
+      maps.set(root, map);
+      map.start();
+    });
+    // The page opened in place has the node of the page beside the kept map.
+    once('graph-map-next', '[data-graph-map-next]', context).forEach((next) => {
+      const root = next.previousElementSibling;
+      if (maps.has(root)) {
+        maps.get(root).follow(next);
+      }
+    });
   },
 };

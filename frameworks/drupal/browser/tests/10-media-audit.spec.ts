@@ -23,7 +23,7 @@ test('Broken media: delete the file of a media item', async ({ page }) => {
   // entity does not have, and fails.
   await page.goto(`/file/${fid}/delete?destination=/admin/content/files`);
   await editor.save('Delete');
-  await expect(page.getByRole('contentinfo', { name: 'Status message' })).toContainText('has been deleted');
+  await expect(page.getByRole('status', { name: 'Status message' })).toContainText('has been deleted');
 });
 
 test('Unused media: upload a media item nothing uses', async ({ page }) => {
@@ -48,7 +48,7 @@ test('Shared media files: clone a media item, keeping its file', async ({ page }
     if (await box.isChecked()) await box.uncheck();
   }
   await editor.save('Clone');
-  await expect(page.getByRole('contentinfo', { name: 'Status message' })).toContainText('was cloned');
+  await expect(page.getByRole('status', { name: 'Status message' })).toContainText('was cloned');
 });
 
 test('Missing media: embed a media item in a page, then delete the media item', async ({ page }) => {
@@ -62,5 +62,5 @@ test('Missing media: embed a media item in a page, then delete the media item', 
   // The page still embeds the media item, which the graph keeps as a broken reference (the missing-entities feature).
   await page.goto(`/media/${await editor.mediaId('withdrawn-speaker')}/delete`);
   await editor.save('Delete');
-  await expect(page.getByRole('contentinfo', { name: 'Status message' })).toContainText('has been deleted');
+  await expect(page.getByRole('status', { name: 'Status message' })).toContainText('has been deleted');
 });

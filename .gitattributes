@@ -1,0 +1,4 @@
+# GitHub collapses the diffs of generated files in pull requests.
+*.patch linguist-generated=true
+frameworks/drupal/patches.lock.json linguist-generated=true
+frameworks/drupal/composer.lock linguist-generated=true

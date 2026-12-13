@@ -734,13 +734,13 @@ final class SiteUrlsGraphTest extends KernelTestBase {
     FieldConfig::create(['entity_type' => 'node', 'bundle' => 'page', 'field_name' => 'field_links', 'label' => 'Links'])->save();
     $id = $this->about->id();
     $uris = [
-      'internal:/about-us?tab=team#people' => Bridge\Node\UrlNode::for(self::LOCAL . 'about-us'),
-      "entity:node/{$id}" => Bridge\Node\UrlNode::for(self::LOCAL . "node/{$id}"),
-      "route:entity.node.canonical;node={$id}" => Bridge\Node\UrlNode::for(self::LOCAL . "node/{$id}"),
+      'internal:/about-us?tab=team#people' => Bridge\Node\UrlNode::for(self::LOCAL . 'about-us')->value,
+      "entity:node/{$id}" => Bridge\Node\UrlNode::for(self::LOCAL . "node/{$id}")->value,
+      "route:entity.node.canonical;node={$id}" => Bridge\Node\UrlNode::for(self::LOCAL . "node/{$id}")->value,
       'route:<front>' => Bridge\Node\FrontNode::ID,
-      'internal:/' => Bridge\Node\UrlNode::for(self::LOCAL),
-      'base:contact' => Bridge\Node\UrlNode::for(self::LOCAL . 'contact'),
-      'https://example.com/old-about' => Bridge\Node\UrlNode::for(self::EXAMPLE . 'old-about'),
+      'internal:/' => Bridge\Node\UrlNode::for(self::LOCAL)->value,
+      'base:contact' => Bridge\Node\UrlNode::for(self::LOCAL . 'contact')->value,
+      'https://example.com/old-about' => Bridge\Node\UrlNode::for(self::EXAMPLE . 'old-about')->value,
       'https://www.elsewhere.com/page?utm_source=x' => $this->remote('https://elsewhere.com/page'),
       'https://youtu.be/dQw4w9WgXcQ' => 'remote:youtube:dQw4w9WgXcQ',
       'route:<nolink>' => NULL,

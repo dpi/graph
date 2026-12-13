@@ -7,6 +7,7 @@ namespace Drupal\auditfiles\EventSubscriber;
 use Drupal\Core\Config\ConfigCrudEvent;
 use Drupal\Core\Config\ConfigEvents;
 use Drupal\Core\DrupalKernelInterface;
+use Drupal\Core\Installer\InstallerKernel;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
@@ -34,6 +35,10 @@ final readonly class AuditedGraphSubscriber implements EventSubscriberInterface 
   }
 
   public function onSave(ConfigCrudEvent $event): void {
+    // The installer rebuilds the container when it finishes. Invalidating it before breaks the theme install.
+    if (InstallerKernel::installationAttempted()) {
+      return;
+    }
     $config = $event->getConfig();
     $name = $config->getName();
     // While installing, the module install rebuilds the container and the routes.

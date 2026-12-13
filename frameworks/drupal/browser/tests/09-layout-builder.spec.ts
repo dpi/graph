@@ -1,7 +1,7 @@
 import { test } from '../lib/test';
 import { Drupal } from '../lib/drupal';
 
-// Block types for inline and reusable blocks, and a content type with a layout per node. Drupal 11 adds no fields to
+// Block types for inline and reusable blocks, and a content type with a layout per node. Drupal adds no fields to
 // a new block type, so each type gets the fields for the type.
 test('Add block types, inline and reusable, and a content type built with Layout Builder', async ({ page }) => {
   const drupal = new Drupal(page);

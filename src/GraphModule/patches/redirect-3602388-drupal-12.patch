@@ -1,0 +1,2768 @@
+diff --git a/modules/redirect_404/redirect_404.info.yml b/modules/redirect_404/redirect_404.info.yml
+index 8cb4188..2cc9bc3 100644
+--- a/modules/redirect_404/redirect_404.info.yml
++++ b/modules/redirect_404/redirect_404.info.yml
+@@ -1,7 +1,7 @@
+ name: 'Redirect 404'
+ type: module
+ description: 'Logs 404 errors and allows users to create redirects for often requested but missing pages.'
+-core_version_requirement: ^10 || ^11
++core_version_requirement: ^10.3 || ^11 || ^12
+ configure: redirect_404.fix_404
+ 
+ dependencies:
+diff --git a/modules/redirect_404/redirect_404.module b/modules/redirect_404/redirect_404.module
+index 8c3c4f4..91e7afb 100644
+--- a/modules/redirect_404/redirect_404.module
++++ b/modules/redirect_404/redirect_404.module
+@@ -5,9 +5,9 @@
+  * Module file for redirect_404.
+  */
+ 
++use Drupal\Core\Hook\Attribute\LegacyHook;
++use Drupal\redirect_404\Hook\Redirect404Hooks;
+ use Drupal\Core\Form\FormStateInterface;
+-use Drupal\Core\Language\LanguageInterface;
+-use Drupal\Core\Url;
+ use Drupal\redirect\Entity\Redirect;
+ 
+ /**
+@@ -15,75 +15,17 @@ use Drupal\redirect\Entity\Redirect;
+  *
+  * Adds clean up job to drop the irrelevant rows from the redirect_404 table.
+  */
++#[LegacyHook]
+ function redirect_404_cron() {
+-  /** @var \Drupal\redirect_404\SqlRedirectNotFoundStorage $redirect_storage */
+-  $redirect_storage = \Drupal::service('redirect.not_found_storage');
+-  $redirect_storage->purgeOldRequests();
+-
+-  $last_daily_reset = \Drupal::state()->get('redirect_404.last_daily_reset', 0);
+-
+-  if (date('d', $last_daily_reset) != date('d')) {
+-    $redirect_storage->resetDailyCount();
+-
+-    \Drupal::state()->set('redirect_404.last_daily_reset', \Drupal::time()->getRequestTime());
+-  }
++  \Drupal::service(Redirect404Hooks::class)->cron();
+ }
+ 
+ /**
+  * Implements hook_form_FORM_ID_alter() for system_logging_settings().
+  */
++#[LegacyHook]
+ function redirect_404_form_redirect_settings_form_alter(&$form, FormStateInterface $form_state, $form_id) {
+-  $config = \Drupal::configFactory()->getEditable('redirect_404.settings');
+-
+-  $row_limits = [100, 1000, 10000, 100000, 1000000];
+-  $form['row_limit'] = [
+-    '#type' => 'select',
+-    '#title' => t('404 error database logs to keep'),
+-    '#default_value' => $config->get('row_limit'),
+-    '#options' => [0 => t('All')] + array_combine($row_limits, $row_limits),
+-    '#description' => t('The maximum number of 404 error logs to keep in the database log. Requires a <a href=":cron">cron maintenance task</a>.', [':cron' => Url::fromRoute('system.status')->toString()]),
+-  ];
+-
+-  $form['reset_404'] = [
+-    '#type' => 'submit',
+-    '#value' => t('Clear all 404 log entries'),
+-    '#submit' => ['redirect_404_reset_submit'],
+-  ];
+-
+-  $ignored_pages = $config->get('pages');
+-  // Add a new path to be ignored, if there is an ignore argument in the query.
+-  if ($path_to_ignore = \Drupal::request()->query->get('ignore')) {
+-    $ignored_pages .= $path_to_ignore;
+-  }
+-
+-  // Replace '\r\n' with '\n' to keep consistency in tests.
+-  // See: https://www.drupal.org/project/redirect/issues/3244924
+-  $ignored_pages = str_replace("\r\n", "\n", $ignored_pages);
+-
+-  $form['ignore_pages'] = [
+-    '#type' => 'textarea',
+-    '#title' => t('Pages to ignore'),
+-    '#default_value' => $ignored_pages,
+-    '#description' => t("Specify pages by using their paths. Enter one path per line. The '*' character is a wildcard. An example path is %user-wildcard for every user page. %front is the front page.", [
+-      '%user-wildcard' => '/user/*',
+-      '%front' => '<front>',
+-    ]),
+-  ];
+-
+-  $form['clear_ignored'] = [
+-    '#type' => 'checkbox',
+-    '#title' => t('Clear ignored 404 log entries when saving this form'),
+-    '#default_value' => FALSE,
+-  ];
+-
+-  $form['suppress_404'] = [
+-    '#type' => 'checkbox',
+-    '#title' => t("Suppress 'page not found' log messages"),
+-    '#default_value' => $config->get('suppress_404'),
+-    '#description' => t("Prevents logging 'page not found' events. Can be safely enabled when redirect_404 module is used, which stores them separately, nothing else relies on those messages."),
+-  ];
+-
+-  $form['#submit'][] = 'redirect_404_logging_settings_submit';
++  \Drupal::service(Redirect404Hooks::class)->formRedirectSettingsFormAlter($form, $form_state, $form_id);
+ }
+ 
+ /**
+@@ -119,16 +61,9 @@ function redirect_404_logging_settings_submit($form, FormStateInterface $form_st
+ /**
+  * Implements hook_ENTITY_TYPE_presave() for redirect entities.
+  */
++#[LegacyHook]
+ function redirect_404_redirect_presave(Redirect $redirect) {
+-  $path = $redirect->getSourcePathWithQuery();
+-  $langcode = $redirect->get('language')->value;
+-
+-  if ($langcode == LanguageInterface::LANGCODE_NOT_SPECIFIED) {
+-    $langcode = NULL;
+-  }
+-
+-  // Mark a potentially existing log entry for this path as resolved.
+-  \Drupal::service('redirect.not_found_storage')->resolveLogRequest($path, $langcode);
++  \Drupal::service(Redirect404Hooks::class)->redirectPresave($redirect);
+ }
+ 
+ /**
+diff --git a/modules/redirect_404/redirect_404.services.yml b/modules/redirect_404/redirect_404.services.yml
+index 8221015..f9297c3 100644
+--- a/modules/redirect_404/redirect_404.services.yml
++++ b/modules/redirect_404/redirect_404.services.yml
+@@ -9,8 +9,17 @@ services:
+     arguments: ['@database', '@config.factory']
+     tags:
+       - { name: backend_overridable }
++  Drupal\redirect_404\RedirectNotFoundStorageInterface: '@redirect.not_found_storage'
+   logger.redirect_404:
+     public: false
+     class: \Drupal\redirect_404\Render\Redirect404LogSuppressor
+     decorates: logger.factory
+     arguments: ['@logger.redirect_404.inner', '@config.factory']
++
++  Drupal\redirect_404\Hook\Redirect404Hooks:
++    class: Drupal\redirect_404\Hook\Redirect404Hooks
++    autowire: true
++
++  Drupal\redirect_404\Hook\Redirect404ViewsHooks:
++    class: Drupal\redirect_404\Hook\Redirect404ViewsHooks
++    autowire: true
+diff --git a/modules/redirect_404/redirect_404.views.inc b/modules/redirect_404/redirect_404.views.inc
+index dcc8320..13e0835 100644
+--- a/modules/redirect_404/redirect_404.views.inc
++++ b/modules/redirect_404/redirect_404.views.inc
+@@ -5,107 +5,13 @@
+  * Provide views data for redirect_404.module.
+  */
+ 
+-use Drupal\redirect_404\SqlRedirectNotFoundStorage;
++use Drupal\Core\Hook\Attribute\LegacyHook;
++use Drupal\redirect_404\Hook\Redirect404ViewsHooks;
+ 
+ /**
+  * Implements hook_views_data().
+  */
++#[LegacyHook]
+ function redirect_404_views_data() {
+-  $data = [];
+-
+-  // Only define views data if the service uses our specific implementation.
+-  if (!\Drupal::service('redirect.not_found_storage') instanceof SqlRedirectNotFoundStorage) {
+-    return $data;
+-  }
+-
+-  $data['redirect_404']['table']['group'] = t('Redirect 404');
+-
+-  $data['redirect_404']['table']['base'] = [
+-    'field' => '',
+-    'title' => t('Fix 404 pages'),
+-    'help' => t('Overview for 404 error paths with no redirect assigned yet.'),
+-  ];
+-
+-  $data['redirect_404']['path'] = [
+-    'title' => t('Path'),
+-    'help' => t('The path of the request.'),
+-    'field' => [
+-      'id' => 'standard',
+-    ],
+-    'filter' => [
+-      'id' => 'string',
+-    ],
+-  ];
+-
+-  $data['redirect_404']['langcode'] = [
+-    'title' => t('Language'),
+-    'help' => t('The language of this request.'),
+-    'field' => [
+-      'id' => 'redirect_404_langcode',
+-    ],
+-    'filter' => [
+-      'id' => 'language',
+-    ],
+-  ];
+-
+-  $data['redirect_404']['count'] = [
+-    'title' => t('Count'),
+-    'help' => t('The number of requests with that path and language.'),
+-    'field' => [
+-      'id' => 'numeric',
+-      'click sortable' => TRUE,
+-    ],
+-    'filter' => [
+-      'id' => 'numeric',
+-    ],
+-  ];
+-
+-  $data['redirect_404']['daily_count'] = [
+-    'title' => t('Daily count'),
+-    'help' => t('The number of requests with that path and language in a day.'),
+-    'field' => [
+-      'id' => 'numeric',
+-      'click sortable' => TRUE,
+-    ],
+-    'filter' => [
+-      'id' => 'numeric',
+-    ],
+-  ];
+-
+-  $data['redirect_404']['timestamp'] = [
+-    'title' => t('Timestamp'),
+-    'help' => t('The timestamp of the last request with that path and language.'),
+-    'field' => [
+-      'id' => 'date',
+-      'click sortable' => TRUE,
+-    ],
+-    'filter' => [
+-      'id' => 'date',
+-    ],
+-  ];
+-
+-  $data['redirect_404']['resolved'] = [
+-    'title' => t('Resolved'),
+-    'help' => t('Whether or not this path has a redirect assigned.'),
+-    'field' => [
+-      'id' => 'boolean',
+-    ],
+-    'filter' => [
+-      'id' => 'boolean',
+-      'label' => t('Resolved'),
+-      'use_equal' => TRUE,
+-    ],
+-  ];
+-
+-  $data['redirect_404']['redirect_404_operations'] = [
+-    'title' => t('Operations'),
+-    'help' => t('Provide operation buttons to handle the 404 path.'),
+-    'field' => [
+-      'id' => 'redirect_404_operations',
+-      'additional fields' => ['path', 'langcode'],
+-      'real field' => 'path',
+-    ],
+-  ];
+-
+-  return $data;
++  return \Drupal::service(Redirect404ViewsHooks::class)->viewsData();
+ }
+diff --git a/modules/redirect_404/src/Hook/Redirect404Hooks.php b/modules/redirect_404/src/Hook/Redirect404Hooks.php
+new file mode 100644
+index 0000000..9d51174
+--- /dev/null
++++ b/modules/redirect_404/src/Hook/Redirect404Hooks.php
+@@ -0,0 +1,125 @@
++<?php
++
++namespace Drupal\redirect_404\Hook;
++
++use Drupal\Component\Datetime\TimeInterface;
++use Drupal\Core\Config\ConfigFactoryInterface;
++use Drupal\Core\Language\LanguageInterface;
++use Drupal\Core\State\StateInterface;
++use Drupal\redirect\Entity\Redirect;
++use Drupal\Core\Url;
++use Drupal\Core\Form\FormStateInterface;
++use Drupal\Core\Hook\Attribute\Hook;
++use Drupal\Core\StringTranslation\StringTranslationTrait;
++use Drupal\redirect_404\RedirectNotFoundStorageInterface;
++use Symfony\Component\HttpFoundation\RequestStack;
++
++/**
++ * Hook implementations for redirect_404.
++ */
++class Redirect404Hooks {
++  use StringTranslationTrait;
++
++  public function __construct(
++    protected RedirectNotFoundStorageInterface $redirectNotFoundStorage,
++    protected StateInterface $state,
++    protected RequestStack $requestStack,
++    protected TimeInterface $time,
++    protected ConfigFactoryInterface $configFactory,
++  ) {
++
++  }
++
++  /**
++   * Implements hook_cron().
++   *
++   * Adds clean up job to drop the irrelevant rows from the redirect_404 table.
++   */
++  #[Hook('cron')]
++  public function cron(): void {
++    $this->redirectNotFoundStorage->purgeOldRequests();
++    $last_daily_reset = $this->state->get('redirect_404.last_daily_reset', 0);
++    if (date('d', $last_daily_reset) != date('d')) {
++      $this->redirectNotFoundStorage->resetDailyCount();
++      $this->state->set('redirect_404.last_daily_reset', $this->time->getRequestTime());
++    }
++  }
++
++  /**
++   * Implements hook_form_FORM_ID_alter() for system_logging_settings().
++   */
++  #[Hook('form_redirect_settings_form_alter')]
++  public function formRedirectSettingsFormAlter(&$form, FormStateInterface $form_state, $form_id): void {
++    $config = $this->configFactory->getEditable('redirect_404.settings');
++    $row_limits = [
++      100,
++      1000,
++      10000,
++      100000,
++      1000000,
++    ];
++    $form['row_limit'] = [
++      '#type' => 'select',
++      '#title' => $this->t('404 error database logs to keep'),
++      '#default_value' => $config->get('row_limit'),
++      '#options' => [
++        0 => $this->t('All'),
++      ] + array_combine($row_limits, $row_limits),
++      '#description' => $this->t('The maximum number of 404 error logs to keep in the database log. Requires a <a href=":cron">cron maintenance task</a>.', [
++        ':cron' => Url::fromRoute('system.status')->toString(),
++      ]),
++    ];
++    $form['reset_404'] = [
++      '#type' => 'submit',
++      '#value' => $this->t('Clear all 404 log entries'),
++      '#submit' => [
++        'redirect_404_reset_submit',
++      ],
++    ];
++    $ignored_pages = $config->get('pages');
++    // Add a new path to be ignored, if there is an ignore argument in the
++    // query.
++    if ($path_to_ignore = $this->requestStack->getCurrentRequest()->query->get('ignore')) {
++      $ignored_pages .= $path_to_ignore;
++    }
++    // Replace '\r\n' with '\n' to keep consistency in tests.
++    // See: https://www.drupal.org/project/redirect/issues/3244924
++    $ignored_pages = str_replace("\r\n", "\n", $ignored_pages);
++    $form['ignore_pages'] = [
++      '#type' => 'textarea',
++      '#title' => $this->t('Pages to ignore'),
++      '#default_value' => $ignored_pages,
++      '#description' => $this->t("Specify pages by using their paths. Enter one path per line. The '*' character is a wildcard. An example path is %user-wildcard for every user page. %front is the front page.", [
++        '%user-wildcard' => '/user/*',
++        '%front' => '<front>',
++      ]),
++    ];
++    $form['clear_ignored'] = [
++      '#type' => 'checkbox',
++      '#title' => $this->t('Clear ignored 404 log entries when saving this form'),
++      '#default_value' => FALSE,
++    ];
++    $form['suppress_404'] = [
++      '#type' => 'checkbox',
++      '#title' => $this->t("Suppress 'page not found' log messages"),
++      '#default_value' => $config->get('suppress_404'),
++      '#description' => $this->t("Prevents logging 'page not found' events. Can be safely enabled when redirect_404 module is used, which stores them separately, nothing else relies on those messages."),
++    ];
++    $form['#submit'][] = 'redirect_404_logging_settings_submit';
++  }
++
++  /**
++   * Implements hook_ENTITY_TYPE_presave() for redirect entities.
++   */
++  #[Hook('redirect_presave')]
++  public function redirectPresave(Redirect $redirect): void {
++    $path = $redirect->getSourcePathWithQuery();
++    $langcode = $redirect->get('language')->value;
++    if ($langcode == LanguageInterface::LANGCODE_NOT_SPECIFIED) {
++      $langcode = NULL;
++    }
++    // Mark a potentially existing log entry for this path as resolved.
++    $this->redirectNotFoundStorage->resolveLogRequest($path, $langcode);
++  }
++
++}
+diff --git a/modules/redirect_404/src/Hook/Redirect404ViewsHooks.php b/modules/redirect_404/src/Hook/Redirect404ViewsHooks.php
+new file mode 100644
+index 0000000..e614e74
+--- /dev/null
++++ b/modules/redirect_404/src/Hook/Redirect404ViewsHooks.php
+@@ -0,0 +1,116 @@
++<?php
++
++namespace Drupal\redirect_404\Hook;
++
++use Drupal\redirect_404\RedirectNotFoundStorageInterface;
++use Drupal\redirect_404\SqlRedirectNotFoundStorage;
++use Drupal\Core\Hook\Attribute\Hook;
++use Drupal\Core\StringTranslation\StringTranslationTrait;
++
++/**
++ * Hook implementations for redirect_404.
++ */
++class Redirect404ViewsHooks {
++  use StringTranslationTrait;
++
++  public function __construct(
++    protected RedirectNotFoundStorageInterface $redirectNotFoundStorage,
++  ) {}
++
++  /**
++   * Implements hook_views_data().
++   */
++  #[Hook('views_data')]
++  public function viewsData(): array {
++    $data = [];
++    // Only define views data if the service uses our specific implementation.
++    if (!$this->redirectNotFoundStorage instanceof SqlRedirectNotFoundStorage) {
++      return $data;
++    }
++    $data['redirect_404']['table']['group'] = $this->t('Redirect 404');
++    $data['redirect_404']['table']['base'] = [
++      'field' => '',
++      'title' => $this->t('Fix 404 pages'),
++      'help' => $this->t('Overview for 404 error paths with no redirect assigned yet.'),
++    ];
++    $data['redirect_404']['path'] = [
++      'title' => $this->t('Path'),
++      'help' => $this->t('The path of the request.'),
++      'field' => [
++        'id' => 'standard',
++      ],
++      'filter' => [
++        'id' => 'string',
++      ],
++    ];
++    $data['redirect_404']['langcode'] = [
++      'title' => $this->t('Language'),
++      'help' => $this->t('The language of this request.'),
++      'field' => [
++        'id' => 'redirect_404_langcode',
++      ],
++      'filter' => [
++        'id' => 'language',
++      ],
++    ];
++    $data['redirect_404']['count'] = [
++      'title' => $this->t('Count'),
++      'help' => $this->t('The number of requests with that path and language.'),
++      'field' => [
++        'id' => 'numeric',
++        'click sortable' => TRUE,
++      ],
++      'filter' => [
++        'id' => 'numeric',
++      ],
++    ];
++    $data['redirect_404']['daily_count'] = [
++      'title' => $this->t('Daily count'),
++      'help' => $this->t('The number of requests with that path and language in a day.'),
++      'field' => [
++        'id' => 'numeric',
++        'click sortable' => TRUE,
++      ],
++      'filter' => [
++        'id' => 'numeric',
++      ],
++    ];
++    $data['redirect_404']['timestamp'] = [
++      'title' => $this->t('Timestamp'),
++      'help' => $this->t('The timestamp of the last request with that path and language.'),
++      'field' => [
++        'id' => 'date',
++        'click sortable' => TRUE,
++      ],
++      'filter' => [
++        'id' => 'date',
++      ],
++    ];
++    $data['redirect_404']['resolved'] = [
++      'title' => $this->t('Resolved'),
++      'help' => $this->t('Whether or not this path has a redirect assigned.'),
++      'field' => [
++        'id' => 'boolean',
++      ],
++      'filter' => [
++        'id' => 'boolean',
++        'label' => $this->t('Resolved'),
++        'use_equal' => TRUE,
++      ],
++    ];
++    $data['redirect_404']['redirect_404_operations'] = [
++      'title' => $this->t('Operations'),
++      'help' => $this->t('Provide operation buttons to handle the 404 path.'),
++      'field' => [
++        'id' => 'redirect_404_operations',
++        'additional fields' => [
++          'path',
++          'langcode',
++        ],
++        'real field' => 'path',
++      ],
++    ];
++    return $data;
++  }
++
++}
+diff --git a/modules/redirect_404/src/Plugin/views/field/Language.php b/modules/redirect_404/src/Plugin/views/field/Language.php
+index 4fc03d3..db5f51b 100644
+--- a/modules/redirect_404/src/Plugin/views/field/Language.php
++++ b/modules/redirect_404/src/Plugin/views/field/Language.php
+@@ -4,6 +4,7 @@ namespace Drupal\redirect_404\Plugin\views\field;
+ 
+ use Drupal\Core\Language\LanguageManagerInterface;
+ use Drupal\Core\Session\AccountInterface;
++use Drupal\views\Attribute\ViewsField;
+ use Drupal\views\Plugin\views\field\LanguageField;
+ use Symfony\Component\DependencyInjection\ContainerInterface;
+ 
+@@ -14,6 +15,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
+  *
+  * @ViewsField("redirect_404_langcode")
+  */
++#[ViewsField('redirect_404_langcode')]
+ class Language extends LanguageField {
+ 
+   /**
+diff --git a/modules/redirect_404/src/Plugin/views/field/Redirect404Operations.php b/modules/redirect_404/src/Plugin/views/field/Redirect404Operations.php
+index 1ec3e5b..5d1dc09 100644
+--- a/modules/redirect_404/src/Plugin/views/field/Redirect404Operations.php
++++ b/modules/redirect_404/src/Plugin/views/field/Redirect404Operations.php
+@@ -6,6 +6,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
+ use Drupal\Core\Render\RendererInterface;
+ use Drupal\Core\Session\AccountInterface;
+ use Drupal\Core\Url;
++use Drupal\views\Attribute\ViewsField;
+ use Drupal\views\Plugin\views\field\FieldPluginBase;
+ use Drupal\views\ResultRow;
+ use Symfony\Component\DependencyInjection\ContainerInterface;
+@@ -17,6 +18,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
+  *
+  * @ViewsField("redirect_404_operations")
+  */
++#[ViewsField('redirect_404_operations')]
+ class Redirect404Operations extends FieldPluginBase {
+ 
+   /**
+diff --git a/modules/redirect_404/tests/src/Functional/Fix404RedirectUILanguageTest.php b/modules/redirect_404/tests/src/Functional/Fix404RedirectUILanguageTest.php
+index 4af5a02..6b8c777 100644
+--- a/modules/redirect_404/tests/src/Functional/Fix404RedirectUILanguageTest.php
++++ b/modules/redirect_404/tests/src/Functional/Fix404RedirectUILanguageTest.php
+@@ -4,6 +4,8 @@ declare(strict_types=1);
+ 
+ namespace Drupal\Tests\redirect_404\Functional;
+ 
++use PHPUnit\Framework\Attributes\Group;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ use Drupal\Component\Utility\UrlHelper;
+ use Drupal\Core\Language\LanguageInterface;
+ use Drupal\Core\Url;
+@@ -18,6 +20,8 @@ use Drupal\Tests\redirect\Functional\AssertRedirectTrait;
+  *
+  * @group redirect_404
+  */
++#[Group('redirect_404')]
++#[RunTestsInSeparateProcesses]
+ class Fix404RedirectUILanguageTest extends Redirect404TestBase {
+ 
+   use AssertRedirectTrait;
+diff --git a/modules/redirect_404/tests/src/Functional/Fix404RedirectUITest.php b/modules/redirect_404/tests/src/Functional/Fix404RedirectUITest.php
+index 42c21d8..1699a00 100644
+--- a/modules/redirect_404/tests/src/Functional/Fix404RedirectUITest.php
++++ b/modules/redirect_404/tests/src/Functional/Fix404RedirectUITest.php
+@@ -4,6 +4,8 @@ declare(strict_types=1);
+ 
+ namespace Drupal\Tests\redirect_404\Functional;
+ 
++use PHPUnit\Framework\Attributes\Group;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ use Drupal\Component\Utility\UrlHelper;
+ use Drupal\Core\Url;
+ 
+@@ -12,6 +14,8 @@ use Drupal\Core\Url;
+  *
+  * @group redirect_404
+  */
++#[Group('redirect_404')]
++#[RunTestsInSeparateProcesses]
+ class Fix404RedirectUITest extends Redirect404TestBase {
+ 
+   /**
+diff --git a/modules/redirect_404/tests/src/Functional/Redirect404LogSuppressorTest.php b/modules/redirect_404/tests/src/Functional/Redirect404LogSuppressorTest.php
+index b8c2332..9398a61 100644
+--- a/modules/redirect_404/tests/src/Functional/Redirect404LogSuppressorTest.php
++++ b/modules/redirect_404/tests/src/Functional/Redirect404LogSuppressorTest.php
+@@ -4,6 +4,8 @@ declare(strict_types=1);
+ 
+ namespace Drupal\Tests\redirect_404\Functional;
+ 
++use PHPUnit\Framework\Attributes\Group;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ use Drupal\Core\Database\Database;
+ 
+ /**
+@@ -11,6 +13,8 @@ use Drupal\Core\Database\Database;
+  *
+  * @group redirect_404
+  */
++#[Group('redirect_404')]
++#[RunTestsInSeparateProcesses]
+ class Redirect404LogSuppressorTest extends Redirect404TestBase {
+ 
+   /**
+diff --git a/modules/redirect_404/tests/src/Kernel/Fix404RedirectCronJobTest.php b/modules/redirect_404/tests/src/Kernel/Fix404RedirectCronJobTest.php
+index 4dd2971..de0c3ef 100644
+--- a/modules/redirect_404/tests/src/Kernel/Fix404RedirectCronJobTest.php
++++ b/modules/redirect_404/tests/src/Kernel/Fix404RedirectCronJobTest.php
+@@ -4,6 +4,8 @@ declare(strict_types=1);
+ 
+ namespace Drupal\Tests\redirect_404\Kernel;
+ 
++use PHPUnit\Framework\Attributes\Group;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ use Drupal\KernelTests\KernelTestBase;
+ use Drupal\Core\Database\Database;
+ 
+@@ -12,6 +14,8 @@ use Drupal\Core\Database\Database;
+  *
+  * @group redirect_404
+  */
++#[Group('redirect_404')]
++#[RunTestsInSeparateProcesses]
+ class Fix404RedirectCronJobTest extends KernelTestBase {
+ 
+   /**
+diff --git a/modules/redirect_404/tests/src/Unit/SqlRedirectNotFoundStorageTest.php b/modules/redirect_404/tests/src/Unit/SqlRedirectNotFoundStorageTest.php
+index 8b89074..f31bbfb 100644
+--- a/modules/redirect_404/tests/src/Unit/SqlRedirectNotFoundStorageTest.php
++++ b/modules/redirect_404/tests/src/Unit/SqlRedirectNotFoundStorageTest.php
+@@ -4,6 +4,7 @@ declare(strict_types=1);
+ 
+ namespace Drupal\Tests\redirect_404\Unit;
+ 
++use PHPUnit\Framework\Attributes\Group;
+ use Drupal\Component\Datetime\TimeInterface;
+ use Drupal\Core\Database\Connection;
+ use Drupal\Core\Language\LanguageInterface;
+@@ -15,6 +16,7 @@ use Drupal\Tests\UnitTestCase;
+  *
+  * @group redirect_404
+  */
++#[Group('redirect_404')]
+ class SqlRedirectNotFoundStorageTest extends UnitTestCase {
+ 
+   /**
+@@ -44,7 +46,7 @@ class SqlRedirectNotFoundStorageTest extends UnitTestCase {
+   protected function setUp(): void {
+     parent::setUp();
+     $this->database = $this->createMock(Connection::class);
+-    $this->time = $this->createMock(TimeInterface::class);
++    $this->time = $this->createStub(TimeInterface::class);
+   }
+ 
+   /**
+@@ -79,9 +81,9 @@ class SqlRedirectNotFoundStorageTest extends UnitTestCase {
+       ]
+     );
+     $storage = new SqlRedirectNotFoundStorage($this->database, $this->configFactory, $this->time);
+-    $storage->purgeOldRequests();
+     $this->database->expects($this->never())
+       ->method('select');
++    $storage->purgeOldRequests();
+   }
+ 
+ }
+diff --git a/modules/redirect_domain/redirect_domain.info.yml b/modules/redirect_domain/redirect_domain.info.yml
+index ec591ce..861256a 100644
+--- a/modules/redirect_domain/redirect_domain.info.yml
++++ b/modules/redirect_domain/redirect_domain.info.yml
+@@ -1,7 +1,7 @@
+ name: 'Redirect Domain'
+ type: module
+ description: 'Allows users to redirect between domains.'
+-core_version_requirement: ^10 || ^11
++core_version_requirement: ^10.3 || ^11 || ^12
+ configure: redirect_domain.domain_list
+ 
+ dependencies:
+diff --git a/modules/redirect_domain/redirect_domain.module b/modules/redirect_domain/redirect_domain.module
+index 0a27ae4..ceeea2f 100644
+--- a/modules/redirect_domain/redirect_domain.module
++++ b/modules/redirect_domain/redirect_domain.module
+@@ -5,48 +5,14 @@
+  * The redirect domain module.
+  */
+ 
++use Drupal\Core\Hook\Attribute\LegacyHook;
++use Drupal\redirect_domain\Hook\RedirectDomainHooks;
+ use Drupal\Core\Routing\RouteMatchInterface;
+-use Drupal\Core\Url;
+ 
+ /**
+  * Implements hook_help().
+  */
++#[LegacyHook]
+ function redirect_domain_help($route_name, RouteMatchInterface $route_match) {
+-  $output = '';
+-  switch ($route_name) {
+-    case 'help.page.redirect_domain':
+-      $output = '<h3>' . t('About') . '</h3>';
+-      $output .= '<p>' . t('The Redirect domain module allows users to redirect between domains.') . '</p>';
+-      $output .= '<h3>' . t('Uses') . '</h3>';
+-      $output .= '<dt>' . t('Manage domain redirects') . '</dt>';
+-      $output .= '<dd>' . t('The domain redirect is accessed through <a href=":domainlist">Domain Redirects</a>. The user can add the domain redirects through the domain redirect table which consists of the domain from which it needs to be redirected, the sub path and the complete url destination to which it needs to be redirected. The module also supports the usage of a wildcard redirecting, thus many requests can be handled with one instance of domain redirect.', [':domainlist' => Url::fromRoute('redirect_domain.domain_list')->toString()]) . '</dd>';
+-      return $output;
+-
+-    case 'redirect_domain.domain_list':
+-      $output = '<p>' . t('The domain redirect table consists of the domain from which it needs to be redirected, the sub path and the complete url destination to which it needs to be redirected.') . '</p>';
+-      $output .= '<h5>' . t('Example Configuration') . '</h5>';
+-      $output .= '<ul>';
+-      $output .= '<li> example.com/redirect => redirected.com/example-path </li>';
+-      $output .= '<li> foo.com/* => bar.com </li>';
+-      $output .= '</ul>';
+-      $output .= '<h5>' . t('Example Redirects') . '</h5>';
+-      $output .= '<ul>';
+-      $output .= '<li>' . t('Request: example.com/redirect => Response: redirected.com/example-path') . '</li>';
+-      $output .= '<li>' . t('Request: foo.com/any-path => Response: bar.com') . '</li>';
+-      $output .= '</ul>';
+-      $output .= '<h5>' . t('Precedence') . '</h5>';
+-      $output .= t('Top-down precedence is used. This means the first matching redirect that is found will be taken. For example, assume these redirect rules:') . '</p>';
+-      $output .= '<ul>';
+-      $output .= '<li>' . t('foo.com/some/path => some-domain.com/path') . '</li>';
+-      $output .= '<li>' . t('foo.com/* => wildcard-redirect.com') . '</li>';
+-      $output .= '<li>' . t('foo.com/other/path => other-domain.com/path') . '</li>';
+-      $output .= '</ul>';
+-      $output .= '<p>' . t('The following redirects would actually occur:') . '</p>';
+-      $output .= '<ul>';
+-      $output .= '<li>' . t('foo.com/some/path => some-domain.com/path') . '</li>';
+-      $output .= '<li>' . t('foo.com/other/path => wildcard-redirect.com') . '</li>';
+-      $output .= '</ul>';
+-
+-      return $output;
+-  }
++  return \Drupal::service(RedirectDomainHooks::class)->help($route_name, $route_match);
+ }
+diff --git a/modules/redirect_domain/redirect_domain.services.yml b/modules/redirect_domain/redirect_domain.services.yml
+index 94503c6..5154b8f 100644
+--- a/modules/redirect_domain/redirect_domain.services.yml
++++ b/modules/redirect_domain/redirect_domain.services.yml
+@@ -4,3 +4,7 @@ services:
+     arguments: ['@config.factory', '@redirect.checker', '@path.matcher']
+     tags:
+       - { name: event_subscriber }
++
++  Drupal\redirect_domain\Hook\RedirectDomainHooks:
++    class: Drupal\redirect_domain\Hook\RedirectDomainHooks
++    autowire: true
+diff --git a/modules/redirect_domain/src/Hook/RedirectDomainHooks.php b/modules/redirect_domain/src/Hook/RedirectDomainHooks.php
+new file mode 100644
+index 0000000..35c9d00
+--- /dev/null
++++ b/modules/redirect_domain/src/Hook/RedirectDomainHooks.php
+@@ -0,0 +1,61 @@
++<?php
++
++namespace Drupal\redirect_domain\Hook;
++
++use Drupal\Core\Url;
++use Drupal\Core\Routing\RouteMatchInterface;
++use Drupal\Core\Hook\Attribute\Hook;
++use Drupal\Core\StringTranslation\StringTranslationTrait;
++
++/**
++ * Hook implementations for redirect_domain.
++ */
++class RedirectDomainHooks {
++  use StringTranslationTrait;
++
++  /**
++   * Implements hook_help().
++   */
++  #[Hook('help')]
++  public function help($route_name, RouteMatchInterface $route_match) {
++    $output = '';
++    switch ($route_name) {
++      case 'help.page.redirect_domain':
++        $output = '<h3>' . $this->t('About') . '</h3>';
++        $output .= '<p>' . $this->t('The Redirect domain module allows users to redirect between domains.') . '</p>';
++        $output .= '<h3>' . $this->t('Uses') . '</h3>';
++        $output .= '<dt>' . $this->t('Manage domain redirects') . '</dt>';
++        $output .= '<dd>' . $this->t('The domain redirect is accessed through <a href=":domainlist">Domain Redirects</a>. The user can add the domain redirects through the domain redirect table which consists of the domain from which it needs to be redirected, the sub path and the complete url destination to which it needs to be redirected. The module also supports the usage of a wildcard redirecting, thus many requests can be handled with one instance of domain redirect.', [
++          ':domainlist' => Url::fromRoute('redirect_domain.domain_list')->toString(),
++        ]) . '</dd>';
++        return $output;
++
++      case 'redirect_domain.domain_list':
++        $output = '<p>' . $this->t('The domain redirect table consists of the domain from which it needs to be redirected, the sub path and the complete url destination to which it needs to be redirected.') . '</p>';
++        $output .= '<h5>' . $this->t('Example Configuration') . '</h5>';
++        $output .= '<ul>';
++        $output .= '<li> example.com/redirect => redirected.com/example-path </li>';
++        $output .= '<li> foo.com/* => bar.com </li>';
++        $output .= '</ul>';
++        $output .= '<h5>' . $this->t('Example Redirects') . '</h5>';
++        $output .= '<ul>';
++        $output .= '<li>' . $this->t('Request: example.com/redirect => Response: redirected.com/example-path') . '</li>';
++        $output .= '<li>' . $this->t('Request: foo.com/any-path => Response: bar.com') . '</li>';
++        $output .= '</ul>';
++        $output .= '<h5>' . $this->t('Precedence') . '</h5>';
++        $output .= $this->t('Top-down precedence is used. This means the first matching redirect that is found will be taken. For example, assume these redirect rules:') . '</p>';
++        $output .= '<ul>';
++        $output .= '<li>' . $this->t('foo.com/some/path => some-domain.com/path') . '</li>';
++        $output .= '<li>' . $this->t('foo.com/* => wildcard-redirect.com') . '</li>';
++        $output .= '<li>' . $this->t('foo.com/other/path => other-domain.com/path') . '</li>';
++        $output .= '</ul>';
++        $output .= '<p>' . $this->t('The following redirects would actually occur:') . '</p>';
++        $output .= '<ul>';
++        $output .= '<li>' . $this->t('foo.com/some/path => some-domain.com/path') . '</li>';
++        $output .= '<li>' . $this->t('foo.com/other/path => wildcard-redirect.com') . '</li>';
++        $output .= '</ul>';
++        return $output;
++    }
++  }
++
++}
+diff --git a/modules/redirect_domain/tests/src/FunctionalJavascript/RedirectDomainUITest.php b/modules/redirect_domain/tests/src/FunctionalJavascript/RedirectDomainUITest.php
+index ed3403a..c9c7261 100644
+--- a/modules/redirect_domain/tests/src/FunctionalJavascript/RedirectDomainUITest.php
++++ b/modules/redirect_domain/tests/src/FunctionalJavascript/RedirectDomainUITest.php
+@@ -4,6 +4,8 @@ declare(strict_types=1);
+ 
+ namespace Drupal\Tests\redirect_domain\FunctionalJavascript;
+ 
++use PHPUnit\Framework\Attributes\Group;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ use Drupal\FunctionalJavascriptTests\WebDriverTestBase;
+ 
+ /**
+@@ -11,6 +13,8 @@ use Drupal\FunctionalJavascriptTests\WebDriverTestBase;
+  *
+  * @group redirect_domain
+  */
++#[Group('redirect_domain')]
++#[RunTestsInSeparateProcesses]
+ class RedirectDomainUITest extends WebDriverTestBase {
+ 
+   /**
+diff --git a/modules/redirect_domain/tests/src/Unit/DomainRedirectRequestSubscriberTest.php b/modules/redirect_domain/tests/src/Unit/DomainRedirectRequestSubscriberTest.php
+index abc49c2..7136712 100644
+--- a/modules/redirect_domain/tests/src/Unit/DomainRedirectRequestSubscriberTest.php
++++ b/modules/redirect_domain/tests/src/Unit/DomainRedirectRequestSubscriberTest.php
+@@ -4,6 +4,8 @@ declare(strict_types=1);
+ 
+ namespace Drupal\Tests\redirect_domain\Unit;
+ 
++use PHPUnit\Framework\Attributes\Group;
++use PHPUnit\Framework\Attributes\DataProvider;
+ use Drupal\Core\Path\PathMatcher;
+ 
+ use Drupal\Core\Routing\RouteMatchInterface;
+@@ -22,6 +24,7 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
+  *
+  * @coversDefaultClass \Drupal\redirect_domain\EventSubscriber\DomainRedirectRequestSubscriber
+  */
++#[Group('redirect_domain')]
+ class DomainRedirectRequestSubscriberTest extends UnitTestCase {
+ 
+   /**
+@@ -29,6 +32,7 @@ class DomainRedirectRequestSubscriberTest extends UnitTestCase {
+    *
+    * @dataProvider providerDomains
+    */
++  #[DataProvider('providerDomains')]
+   public function testDomainRedirect($request_url, $response_url) {
+     $data = [
+       'redirect_domain.domains' => [
+@@ -80,8 +84,8 @@ class DomainRedirectRequestSubscriberTest extends UnitTestCase {
+     ];
+ 
+     // Create a mock redirect checker.
+-    $checker = $this->createMock(RedirectChecker::class);
+-    $checker->expects($this->any())
++    $checker = $this->createStub(RedirectChecker::class);
++    $checker
+       ->method('canRedirect')
+       ->willReturn(TRUE);
+ 
+@@ -89,7 +93,7 @@ class DomainRedirectRequestSubscriberTest extends UnitTestCase {
+     $config_factory = $this->getConfigFactoryStub($data);
+ 
+     // Create a mock path matcher.
+-    $route_match = $this->createMock(RouteMatchInterface::class);
++    $route_match = $this->createStub(RouteMatchInterface::class);
+     $path_matcher = new PathMatcher($config_factory, $route_match);
+ 
+     $subscriber = new DomainRedirectRequestSubscriber(
+@@ -134,7 +138,7 @@ class DomainRedirectRequestSubscriberTest extends UnitTestCase {
+   protected function getGetResponseEventStub($path_info, $query_string) {
+     $request = Request::create($path_info . '?' . $query_string, 'GET', [], [], [], ['SCRIPT_NAME' => 'index.php']);
+ 
+-    $http_kernel = $this->createMock(HttpKernelInterface::class);
++    $http_kernel = $this->createStub(HttpKernelInterface::class);
+     return new RequestEvent($http_kernel, $request, HttpKernelInterface::MAIN_REQUEST);
+   }
+ 
+diff --git a/phpstan-baseline.neon b/phpstan-baseline.neon
+index 5d7685d..8bd3a63 100644
+--- a/phpstan-baseline.neon
++++ b/phpstan-baseline.neon
+@@ -12,12 +12,6 @@ parameters:
+ 			count: 1
+ 			path: redirect.install
+ 
+-		-
+-			rawMessage: Access to an undefined property Drupal\path_alias\PathAliasInterface::$original.
+-			identifier: property.notFound
+-			count: 1
+-			path: redirect.module
+-
+ 		-
+ 			rawMessage: '\Drupal calls should be avoided in classes, use dependency injection instead'
+ 			identifier: globalDrupalDependencyInjection.useDependencyInjection
+diff --git a/redirect.info.yml b/redirect.info.yml
+index 53f9b8f..edf9439 100644
+--- a/redirect.info.yml
++++ b/redirect.info.yml
+@@ -1,7 +1,7 @@
+ name: Redirect
+ type: module
+ description: Allows users to redirect from old URLs to new URLs.
+-core_version_requirement: ^10 || ^11
++core_version_requirement: ^10.3 || ^11 || ^12
+ configure: redirect.settings
+ 
+ dependencies:
+diff --git a/redirect.install b/redirect.install
+index a7d5d42..d606fb8 100644
+--- a/redirect.install
++++ b/redirect.install
+@@ -147,7 +147,7 @@ function redirect_update_8103() {
+   if (!View::load('redirect') && \Drupal::moduleHandler()->moduleExists('views')) {
+     $config_path = \Drupal::service('extension.list.module')->getPath('redirect') . '/config/install/views.view.redirect.yml';
+     $data = Yaml::parse(file_get_contents($config_path));
+-    \Drupal::configFactory()->getEditable('views.view.redirect')->setData($data)->save(TRUE);
++    \Drupal::configFactory()->getEditable('views.view.redirect')->setData($data)->save();
+     $message = 'The new redirect view has been created.';
+   }
+   else {
+@@ -170,7 +170,6 @@ function redirect_update_8104() {
+     $entity_type_manager
+       ->getStorage('action')
+       ->create($storage->read('system.action.redirect_delete_action'))
+-      ->trustData()
+       ->save();
+   }
+ }
+diff --git a/redirect.module b/redirect.module
+index 154c6f6..64556f3 100644
+--- a/redirect.module
++++ b/redirect.module
+@@ -5,15 +5,15 @@
+  * The redirect module.
+  */
+ 
++use Drupal\Core\Hook\Attribute\LegacyHook;
+ use Drupal\Core\Entity\EntityInterface;
+ use Drupal\Core\Form\FormStateInterface;
+-use Drupal\Core\Language\Language;
+ use Drupal\Core\Routing\RouteMatchInterface;
+-use Drupal\Core\Url;
+ use Drupal\path_alias\PathAliasInterface;
+-use Drupal\redirect\Entity\Redirect;
+-use Symfony\Component\Routing\Exception\MissingMandatoryParametersException;
+-use Symfony\Component\Routing\Exception\RouteNotFoundException;
++use Drupal\redirect\Hook\RedirectHelpHooks;
++use Drupal\redirect\Hook\RedirectEntityHooks;
++use Drupal\redirect\Hook\RedirectFormHooks;
++use Drupal\redirect\RedirectRepository;
+ 
+ /**
+  * Implements hook_hook_info().
+@@ -37,30 +37,9 @@ function redirect_hook_info() {
+ /**
+  * Implements hook_help().
+  */
++#[LegacyHook]
+ function redirect_help($route_name, RouteMatchInterface $route_match) {
+-  $output = '';
+-  switch ($route_name) {
+-    case 'help.page.redirect':
+-      $output = '<h3>' . t('About') . '</h3>';
+-      $output .= '<p>' . t('The Redirect module allows users to redirect from old URLs to new URLs.   For more information, see the <a href=":online">online documentation for Redirect</a>.', [':online' => 'https://www.drupal.org/documentation/modules/path-redirect']) . '</p>';
+-      $output .= '<dl>';
+-      $output .= '<h3>' . t('Uses') . '</h3>';
+-      $output .= '<dd>' . t('Redirect is accessed from three tabs that help you manage <a href=":list">URL Redirects</a>.', [':list' => Url::fromRoute('redirect.list')->toString()]) . '</dd>';
+-      $output .= '<dt>' . t('Manage URL Redirects') . '</dt>';
+-      $output .= '<dd>' . t('The <a href=":redirect">"URL Redirects"</a> page is used to setup and manage URL Redirects.  New redirects are created here using the <a href=":add_form">Add redirect</a> button which presents a form to simplify the creation of redirects . The URL redirects page provides a list of all redirects on the site and allows you to edit them.', [':redirect' => Url::fromRoute('redirect.list')->toString(), ':add_form' => Url::fromRoute('redirect.add')->toString()]) . '</dd>';
+-      if (\Drupal::moduleHandler()->moduleExists('redirect_404')) {
+-        $output .= '<dt>' . t('Fix 404 pages') . '</dt>';
+-        $output .= '<dd>' . t('<a href=":fix_404">"Fix 404 pages"</a> lists all paths that have resulted in 404 errors and do not yet have any redirects assigned to them. This 404 (or Not Found) error message is an HTTP standard response code indicating that the client was able to communicate with a given server, but the server could not find what was requested.', [':fix_404' => Url::fromRoute('redirect_404.fix_404')->toString()]) . '</dd>';
+-      }
+-      elseif (!\Drupal::moduleHandler()->moduleExists('redirect_404') && \Drupal::currentUser()->hasPermission('administer modules')) {
+-        $output .= '<dt>' . t('Fix 404 pages') . '</dt>';
+-        $output .= '<dd>' . t('404 (or Not Found) error message is an HTTP standard response code indicating that the client was able to communicate with a given server, but the server could not find what was requested. Please install the <a href=":extend">Redirect 404</a> submodule to be able to log all paths that have resulted in 404 errors.', [':extend' => Url::fromRoute('system.modules_list')->toString()]) . '</dd>';
+-      }
+-      $output .= '<dt>' . t('Configure Global Redirects') . '</dt>';
+-      $output .= '<dd>' . t('The <a href=":settings">"Settings"</a> page presents you with a number of means to adjust redirect settings.', [':settings' => Url::fromRoute('redirect.settings')->toString()]) . '</dd>';
+-      $output .= '</dl>';
+-      return $output;
+-  }
++  return \Drupal::service(RedirectHelpHooks::class)->help($route_name, $route_match);
+ }
+ 
+ /**
+@@ -68,53 +47,25 @@ function redirect_help($route_name, RouteMatchInterface $route_match) {
+  *
+  * Will delete redirects based on the entity URL.
+  */
++#[LegacyHook]
+ function redirect_entity_predelete(EntityInterface $entity) {
+-  try {
+-    if ($entity->getEntityType()->hasLinkTemplate('canonical') && $entity->toUrl('canonical')->isRouted()) {
+-      redirect_delete_by_path('internal:/' . $entity->toUrl('canonical')->getInternalPath());
+-      redirect_delete_by_path('entity:' . $entity->getEntityTypeId() . '/' . $entity->id());
+-    }
+-  }
+-  catch (RouteNotFoundException | MissingMandatoryParametersException) {
+-    // This can happen if a module incorrectly defines a link template, ignore
+-    // such errors.
+-  }
++  \Drupal::service(RedirectEntityHooks::class)->entityPredelete($entity);
+ }
+ 
+ /**
+  * Implements hook_ENTITY_TYPE_update() for path_alias.
+  */
++#[LegacyHook]
+ function redirect_path_alias_update(PathAliasInterface $path_alias) {
+-  $config = \Drupal::config('redirect.settings');
+-  if (!$config->get('auto_redirect')) {
+-    return;
+-  }
+-
+-  /** @var \Drupal\path_alias\PathAliasInterface $original_path_alias */
+-  $original_path_alias = $path_alias->original;
+-
+-  // Delete all redirects having the same source as this alias.
+-  redirect_delete_by_path($path_alias->getAlias(), $path_alias->language()->getId(), FALSE);
+-
+-  // Create redirect from the old path alias to the new one.
+-  if ($original_path_alias->getAlias() != $path_alias->getAlias()) {
+-    if (!redirect_repository()->findMatchingRedirect($original_path_alias->getAlias(), [], $original_path_alias->language()->getId())) {
+-      $redirect = Redirect::create();
+-      $redirect->setSource($original_path_alias->getAlias());
+-      $redirect->setRedirect($path_alias->getPath());
+-      $redirect->setLanguage($original_path_alias->language()->getId());
+-      $redirect->setStatusCode($config->get('default_status_code'));
+-      $redirect->save();
+-    }
+-  }
++  \Drupal::service(RedirectEntityHooks::class)->pathAliasUpdate($path_alias);
+ }
+ 
+ /**
+  * Implements hook_ENTITY_TYPE_insert() for path_alias.
+  */
++#[LegacyHook]
+ function redirect_path_alias_insert(PathAliasInterface $path_alias) {
+-  // Delete all redirects having the same source as this alias.
+-  redirect_delete_by_path($path_alias->getAlias(), $path_alias->language()->getId(), FALSE);
++  \Drupal::service(RedirectEntityHooks::class)->pathAliasInsert($path_alias);
+ }
+ 
+ /**
+@@ -122,6 +73,11 @@ function redirect_path_alias_insert(PathAliasInterface $path_alias) {
+  *
+  * @return \Drupal\redirect\RedirectRepository
+  *   The repository service.
++ *
++ * @deprecated in redirect:8.x-1.14 and is removed from redirect:2.0.0. Use the
++ *   RedirectRepository service directly.
++ *
++ * @see https://www.drupal.org/project/redirect/issues/3602388
+  */
+ function redirect_repository() {
+   return \Drupal::service('redirect.repository');
+@@ -143,32 +99,14 @@ function redirect_repository() {
+  *   sub-paths should also be deleted.
+  *
+  * @ingroup redirect_api
++ *
++ * @deprecated in redirect:8.x-1.14 and is removed from redirect:2.0.0. Use
++ *   \Drupal\redirect\RedirectRepository::deleteByPath() instead.
++ *
++ * @see https://www.drupal.org/project/redirect/issues/3602388
+  */
+ function redirect_delete_by_path($path, $langcode = NULL, $match_subpaths_and_redirect = TRUE) {
+-  $path = ltrim($path, '/');
+-  $database = \Drupal::database();
+-  $query = $database->select('redirect');
+-  $query->addField('redirect', 'rid');
+-  $query_or = $database->condition('OR');
+-  $query_or->condition('redirect_source__path', $database->escapeLike($path), 'LIKE');
+-  if ($match_subpaths_and_redirect) {
+-    $query_or->condition('redirect_source__path', $database->escapeLike($path . '/') . '%', 'LIKE');
+-    $query_or->condition('redirect_redirect__uri', $database->escapeLike($path), 'LIKE');
+-    $query_or->condition('redirect_redirect__uri', $database->escapeLike($path . '/') . '%', 'LIKE');
+-  }
+-
+-  if ($langcode) {
+-    $query->condition('language', $langcode);
+-  }
+-
+-  $query->condition($query_or);
+-  $rids = $query->execute()->fetchCol();
+-
+-  if ($rids) {
+-    foreach (redirect_repository()->loadMultiple($rids) as $redirect) {
+-      $redirect->delete();
+-    }
+-  }
++  \Drupal::service(RedirectRepository::class)->deleteByPath($path, $langcode, $match_subpaths_and_redirect);
+ }
+ 
+ /**
+@@ -181,6 +119,11 @@ function redirect_delete_by_path($path, $langcode = NULL, $match_subpaths_and_re
+  *
+  * @return bool
+  *   TRUE on success or FALSE on failure.
++ *
++ * @deprecated in redirect:8.x-1.14 and is removed from redirect:2.0.0. Use
++ *   \Drupal\redirect\Entity\Redirect::sortRecursive() instead.
++ *
++ * @see https://www.drupal.org/project/redirect/issues/3602388
+  */
+ function redirect_sort_recursive(&$array, $callback = 'sort') {
+   $result = $callback($array);
+@@ -192,6 +135,12 @@ function redirect_sort_recursive(&$array, $callback = 'sort') {
+   return $result;
+ }
+ 
++/**
++ * @deprecated in redirect:8.x-1.14 and is removed from redirect:2.0.0. use
++ *   \Drupal\redirect\Form\RedirectForm::statusCodeOptions() instead.
++ *
++ * @see https://www.drupal.org/project/redirect/issues/3602388
++ */
+ function redirect_status_code_options($code = NULL) {
+   $codes = [
+     300 => t('300 Multiple Choices'),
+@@ -210,126 +159,23 @@ function redirect_status_code_options($code = NULL) {
+  *
+  * (on behalf of locale.module)
+  */
++#[LegacyHook]
+ function locale_form_redirect_edit_form_alter(array &$form, FormStateInterface $form_state) {
+-  $form['language'] = [
+-    '#type' => 'select',
+-    '#title' => t('Language'),
+-    '#options' => [Language::LANGCODE_NOT_SPECIFIED => t('All languages')] + \Drupal::languageManager()->getLanguages(),
+-    '#default_value' => $form['language']['#value'],
+-    '#description' => t('A redirect set for a specific language will always be used when requesting this page in that language, and takes precedence over redirects set for <em>All languages</em>.'),
+-  ];
++  \Drupal::service(RedirectFormHooks::class)->localeFormRedirectEditFormAlter($form, $form_state);
+ }
+ 
+ /**
+  * Implements hook_entity_extra_field_info().
+  */
++#[LegacyHook]
+ function redirect_entity_extra_field_info() {
+-  $extra = [];
+-
+-  if (\Drupal::service('module_handler')->moduleExists('node')) {
+-    $node_types = \Drupal::entityTypeManager()
+-      ->getStorage('node_type')
+-      ->loadMultiple();
+-
+-    foreach ($node_types as $node_type) {
+-      $extra['node'][$node_type->id()]['form']['url_redirects'] = [
+-        'label' => t('URL redirects'),
+-        'description' => t('Redirect module form elements'),
+-        'weight' => 50,
+-      ];
+-    }
+-  }
+-
+-  return $extra;
++  return \Drupal::service(RedirectEntityHooks::class)->entityExtraFieldInfo();
+ }
+ 
+ /**
+  * Implements hook_form_node_form_alter().
+  */
++#[LegacyHook]
+ function redirect_form_node_form_alter(&$form, FormStateInterface $form_state, $form_id) {
+-  /** @var \Drupal\Core\Entity\EntityFormInterface $form_object */
+-  $form_object = $form_state->getFormObject();
+-  /** @var \Drupal\node\NodeInterface $node */
+-  $node = $form_object->getEntity();
+-  if (!$node->isNew() && $node->toUrl()->isRouted() && \Drupal::currentUser()->hasPermission('administer redirects')) {
+-
+-    $nid = $node->id();
+-
+-    // Find redirects to this node.
+-    $redirects = \Drupal::service('redirect.repository')
+-      ->findByDestinationUri(["internal:/node/$nid", "entity:node/$nid"]);
+-
+-    // Assemble the rows for the table.
+-    $rows = [];
+-    /** @var \Drupal\Core\Entity\EntityListBuilder $list_builder */
+-    $list_builder = \Drupal::service('entity_type.manager')->getListBuilder('redirect');
+-    /** @var \Drupal\redirect\Entity\Redirect[] $redirects */
+-    foreach ($redirects as $redirect) {
+-      $row = [];
+-      $path = $redirect->getSourcePathWithQuery();
+-      $row['path'] = [
+-        'class' => ['redirect-table__path'],
+-        'data' => ['#plain_text' => $path],
+-        'title' => $path,
+-      ];
+-      $row['operations'] = [
+-        'data' => [
+-          '#type' => 'operations',
+-          '#links' => $list_builder->getOperations($redirect),
+-        ],
+-      ];
+-      $rows[] = $row;
+-    }
+-
+-    // Add the list to the vertical tabs section of the form.
+-    $header = [
+-      ['class' => ['redirect-table__path'], 'data' => t('From')],
+-      ['class' => ['redirect-table__operations'], 'data' => t('Operations')],
+-    ];
+-    $form['url_redirects'] = [
+-      '#type' => 'details',
+-      '#title' => t('URL redirects'),
+-      '#group' => 'advanced',
+-      '#open' => FALSE,
+-      'table' => [
+-        '#type' => 'table',
+-        '#header' => $header,
+-        '#rows' => $rows,
+-        '#empty' => t('No URL redirects available.'),
+-        '#attributes' => ['class' => ['redirect-table']],
+-      ],
+-      '#attached' => [
+-        'library' => [
+-          'redirect/drupal.redirect.admin',
+-        ],
+-      ],
+-    ];
+-
+-    if (!empty($rows)) {
+-      $form['url_redirects']['warning'] = [
+-        '#markup' => t('Note: links open in the current window.'),
+-        '#prefix' => '<p>',
+-        '#suffix' => '</p>',
+-      ];
+-    }
+-
+-    $form['url_redirects']['actions'] = [
+-      '#theme' => 'links',
+-      '#links' => [],
+-      '#attributes' => ['class' => ['action-links']],
+-    ];
+-    $form['url_redirects']['actions']['#links']['add'] = [
+-      'title' => t('Add URL redirect'),
+-      'url' => Url::fromRoute('redirect.add', [
+-        'redirect' => $node->toUrl()->getInternalPath(),
+-        'destination' => \Drupal::destination()->get(),
+-      ]),
+-      'attributes' => [
+-        'class' => [
+-          'button',
+-        ],
+-        'target' => '_blank',
+-      ],
+-    ];
+-  }
++  \Drupal::service(RedirectFormHooks::class)->formNodeFormAlter($form, $form_state, $form_id);
+ }
+diff --git a/redirect.services.yml b/redirect.services.yml
+index 908b399..cb025c0 100644
+--- a/redirect.services.yml
++++ b/redirect.services.yml
+@@ -34,3 +34,13 @@ services:
+     class: Drupal\redirect\Routing\RouteSubscriber
+     tags:
+       - { name: event_subscriber }
++
++  Drupal\redirect\Hook\RedirectHelpHooks:
++    class: Drupal\redirect\Hook\RedirectHelpHooks
++    autowire: true
++  Drupal\redirect\Hook\RedirectEntityHooks:
++    class: Drupal\redirect\Hook\RedirectEntityHooks
++    autowire: true
++  Drupal\redirect\Hook\RedirectFormHooks:
++    class: Drupal\redirect\Hook\RedirectFormHooks
++    autowire: true
+diff --git a/src/Entity/Redirect.php b/src/Entity/Redirect.php
+index 4fb5254..91c00f9 100644
+--- a/src/Entity/Redirect.php
++++ b/src/Entity/Redirect.php
+@@ -119,10 +119,31 @@ class Redirect extends ContentEntityBase implements EntityPublishedInterface {
+     if (!empty($source_query)) {
+       $hash['source_query'] = $source_query;
+     }
+-    redirect_sort_recursive($hash, 'ksort');
++    static::sortRecursive($hash, 'ksort');
+     return Crypt::hashBase64(serialize($hash));
+   }
+ 
++  /**
++   * Sort an array recursively.
++   *
++   * @param array $array
++   *   The array to sort, by reference.
++   * @param string $callback
++   *   The sorting callback to use (e.g. 'sort', 'ksort', 'asort').
++   *
++   * @return bool
++   *   TRUE on success or FALSE on failure.
++   */
++  public static function sortRecursive(array &$array, string $callback = 'sort') {
++    $result = $callback($array);
++    foreach ($array as $key => $value) {
++      if (is_array($value)) {
++        $result &= static::sortRecursive($array[$key], $callback);
++      }
++    }
++    return $result;
++  }
++
+   /**
+    * {@inheritdoc}
+    */
+diff --git a/src/Form/RedirectForm.php b/src/Form/RedirectForm.php
+index 6ee4867..0252957 100644
+--- a/src/Form/RedirectForm.php
++++ b/src/Form/RedirectForm.php
+@@ -108,7 +108,7 @@ class RedirectForm extends ContentEntityForm {
+       '#title' => $this->t('Redirect status'),
+       '#description' => $this->t('You can find more information about HTTP redirect status codes at <a href="@status-codes">@status-codes</a>.', ['@status-codes' => 'http://en.wikipedia.org/wiki/List_of_HTTP_status_codes#3xx_Redirection']),
+       '#default_value' => $default_code,
+-      '#options' => redirect_status_code_options(),
++      '#options' => static::statusCodeOptions(),
+     ];
+ 
+     return $form;
+@@ -201,4 +201,22 @@ class RedirectForm extends ContentEntityForm {
+     return $save_flag;
+   }
+ 
++  /**
++   * Returns possible HTTP status codes.
++   *
++   * @return array
++   *   The status labels keyed by code.
++   */
++  public static function statusCodeOptions(): array {
++    return [
++      300 => t('300 Multiple Choices'),
++      301 => t('301 Moved Permanently'),
++      302 => t('302 Found'),
++      303 => t('303 See Other'),
++      304 => t('304 Not Modified'),
++      305 => t('305 Use Proxy'),
++      307 => t('307 Temporary Redirect'),
++    ];
++  }
++
+ }
+diff --git a/src/Form/RedirectSettingsForm.php b/src/Form/RedirectSettingsForm.php
+index 41da6eb..e2451ab 100644
+--- a/src/Form/RedirectSettingsForm.php
++++ b/src/Form/RedirectSettingsForm.php
+@@ -68,7 +68,7 @@ class RedirectSettingsForm extends ConfigFormBase {
+       '#type' => 'select',
+       '#title' => $this->t('Default redirect status'),
+       '#description' => $this->t('You can find more information about HTTP redirect status codes at <a href="@status-codes">@status-codes</a>.', ['@status-codes' => 'http://en.wikipedia.org/wiki/List_of_HTTP_status_codes#3xx_Redirection']),
+-      '#options' => redirect_status_code_options(),
++      '#options' => RedirectForm::statusCodeOptions(),
+       '#default_value' => $config->get('default_status_code'),
+     ];
+     $form['globals'] = [
+diff --git a/src/Hook/RedirectEntityHooks.php b/src/Hook/RedirectEntityHooks.php
+new file mode 100644
+index 0000000..af9d242
+--- /dev/null
++++ b/src/Hook/RedirectEntityHooks.php
+@@ -0,0 +1,108 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Drupal\redirect\Hook;
++
++use Drupal\Core\Config\ConfigFactoryInterface;
++use Drupal\Core\Entity\EntityTypeManagerInterface;
++use Drupal\Core\Extension\ModuleHandlerInterface;
++use Drupal\redirect\Entity\Redirect;
++use Drupal\Component\Utility\DeprecationHelper;
++use Drupal\path_alias\PathAliasInterface;
++use Drupal\redirect\RedirectRepository;
++use Symfony\Component\Routing\Exception\MissingMandatoryParametersException;
++use Symfony\Component\Routing\Exception\RouteNotFoundException;
++use Drupal\Core\Entity\EntityInterface;
++use Drupal\Core\Hook\Attribute\Hook;
++use Drupal\Core\StringTranslation\StringTranslationTrait;
++
++/**
++ * Hook implementations for redirect.
++ */
++class RedirectEntityHooks {
++  use StringTranslationTrait;
++
++  public function __construct(
++    protected ConfigFactoryInterface $configFactory,
++    protected RedirectRepository $redirectRepository,
++    protected ModuleHandlerInterface $moduleHandler,
++    protected EntityTypeManagerInterface $entityTypeManager,
++  ) {
++  }
++
++  /**
++   * Implements hook_entity_predelete().
++   *
++   * Will delete redirects based on the entity URL.
++   */
++  #[Hook('entity_predelete')]
++  public function entityPredelete(EntityInterface $entity): void {
++    try {
++      if ($entity->getEntityType()->hasLinkTemplate('canonical') && $entity->toUrl('canonical')->isRouted()) {
++        $this->redirectRepository->deleteByPath('internal:/' . $entity->toUrl('canonical')->getInternalPath());
++        $this->redirectRepository->deleteByPath('entity:' . $entity->getEntityTypeId() . '/' . $entity->id());
++      }
++    }
++    catch (RouteNotFoundException | MissingMandatoryParametersException) {
++      // This can happen if a module incorrectly defines a link template, ignore
++      // such errors.
++    }
++  }
++
++  /**
++   * Implements hook_ENTITY_TYPE_update() for path_alias.
++   */
++  #[Hook('path_alias_update')]
++  public function pathAliasUpdate(PathAliasInterface $path_alias): void {
++    $config = $this->configFactory->get('redirect.settings');
++    if (!$config->get('auto_redirect')) {
++      return;
++    }
++    /** @var \Drupal\path_alias\PathAliasInterface $original_path_alias */
++    // @phpstan-ignore-next-line
++    $original_path_alias = DeprecationHelper::backwardsCompatibleCall(\Drupal::VERSION, '11.2.0', fn() => $path_alias->getOriginal(), fn() => $path_alias->original);
++    // Delete all redirects having the same source as this alias.
++    $this->redirectRepository->deleteByPath($path_alias->getAlias(), $path_alias->language()->getId(), FALSE);
++    // Create redirect from the old path alias to the new one.
++    if ($original_path_alias->getAlias() != $path_alias->getAlias()) {
++      if (!$this->redirectRepository->findMatchingRedirect($original_path_alias->getAlias(), [], $original_path_alias->language()->getId())) {
++        $redirect = Redirect::create();
++        $redirect->setSource($original_path_alias->getAlias());
++        $redirect->setRedirect($path_alias->getPath());
++        $redirect->setLanguage($original_path_alias->language()->getId());
++        $redirect->setStatusCode($config->get('default_status_code'));
++        $redirect->save();
++      }
++    }
++  }
++
++  /**
++   * Implements hook_ENTITY_TYPE_insert() for path_alias.
++   */
++  #[Hook('path_alias_insert')]
++  public function pathAliasInsert(PathAliasInterface $path_alias): void {
++    // Delete all redirects having the same source as this alias.
++    $this->redirectRepository->deleteByPath($path_alias->getAlias(), $path_alias->language()->getId(), FALSE);
++  }
++
++  /**
++   * Implements hook_entity_extra_field_info().
++   */
++  #[Hook('entity_extra_field_info')]
++  public function entityExtraFieldInfo(): array {
++    $extra = [];
++    if ($this->moduleHandler->moduleExists('node')) {
++      $node_types = $this->entityTypeManager->getStorage('node_type')->loadMultiple();
++      foreach ($node_types as $node_type) {
++        $extra['node'][$node_type->id()]['form']['url_redirects'] = [
++          'label' => $this->t('URL redirects'),
++          'description' => $this->t('Redirect module form elements'),
++          'weight' => 50,
++        ];
++      }
++    }
++    return $extra;
++  }
++
++}
+diff --git a/src/Hook/RedirectFormHooks.php b/src/Hook/RedirectFormHooks.php
+new file mode 100644
+index 0000000..73f1471
+--- /dev/null
++++ b/src/Hook/RedirectFormHooks.php
+@@ -0,0 +1,161 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Drupal\redirect\Hook;
++
++use Drupal\Core\Entity\EntityTypeManagerInterface;
++use Drupal\Core\Form\FormStateInterface;
++use Drupal\Core\Language\LanguageInterface;
++use Drupal\Core\Language\LanguageManagerInterface;
++use Drupal\Core\Routing\RedirectDestinationInterface;
++use Drupal\Core\Session\AccountInterface;
++use Drupal\redirect\RedirectRepository;
++use Drupal\Core\Url;
++use Drupal\Core\Hook\Attribute\Hook;
++use Drupal\Core\StringTranslation\StringTranslationTrait;
++
++/**
++ * Hook implementations for redirect.
++ */
++class RedirectFormHooks {
++  use StringTranslationTrait;
++
++  public function __construct(
++    protected LanguageManagerInterface $languageManager,
++    protected RedirectRepository $redirectRepository,
++    protected EntityTypeManagerInterface $entityTypeManager,
++    protected RedirectDestinationInterface $redirectDestination,
++    protected AccountInterface $currentUser,
++  ) {
++
++  }
++
++  /**
++   * Implements hook_form_FORM_ID_alter().
++   *
++   * (on behalf of locale.module)
++   */
++  #[Hook('form_redirect_edit_form_alter', module: 'locale')]
++  public function localeFormRedirectEditFormAlter(array &$form, FormStateInterface $form_state): void {
++    $form['language'] = [
++      '#type' => 'select',
++      '#title' => $this->t('Language'),
++      '#options' => [
++        LanguageInterface::LANGCODE_NOT_SPECIFIED => $this->t('All languages'),
++      ] + $this->languageManager->getLanguages(),
++      '#default_value' => $form['language']['#value'],
++      '#description' => $this->t('A redirect set for a specific language will always be used when requesting this page in that language, and takes precedence over redirects set for <em>All languages</em>.'),
++    ];
++  }
++
++  /**
++   * Implements hook_form_node_form_alter().
++   */
++  #[Hook('form_node_form_alter')]
++  public function formNodeFormAlter(&$form, FormStateInterface $form_state, $form_id): void {
++    /** @var \Drupal\Core\Entity\EntityFormInterface $form_object */
++    $form_object = $form_state->getFormObject();
++    /** @var \Drupal\node\NodeInterface $node */
++    $node = $form_object->getEntity();
++    if (!$node->isNew() && $node->toUrl()->isRouted() && $this->currentUser->hasPermission('administer redirects')) {
++      $nid = $node->id();
++      // Find redirects to this node.
++      $redirects = $this->redirectRepository->findByDestinationUri([
++        "internal:/node/{$nid}",
++        "entity:node/{$nid}",
++      ]);
++      // Assemble the rows for the table.
++      $rows = [];
++      /** @var \Drupal\Core\Entity\EntityListBuilder $list_builder */
++      $list_builder = $this->entityTypeManager->getListBuilder('redirect');
++      foreach ($redirects as $redirect) {
++        $row = [];
++        $path = $redirect->getSourcePathWithQuery();
++        $row['path'] = [
++          'class' => [
++            'redirect-table__path',
++          ],
++          'data' => [
++            '#plain_text' => $path,
++          ],
++          'title' => $path,
++        ];
++        $row['operations'] = [
++          'data' => [
++            '#type' => 'operations',
++            '#links' => $list_builder->getOperations($redirect),
++          ],
++        ];
++        $rows[] = $row;
++      }
++      // Add the list to the vertical tabs section of the form.
++      $header = [
++            [
++              'class' => [
++                'redirect-table__path',
++              ],
++              'data' => $this->t('From'),
++            ],
++            [
++              'class' => [
++                'redirect-table__operations',
++              ],
++              'data' => $this->t('Operations'),
++            ],
++      ];
++      $form['url_redirects'] = [
++        '#type' => 'details',
++        '#title' => $this->t('URL redirects'),
++        '#group' => 'advanced',
++        '#open' => FALSE,
++        'table' => [
++          '#type' => 'table',
++          '#header' => $header,
++          '#rows' => $rows,
++          '#empty' => $this->t('No URL redirects available.'),
++          '#attributes' => [
++            'class' => [
++              'redirect-table',
++            ],
++          ],
++        ],
++        '#attached' => [
++          'library' => [
++            'redirect/drupal.redirect.admin',
++          ],
++        ],
++      ];
++      if (!empty($rows)) {
++        $form['url_redirects']['warning'] = [
++          '#markup' => $this->t('Note: links open in the current window.'),
++          '#prefix' => '<p>',
++          '#suffix' => '</p>',
++        ];
++      }
++      $form['url_redirects']['actions'] = [
++        '#theme' => 'links',
++        '#links' => [],
++        '#attributes' => [
++          'class' => [
++            'action-links',
++          ],
++        ],
++      ];
++      $form['url_redirects']['actions']['#links']['add'] = [
++        'title' => $this->t('Add URL redirect'),
++        'url' => Url::fromRoute('redirect.add', [
++          'redirect' => $node->toUrl()->getInternalPath(),
++          'destination' => $this->redirectDestination->get(),
++        ]),
++        'attributes' => [
++          'class' => [
++            'button',
++          ],
++          'target' => '_blank',
++        ],
++      ];
++    }
++  }
++
++}
+diff --git a/src/Hook/RedirectHelpHooks.php b/src/Hook/RedirectHelpHooks.php
+new file mode 100644
+index 0000000..b483a56
+--- /dev/null
++++ b/src/Hook/RedirectHelpHooks.php
+@@ -0,0 +1,70 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Drupal\redirect\Hook;
++
++use Drupal\Core\Extension\ModuleHandlerInterface;
++use Drupal\Core\Session\AccountInterface;
++use Drupal\Core\Url;
++use Drupal\Core\Routing\RouteMatchInterface;
++use Drupal\Core\Hook\Attribute\Hook;
++use Drupal\Core\StringTranslation\StringTranslationTrait;
++
++/**
++ * Hook implementations for redirect.
++ */
++class RedirectHelpHooks {
++  use StringTranslationTrait;
++
++  public function __construct(
++    protected ModuleHandlerInterface $moduleHandler,
++    protected AccountInterface $currentUser,
++  ) {
++
++  }
++
++  /**
++   * Implements hook_help().
++   */
++  #[Hook('help')]
++  public function help($route_name, RouteMatchInterface $route_match) {
++    $output = '';
++    switch ($route_name) {
++      case 'help.page.redirect':
++        $output = '<h3>' . $this->t('About') . '</h3>';
++        $output .= '<p>' . $this->t('The Redirect module allows users to redirect from old URLs to new URLs.   For more information, see the <a href=":online">online documentation for Redirect</a>.', [
++          ':online' => 'https://www.drupal.org/documentation/modules/path-redirect',
++        ]) . '</p>';
++        $output .= '<dl>';
++        $output .= '<h3>' . $this->t('Uses') . '</h3>';
++        $output .= '<dd>' . $this->t('Redirect is accessed from three tabs that help you manage <a href=":list">URL Redirects</a>.', [
++          ':list' => Url::fromRoute('redirect.list')->toString(),
++        ]) . '</dd>';
++        $output .= '<dt>' . $this->t('Manage URL Redirects') . '</dt>';
++        $output .= '<dd>' . $this->t('The <a href=":redirect">"URL Redirects"</a> page is used to setup and manage URL Redirects.  New redirects are created here using the <a href=":add_form">Add redirect</a> button which presents a form to simplify the creation of redirects . The URL redirects page provides a list of all redirects on the site and allows you to edit them.', [
++          ':redirect' => Url::fromRoute('redirect.list')->toString(),
++          ':add_form' => Url::fromRoute('redirect.add')->toString(),
++        ]) . '</dd>';
++        if ($this->moduleHandler->moduleExists('redirect_404')) {
++          $output .= '<dt>' . $this->t('Fix 404 pages') . '</dt>';
++          $output .= '<dd>' . $this->t('<a href=":fix_404">"Fix 404 pages"</a> lists all paths that have resulted in 404 errors and do not yet have any redirects assigned to them. This 404 (or Not Found) error message is an HTTP standard response code indicating that the client was able to communicate with a given server, but the server could not find what was requested.', [
++            ':fix_404' => Url::fromRoute('redirect_404.fix_404')->toString(),
++          ]) . '</dd>';
++        }
++        elseif (!$this->moduleHandler->moduleExists('redirect_404') && $this->currentUser->hasPermission('administer modules')) {
++          $output .= '<dt>' . $this->t('Fix 404 pages') . '</dt>';
++          $output .= '<dd>' . $this->t('404 (or Not Found) error message is an HTTP standard response code indicating that the client was able to communicate with a given server, but the server could not find what was requested. Please install the <a href=":extend">Redirect 404</a> submodule to be able to log all paths that have resulted in 404 errors.', [
++            ':extend' => Url::fromRoute('system.modules_list')->toString(),
++          ]) . '</dd>';
++        }
++        $output .= '<dt>' . $this->t('Configure Global Redirects') . '</dt>';
++        $output .= '<dd>' . $this->t('The <a href=":settings">"Settings"</a> page presents you with a number of means to adjust redirect settings.', [
++          ':settings' => Url::fromRoute('redirect.settings')->toString(),
++        ]) . '</dd>';
++        $output .= '</dl>';
++        return $output;
++    }
++  }
++
++}
+diff --git a/src/Plugin/Validation/Constraint/SourceLinkTypeConstraint.php b/src/Plugin/Validation/Constraint/SourceLinkTypeConstraint.php
+index 3668ed0..7dc029e 100644
+--- a/src/Plugin/Validation/Constraint/SourceLinkTypeConstraint.php
++++ b/src/Plugin/Validation/Constraint/SourceLinkTypeConstraint.php
+@@ -43,7 +43,7 @@ class SourceLinkTypeConstraint extends Constraint implements ConstraintValidator
+   /**
+    * {@inheritdoc}
+    */
+-  public function initialize(ExecutionContextInterface $context) {
++  public function initialize(ExecutionContextInterface $context): void {
+     $this->context = $context;
+   }
+ 
+@@ -57,7 +57,7 @@ class SourceLinkTypeConstraint extends Constraint implements ConstraintValidator
+   /**
+    * {@inheritdoc}
+    */
+-  public function validate($value, Constraint $constraint) {
++  public function validate(mixed $value, Constraint $constraint): void {
+     if (isset($value)) {
+       $url_is_valid = TRUE;
+       /** @var \Drupal\link\LinkItemInterface $link_item */
+diff --git a/src/Plugin/Validation/Constraint/UniqueHashValidator.php b/src/Plugin/Validation/Constraint/UniqueHashValidator.php
+index d1b7a45..3bb464c 100644
+--- a/src/Plugin/Validation/Constraint/UniqueHashValidator.php
++++ b/src/Plugin/Validation/Constraint/UniqueHashValidator.php
+@@ -37,7 +37,7 @@ class UniqueHashValidator extends ConstraintValidator implements ContainerInject
+   /**
+    * {@inheritdoc}
+    */
+-  public function validate($redirect, Constraint $constraint) {
++  public function validate(mixed $redirect, Constraint $constraint): void {
+     if (!$redirect instanceof Redirect) {
+       throw new \InvalidArgumentException(
+         'The "RedirectUniqueHash" constraint can only be used on redirect entities.',
+diff --git a/src/RedirectRepository.php b/src/RedirectRepository.php
+index ea43856..1be4ced 100644
+--- a/src/RedirectRepository.php
++++ b/src/RedirectRepository.php
+@@ -251,4 +251,47 @@ class RedirectRepository {
+     return $this->manager->getStorage('redirect')->loadMultiple($redirect_ids);
+   }
+ 
++  /**
++   * Delete any redirects associated with a path or any of its sub-paths.
++   *
++   * Given a source like 'node/1' this function will delete any redirects that
++   * have that specific source or any sources that match 'node/1/%'.
++   *
++   * @param string $path
++   *   An string with an internal Drupal path.
++   * @param string|null $langcode
++   *   (optional) If specified, limits deletion to redirects for the given
++   *   language. Defaults to all languages.
++   * @param bool $match_subpaths_and_redirect
++   *   (optional) Whether redirects with a destination to the given path and
++   *   sub-paths should also be deleted.
++   *
++   * @ingroup redirect_api
++   */
++  public function deleteByPath(string $path, ?string $langcode = NULL, bool $match_subpaths_and_redirect = TRUE): void {
++    $path = ltrim($path, '/');
++    $query = $this->connection->select('redirect');
++    $query->addField('redirect', 'rid');
++    $query_or = $this->connection->condition('OR');
++    $query_or->condition('redirect_source__path', $this->connection->escapeLike($path), 'LIKE');
++    if ($match_subpaths_and_redirect) {
++      $query_or->condition('redirect_source__path', $this->connection->escapeLike($path . '/') . '%', 'LIKE');
++      $query_or->condition('redirect_redirect__uri', $this->connection->escapeLike($path), 'LIKE');
++      $query_or->condition('redirect_redirect__uri', $this->connection->escapeLike($path . '/') . '%', 'LIKE');
++    }
++
++    if ($langcode) {
++      $query->condition('language', $langcode);
++    }
++
++    $query->condition($query_or);
++    $rids = $query->execute()->fetchCol();
++
++    if ($rids) {
++      foreach ($this->loadMultiple($rids) as $redirect) {
++        $redirect->delete();
++      }
++    }
++  }
++
+ }
+diff --git a/tests/modules/redirect_test/redirect_test.module b/tests/modules/redirect_test/redirect_test.module
+index 0fa8f07..0444449 100644
+--- a/tests/modules/redirect_test/redirect_test.module
++++ b/tests/modules/redirect_test/redirect_test.module
+@@ -7,16 +7,15 @@
+ 
+ declare(strict_types=1);
+ 
++use Drupal\Core\Hook\Attribute\LegacyHook;
++use Drupal\redirect_test\Hook\RedirectTestHooks;
+ use Drupal\Core\Routing\TrustedRedirectResponse;
+ use Drupal\redirect\Entity\Redirect;
+ 
+ /**
+  * Implements hook_redirect_response_alter().
+  */
++#[LegacyHook]
+ function redirect_test_redirect_response_alter(TrustedRedirectResponse $response, Redirect $redirect) {
+-  $path = 'test/redirect/2/successful';
+-  $replace = 'test/redirect/other';
+-  if ($redirect->getRedirect()['uri'] == "internal:/" . $path) {
+-    $response->setTargetUrl(str_replace($path, $replace, $redirect->getRedirectUrl()->setAbsolute()->toString()));
+-  }
++  \Drupal::service(RedirectTestHooks::class)->redirectResponseAlter($response, $redirect);
+ }
+diff --git a/tests/modules/redirect_test/redirect_test.services.yml b/tests/modules/redirect_test/redirect_test.services.yml
+new file mode 100644
+index 0000000..1ad6ac6
+--- /dev/null
++++ b/tests/modules/redirect_test/redirect_test.services.yml
+@@ -0,0 +1,5 @@
++
++services:
++  Drupal\redirect_test\Hook\RedirectTestHooks:
++    class: Drupal\redirect_test\Hook\RedirectTestHooks
++    autowire: true
+diff --git a/tests/modules/redirect_test/src/Hook/RedirectTestHooks.php b/tests/modules/redirect_test/src/Hook/RedirectTestHooks.php
+new file mode 100644
+index 0000000..45f4a4e
+--- /dev/null
++++ b/tests/modules/redirect_test/src/Hook/RedirectTestHooks.php
+@@ -0,0 +1,28 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Drupal\redirect_test\Hook;
++
++use Drupal\redirect\Entity\Redirect;
++use Drupal\Core\Routing\TrustedRedirectResponse;
++use Drupal\Core\Hook\Attribute\Hook;
++
++/**
++ * Hook implementations for redirect_test.
++ */
++class RedirectTestHooks {
++
++  /**
++   * Implements hook_redirect_response_alter().
++   */
++  #[Hook('redirect_response_alter')]
++  public function redirectResponseAlter(TrustedRedirectResponse $response, Redirect $redirect): void {
++    $path = 'test/redirect/2/successful';
++    $replace = 'test/redirect/other';
++    if ($redirect->getRedirect()['uri'] == "internal:/" . $path) {
++      $response->setTargetUrl(str_replace($path, $replace, $redirect->getRedirectUrl()->setAbsolute()->toString()));
++    }
++  }
++
++}
+diff --git a/tests/src/Functional/GlobalRedirectTest.php b/tests/src/Functional/GlobalRedirectTest.php
+index fc435f8..48985e2 100644
+--- a/tests/src/Functional/GlobalRedirectTest.php
++++ b/tests/src/Functional/GlobalRedirectTest.php
+@@ -4,6 +4,8 @@ declare(strict_types=1);
+ 
+ namespace Drupal\Tests\redirect\Functional;
+ 
++use PHPUnit\Framework\Attributes\Group;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ use Drupal\Core\Language\Language;
+ use Drupal\language\Entity\ConfigurableLanguage;
+ use Drupal\taxonomy\Entity\Term;
+@@ -16,6 +18,8 @@ use Drupal\Tests\Traits\Core\PathAliasTestTrait;
+  *
+  * @group redirect
+  */
++#[Group('redirect')]
++#[RunTestsInSeparateProcesses]
+ class GlobalRedirectTest extends BrowserTestBase {
+ 
+   use PathAliasTestTrait;
+@@ -179,7 +183,7 @@ class GlobalRedirectTest extends BrowserTestBase {
+       ->getClient()
+       ->post($this->getAbsoluteUrl('Test-node'), [
+         // Do not follow redirects. This way, we can assert that the server did
+-        // not even _try_ to redirect us
++        // not even _try_ to redirect us.
+         'allow_redirects' => FALSE,
+         'headers' => [
+           'Accept' => 'application/json',
+@@ -198,7 +202,6 @@ class GlobalRedirectTest extends BrowserTestBase {
+     // @todo Here it seems that the access check runs prior to our redirecting
+     //   check why so and enable the test.
+     //   $this->assertRedirect('admin/config/system/site-information', 'site-info');
+-
+     // Test original query string is preserved with alias normalization.
+     $this->assertRedirect('Test-node?&foo&.bar=baz', 'test-node?&foo&.bar=baz');
+ 
+diff --git a/tests/src/Functional/RedirectCacheTest.php b/tests/src/Functional/RedirectCacheTest.php
+index d6c5920..113971d 100644
+--- a/tests/src/Functional/RedirectCacheTest.php
++++ b/tests/src/Functional/RedirectCacheTest.php
+@@ -4,6 +4,8 @@ declare(strict_types=1);
+ 
+ namespace Drupal\Tests\redirect\Functional;
+ 
++use PHPUnit\Framework\Attributes\Group;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ use Drupal\Tests\BrowserTestBase;
+ 
+ /**
+@@ -11,6 +13,8 @@ use Drupal\Tests\BrowserTestBase;
+  *
+  * @group redirect
+  */
++#[Group('redirect')]
++#[RunTestsInSeparateProcesses]
+ class RedirectCacheTest extends BrowserTestBase {
+ 
+   use AssertRedirectTrait;
+diff --git a/tests/src/Functional/RedirectHooksTest.php b/tests/src/Functional/RedirectHooksTest.php
+index 94f4c07..bdbf930 100644
+--- a/tests/src/Functional/RedirectHooksTest.php
++++ b/tests/src/Functional/RedirectHooksTest.php
+@@ -4,6 +4,8 @@ declare(strict_types=1);
+ 
+ namespace Drupal\Tests\redirect\Functional;
+ 
++use PHPUnit\Framework\Attributes\Group;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ use Drupal\redirect\Entity\Redirect;
+ use Drupal\Tests\BrowserTestBase;
+ 
+@@ -14,6 +16,8 @@ use Drupal\Tests\BrowserTestBase;
+  *
+  * @group redirect
+  */
++#[Group('redirect')]
++#[RunTestsInSeparateProcesses]
+ class RedirectHooksTest extends BrowserTestBase {
+ 
+   /**
+diff --git a/tests/src/Functional/RedirectNodeFormTest.php b/tests/src/Functional/RedirectNodeFormTest.php
+index 9d719ed..1aa8279 100644
+--- a/tests/src/Functional/RedirectNodeFormTest.php
++++ b/tests/src/Functional/RedirectNodeFormTest.php
+@@ -4,6 +4,8 @@ declare(strict_types=1);
+ 
+ namespace Drupal\Tests\redirect\Functional;
+ 
++use PHPUnit\Framework\Attributes\Group;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ use Drupal\Tests\BrowserTestBase;
+ 
+ /**
+@@ -11,6 +13,8 @@ use Drupal\Tests\BrowserTestBase;
+  *
+  * @group redirect
+  */
++#[Group('redirect')]
++#[RunTestsInSeparateProcesses]
+ class RedirectNodeFormTest extends BrowserTestBase {
+ 
+   /**
+diff --git a/tests/src/Functional/RedirectRelativeUrlTest.php b/tests/src/Functional/RedirectRelativeUrlTest.php
+index 25f6f67..f5886ea 100644
+--- a/tests/src/Functional/RedirectRelativeUrlTest.php
++++ b/tests/src/Functional/RedirectRelativeUrlTest.php
+@@ -4,6 +4,8 @@ declare(strict_types=1);
+ 
+ namespace Drupal\Tests\redirect\Functional;
+ 
++use PHPUnit\Framework\Attributes\Group;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ use Drupal\Tests\BrowserTestBase;
+ 
+ /**
+@@ -11,6 +13,8 @@ use Drupal\Tests\BrowserTestBase;
+  *
+  * @group redirect
+  */
++#[Group('redirect')]
++#[RunTestsInSeparateProcesses]
+ class RedirectRelativeUrlTest extends BrowserTestBase {
+ 
+   use AssertRedirectTrait;
+diff --git a/tests/src/Functional/RedirectUILanguageTest.php b/tests/src/Functional/RedirectUILanguageTest.php
+index 8493462..f8dad8c 100644
+--- a/tests/src/Functional/RedirectUILanguageTest.php
++++ b/tests/src/Functional/RedirectUILanguageTest.php
+@@ -4,6 +4,8 @@ declare(strict_types=1);
+ 
+ namespace Drupal\Tests\redirect\Functional;
+ 
++use PHPUnit\Framework\Attributes\Group;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ use Drupal\language\Entity\ConfigurableLanguage;
+ 
+ /**
+@@ -14,6 +16,8 @@ use Drupal\language\Entity\ConfigurableLanguage;
+  *
+  * @group redirect
+  */
++#[Group('redirect')]
++#[RunTestsInSeparateProcesses]
+ class RedirectUILanguageTest extends RedirectUITest {
+ 
+   /**
+diff --git a/tests/src/Functional/RedirectUITest.php b/tests/src/Functional/RedirectUITest.php
+index 08f80c7..5edd516 100644
+--- a/tests/src/Functional/RedirectUITest.php
++++ b/tests/src/Functional/RedirectUITest.php
+@@ -4,6 +4,10 @@ declare(strict_types=1);
+ 
+ namespace Drupal\Tests\redirect\Functional;
+ 
++use PHPUnit\Framework\Attributes\Group;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
++use Drupal\Component\Utility\DeprecationHelper;
++use Drupal\filter\FilterFormatRepositoryInterface;
+ use Drupal\Core\Language\Language;
+ use Drupal\Core\Logger\RfcLogLevel;
+ use Drupal\Core\Url;
+@@ -16,6 +20,8 @@ use Drupal\Tests\BrowserTestBase;
+  *
+  * @group redirect
+  */
++#[Group('redirect')]
++#[RunTestsInSeparateProcesses]
+ class RedirectUITest extends BrowserTestBase {
+ 
+   use AssertRedirectTrait;
+@@ -259,7 +265,8 @@ class RedirectUITest extends BrowserTestBase {
+    * Returns a new term with random properties in vocabulary $vid.
+    */
+   public function createTerm($vocabulary) {
+-    $filter_formats = filter_formats();
++    // @phpstan-ignore-next-line
++    $filter_formats = DeprecationHelper::backwardsCompatibleCall(\Drupal::VERSION, '11.4.0', fn() => \Drupal::service(FilterFormatRepositoryInterface::class)->getAllFormats(), fn() => filter_formats());
+     $format = array_pop($filter_formats);
+     $term = Term::create([
+       'name' => $this->randomMachineName(),
+diff --git a/tests/src/FunctionalJavascript/RedirectJavascriptTest.php b/tests/src/FunctionalJavascript/RedirectJavascriptTest.php
+index 9ecfdad..9ab11f2 100644
+--- a/tests/src/FunctionalJavascript/RedirectJavascriptTest.php
++++ b/tests/src/FunctionalJavascript/RedirectJavascriptTest.php
+@@ -4,6 +4,8 @@ declare(strict_types=1);
+ 
+ namespace Drupal\Tests\redirect\FunctionalJavascript;
+ 
++use PHPUnit\Framework\Attributes\Group;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ use Drupal\Core\Url;
+ use Drupal\FunctionalJavascriptTests\WebDriverTestBase;
+ 
+@@ -12,6 +14,8 @@ use Drupal\FunctionalJavascriptTests\WebDriverTestBase;
+  *
+  * @group redirect
+  */
++#[Group('redirect')]
++#[RunTestsInSeparateProcesses]
+ class RedirectJavascriptTest extends WebDriverTestBase {
+ 
+   /**
+diff --git a/tests/src/FunctionalJavascript/RedirectPerformanceTest.php b/tests/src/FunctionalJavascript/RedirectPerformanceTest.php
+index 0fd5b11..1c1960c 100644
+--- a/tests/src/FunctionalJavascript/RedirectPerformanceTest.php
++++ b/tests/src/FunctionalJavascript/RedirectPerformanceTest.php
+@@ -4,6 +4,8 @@ declare(strict_types=1);
+ 
+ namespace Drupal\Tests\redirect\FunctionalJavascript;
+ 
++use PHPUnit\Framework\Attributes\Group;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ use Drupal\FunctionalJavascriptTests\PerformanceTestBase;
+ use Drupal\user\UserInterface;
+ 
+@@ -12,6 +14,8 @@ use Drupal\user\UserInterface;
+  *
+  * @group redirect
+  */
++#[Group('redirect')]
++#[RunTestsInSeparateProcesses]
+ class RedirectPerformanceTest extends PerformanceTestBase {
+ 
+   /**
+@@ -84,9 +88,16 @@ class RedirectPerformanceTest extends PerformanceTestBase {
+     });
+ 
+     $redirect_queries = array_values(array_filter($performance_data->getQueries(), fn ($query) => str_contains($query, 'redirect')));
+-    $expected_queries = [
+-      'SELECT COUNT(*) AS "expression" FROM (SELECT 1 AS "expression" FROM "redirect" "base_table" INNER JOIN "redirect" "redirect" ON "redirect"."rid" = "base_table"."rid" WHERE ("redirect"."redirect_source__path" LIKE "node/%" ESCAPE \'\\\\\') AND ("redirect"."enabled" = 1) LIMIT 1 OFFSET 0) "subquery"',
+-    ];
++    if (version_compare(\Drupal::VERSION, '11.3.99', '>')) {
++      $expected_queries = [
++        'SELECT COUNT(*) AS "expression" FROM (SELECT 1 AS "expression" FROM "redirect" "base_table" WHERE ("base_table"."redirect_source__path" LIKE "node/%" ESCAPE \'\\\\\') AND ("base_table"."enabled" = 1) LIMIT 1 OFFSET 0) "subquery"',
++      ];
++    }
++    else {
++      $expected_queries = [
++        'SELECT COUNT(*) AS "expression" FROM (SELECT 1 AS "expression" FROM "redirect" "base_table" INNER JOIN "redirect" "redirect" ON "redirect"."rid" = "base_table"."rid" WHERE ("redirect"."redirect_source__path" LIKE "node/%" ESCAPE \'\\\\\') AND ("redirect"."enabled" = 1) LIMIT 1 OFFSET 0) "subquery"',
++      ];
++    }
+     $this->assertSame($expected_queries, $redirect_queries);
+ 
+     // Access the second node, no redirect query should run since the prefix
+@@ -106,9 +117,16 @@ class RedirectPerformanceTest extends PerformanceTestBase {
+     });
+ 
+     $redirect_queries = array_values(array_filter($performance_data->getQueries(), fn ($query) => str_contains($query, 'redirect')));
+-    $expected_queries = [
+-      'SELECT COUNT(*) AS "expression" FROM (SELECT 1 AS "expression" FROM "redirect" "base_table" INNER JOIN "redirect" "redirect" ON "redirect"."rid" = "base_table"."rid" WHERE ("redirect"."redirect_source__path" LIKE "different/%" ESCAPE \'\\\\\') AND ("redirect"."enabled" = 1) LIMIT 1 OFFSET 0) "subquery"',
+-    ];
++    if (version_compare(\Drupal::VERSION, '11.3.99', '>')) {
++      $expected_queries = [
++        'SELECT COUNT(*) AS "expression" FROM (SELECT 1 AS "expression" FROM "redirect" "base_table" WHERE ("base_table"."redirect_source__path" LIKE "different/%" ESCAPE \'\\\\\') AND ("base_table"."enabled" = 1) LIMIT 1 OFFSET 0) "subquery"',
++      ];
++    }
++    else {
++      $expected_queries = [
++        'SELECT COUNT(*) AS "expression" FROM (SELECT 1 AS "expression" FROM "redirect" "base_table" INNER JOIN "redirect" "redirect" ON "redirect"."rid" = "base_table"."rid" WHERE ("redirect"."redirect_source__path" LIKE "different/%" ESCAPE \'\\\\\') AND ("redirect"."enabled" = 1) LIMIT 1 OFFSET 0) "subquery"',
++      ];
++    }
+     $this->assertSame($expected_queries, $redirect_queries);
+ 
+     // Access another non-existing path with a different case, should
+diff --git a/tests/src/Kernel/Migrate/d6/PathRedirectTest.php b/tests/src/Kernel/Migrate/d6/PathRedirectTest.php
+deleted file mode 100644
+index 9220e2a..0000000
+--- a/tests/src/Kernel/Migrate/d6/PathRedirectTest.php
++++ /dev/null
+@@ -1,52 +0,0 @@
+-<?php
+-
+-declare(strict_types=1);
+-
+-namespace Drupal\Tests\redirect\Kernel\Migrate\d6;
+-
+-use Drupal\redirect\Entity\Redirect;
+-use Drupal\Tests\migrate_drupal\Kernel\MigrateDrupalTestBase;
+-
+-/**
+- * Tests the d6_path_redirect source plugin.
+- *
+- * @group redirect
+- */
+-class PathRedirectTest extends MigrateDrupalTestBase {
+-
+-  /**
+-   * {@inheritdoc}
+-   */
+-  protected static $modules = ['redirect', 'link', 'path_alias'];
+-
+-  /**
+-   * {@inheritdoc}
+-   */
+-  protected function setUp(): void {
+-    parent::setUp();
+-    $this->installEntitySchema('redirect');
+-    $this->installEntitySchema('path_alias');
+-    $this->loadFixture(__DIR__ . '/../../../../../tests/fixtures/drupal6.php');
+-
+-    $this->executeMigrations(['d6_path_redirect']);
+-  }
+-
+-  /**
+-   * Tests the Drupal 6 path redirect to Drupal 8 migration.
+-   */
+-  public function testPathRedirect() {
+-
+-    /** @var \Drupal\redirect\Entity\Redirect $redirect */
+-    $redirect = Redirect::load(5);
+-    $this->assertSame($this->getMigration('d6_path_redirect')
+-      ->getIdMap()
+-      ->lookupDestinationIds([5]), [[$redirect->id()]]);
+-    $this->assertSame("/test/source/url", $redirect->getSourceUrl());
+-    $this->assertSame("base:test/redirect/url", $redirect->getRedirectUrl()->toUriString());
+-
+-    $redirect = Redirect::load(7);
+-    $this->assertSame("/test/source/url2", $redirect->getSourceUrl());
+-    $this->assertSame("http://test/external/redirect/url?foo=bar&biz=buz", $redirect->getRedirectUrl()->toUriString());
+-  }
+-
+-}
+diff --git a/tests/src/Kernel/Migrate/d7/PathRedirectSourceTest.php b/tests/src/Kernel/Migrate/d7/PathRedirectSourceTest.php
+deleted file mode 100644
+index eee1109..0000000
+--- a/tests/src/Kernel/Migrate/d7/PathRedirectSourceTest.php
++++ /dev/null
+@@ -1,56 +0,0 @@
+-<?php
+-
+-declare(strict_types=1);
+-
+-namespace Drupal\Tests\redirect\Kernel\Migrate\d7;
+-
+-use Drupal\Tests\migrate\Kernel\MigrateSqlSourceTestBase;
+-
+-/**
+- * Tests D7 redirect source plugin.
+- *
+- * @group redirect
+- * @covers Drupal\redirect\Plugin\migrate\source\d7\PathRedirect
+- */
+-class PathRedirectSourceTest extends MigrateSqlSourceTestBase {
+-
+-  /**
+-   * {@inheritdoc}
+-   */
+-  protected static $modules = ['redirect', 'link', 'migrate_drupal', 'path_alias'];
+-
+-  /**
+-   * {@inheritdoc}
+-   */
+-  public static function providerSource() {
+-    $tests = [];
+-    $tests[0]['source_data']['variable'] = [
+-      [
+-        'name' => 'redirect_default_status_code',
+-        'value' => 's:3:"307";',
+-      ],
+-    ];
+-
+-    $tests[0]['source_data']['redirect'] = [
+-      [
+-        'rid' => 5,
+-        'hash' => 'MwmDbnA65ag646gtEdLqmAqTbF0qQerse63RkQmJK_Y',
+-        'type' => 'redirect',
+-        'uid' => 5,
+-        'source' => 'test/source/url',
+-        'source_options' => '',
+-        'redirect' => 'test/redirect/url',
+-        'redirect_options' => '',
+-        'language' => 'und',
+-        'status_code' => 301,
+-        'count' => 2518,
+-        'access' => 1449497138,
+-      ],
+-    ];
+-    // The expected results are identical to the source data.
+-    $tests[0]['expected_data'] = $tests[0]['source_data']['redirect'];
+-
+-    return $tests;
+-  }
+-
+-}
+diff --git a/tests/src/Kernel/Migrate/d7/PathRedirectTest.php b/tests/src/Kernel/Migrate/d7/PathRedirectTest.php
+deleted file mode 100644
+index 58cd9ea..0000000
+--- a/tests/src/Kernel/Migrate/d7/PathRedirectTest.php
++++ /dev/null
+@@ -1,32 +0,0 @@
+-<?php
+-
+-declare(strict_types=1);
+-
+-namespace Drupal\Tests\redirect\Kernel\Migrate\d7;
+-
+-/**
+- * Tests the d7_path_redirect source plugin.
+- *
+- * @group redirect
+- */
+-class PathRedirectTest extends PathRedirectTestBase {
+-
+-  /**
+-   * {@inheritdoc}
+-   */
+-  protected function setUp(): void {
+-    parent::setUp();
+-    $this->installEntitySchema('redirect');
+-    $this->loadFixture(__DIR__ . '/../../../../fixtures/drupal7.php');
+-    $this->executeMigration('d7_path_redirect');
+-  }
+-
+-  /**
+-   * Tests the Drupal 7 path redirect to Drupal 8 migration.
+-   */
+-  public function testPathRedirect() {
+-    $this->assertEntity(5, '/test/source/url', 'base:test/redirect/url', '301');
+-    $this->assertEntity(7, '/test/source/url2', 'http://test/external/redirect/url?foo=bar&biz=buz#fragment-1', '307');
+-  }
+-
+-}
+diff --git a/tests/src/Kernel/Migrate/d7/PathRedirectTestBase.php b/tests/src/Kernel/Migrate/d7/PathRedirectTestBase.php
+deleted file mode 100644
+index 7894346..0000000
+--- a/tests/src/Kernel/Migrate/d7/PathRedirectTestBase.php
++++ /dev/null
+@@ -1,54 +0,0 @@
+-<?php
+-
+-declare(strict_types=1);
+-
+-namespace Drupal\Tests\redirect\Kernel\Migrate\d7;
+-
+-use Drupal\redirect\Entity\Redirect;
+-use Drupal\Tests\migrate_drupal\Kernel\MigrateDrupalTestBase;
+-
+-/**
+- * Base for d7_path_redirect source plugin tests.
+- *
+- * @group redirect
+- */
+-abstract class PathRedirectTestBase extends MigrateDrupalTestBase {
+-
+-  /**
+-   * {@inheritdoc}
+-   */
+-  protected static $modules = ['redirect', 'link', 'path_alias'];
+-
+-  /**
+-   * {@inheritdoc}
+-   */
+-  protected function setUp(): void {
+-    parent::setUp();
+-    $this->installEntitySchema('path_alias');
+-  }
+-
+-  /**
+-   * Asserts various aspects of a redirect entity.
+-   *
+-   * @param int $id
+-   *   The entity ID in the form ENTITY_TYPE.BUNDLE.FIELD_NAME.
+-   * @param string $source_url
+-   *   The expected source url.
+-   * @param string $redirect_url
+-   *   The expected redirect url.
+-   * @param string $status_code
+-   *   The expected status code.
+-   */
+-  protected function assertEntity($id, $source_url, $redirect_url, $status_code) {
+-    /** @var \Drupal\redirect\Entity\Redirect $redirect */
+-    $redirect = Redirect::load($id);
+-    $this->assertSame($this->getMigration('d7_path_redirect')
+-      ->getIdMap()
+-      ->lookupDestinationIds([$id]), [[$redirect->id()]]);
+-    $this->assertSame($source_url, $redirect->getSourceUrl());
+-    $this->assertSame($redirect_url, $redirect->getRedirectUrl()
+-      ->toUriString());
+-    $this->assertSame($status_code, $redirect->getStatusCode());
+-  }
+-
+-}
+diff --git a/tests/src/Kernel/Migrate/d7/PathRedirectWithoutDefaultTest.php b/tests/src/Kernel/Migrate/d7/PathRedirectWithoutDefaultTest.php
+deleted file mode 100644
+index dcb1a5c..0000000
+--- a/tests/src/Kernel/Migrate/d7/PathRedirectWithoutDefaultTest.php
++++ /dev/null
+@@ -1,32 +0,0 @@
+-<?php
+-
+-declare(strict_types=1);
+-
+-namespace Drupal\Tests\redirect\Kernel\Migrate\d7;
+-
+-/**
+- * Tests the d7_path_redirect source plugin, without d7 default status code.
+- *
+- * @group redirect
+- */
+-class PathRedirectWithoutDefaultTest extends PathRedirectTestBase {
+-
+-  /**
+-   * {@inheritdoc}
+-   */
+-  protected function setUp(): void {
+-    parent::setUp();
+-    $this->installEntitySchema('redirect');
+-    $this->loadFixture(__DIR__ . '/../../../../fixtures/drupal7-no-default.php');
+-    $this->executeMigration('d7_path_redirect');
+-  }
+-
+-  /**
+-   * Tests the Drupal 7 path redirect to Drupal 8 migration.
+-   */
+-  public function testPathRedirect() {
+-    $this->assertEntity(5, '/test/source/url', 'base:test/redirect/url', '301');
+-    $this->assertEntity(7, '/test/source/url2', 'http://test/external/redirect/url?foo=bar&biz=buz#fragment-1', '301');
+-  }
+-
+-}
+diff --git a/tests/src/Kernel/RedirectAPITest.php b/tests/src/Kernel/RedirectAPITest.php
+index 9d1fa4e..51108b4 100644
+--- a/tests/src/Kernel/RedirectAPITest.php
++++ b/tests/src/Kernel/RedirectAPITest.php
+@@ -4,6 +4,8 @@ declare(strict_types=1);
+ 
+ namespace Drupal\Tests\redirect\Kernel;
+ 
++use PHPUnit\Framework\Attributes\Group;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ use Drupal\language\Entity\ConfigurableLanguage;
+ use Drupal\redirect\Entity\Redirect;
+ use Drupal\Core\Language\Language;
+@@ -15,6 +17,8 @@ use Drupal\KernelTests\KernelTestBase;
+  *
+  * @group redirect
+  */
++#[Group('redirect')]
++#[RunTestsInSeparateProcesses]
+ class RedirectAPITest extends KernelTestBase {
+ 
+   /**
+@@ -252,7 +256,7 @@ class RedirectAPITest extends KernelTestBase {
+     ];
+     foreach ($test_cases as $test_case) {
+       $output = $test_case['input'];
+-      redirect_sort_recursive($output, $test_case['callback']);
++      Redirect::sortRecursive($output, $test_case['callback']);
+       $this->assertSame($test_case['expected'], $output);
+     }
+   }
+diff --git a/tests/src/Unit/RedirectCheckerTest.php b/tests/src/Unit/RedirectCheckerTest.php
+index 06a9653..b682fec 100644
+--- a/tests/src/Unit/RedirectCheckerTest.php
++++ b/tests/src/Unit/RedirectCheckerTest.php
+@@ -4,6 +4,7 @@ declare(strict_types=1);
+ 
+ namespace Drupal\Tests\redirect\Unit;
+ 
++use PHPUnit\Framework\Attributes\Group;
+ use Drupal\redirect\RedirectChecker;
+ use Drupal\Tests\UnitTestCase;
+ use Symfony\Component\HttpFoundation\InputBag;
+@@ -14,6 +15,7 @@ use Symfony\Component\Routing\Route;
+  *
+  * @group redirect
+  */
++#[Group('redirect')]
+ class RedirectCheckerTest extends UnitTestCase {
+ 
+   /**
+@@ -24,20 +26,20 @@ class RedirectCheckerTest extends UnitTestCase {
+     $config = ['redirect.settings' => ['ignore_admin_path' => FALSE, 'access_check' => TRUE]];
+ 
+     $state = $this->createMock('Drupal\Core\State\StateInterface');
+-    $state->expects($this->any())
++    $state->expects($this->atLeastOnce())
+       ->method('get')
+       ->with('system.maintenance_mode')
+       ->willReturn(FALSE);
+-    $access = $this->createMock('Drupal\Core\Access\AccessManager');
+-    $account = $this->createMock('Drupal\Core\Session\AccountInterface');
+-    $route_provider = $this->createMock('Drupal\Core\Routing\RouteProviderInterface');
++    $access = $this->createStub('Drupal\Core\Access\AccessManager');
++    $account = $this->createStub('Drupal\Core\Session\AccountInterface');
++    $route_provider = $this->createStub('Drupal\Core\Routing\RouteProviderInterface');
+ 
+     $route = new Route('/example');
+-    $route_provider->expects($this->any())
++    $route_provider
+       ->method('getRouteByName')
+       ->willReturn($route);
+ 
+-    $access->expects($this->any())
++    $access
+       ->method('checkNamedRoute')
+       ->willReturnMap([
+         ['denied_route', [], $account, FALSE, FALSE],
+diff --git a/tests/src/Unit/RedirectRequestSubscriberTest.php b/tests/src/Unit/RedirectRequestSubscriberTest.php
+index 263e82e..06e8f4e 100644
+--- a/tests/src/Unit/RedirectRequestSubscriberTest.php
++++ b/tests/src/Unit/RedirectRequestSubscriberTest.php
+@@ -4,6 +4,8 @@ declare(strict_types=1);
+ 
+ namespace Drupal\Tests\redirect\Unit;
+ 
++use PHPUnit\Framework\Attributes\Group;
++use PHPUnit\Framework\Attributes\DataProvider;
+ use Drupal\Core\Entity\EntityTypeManagerInterface;
+ use Drupal\Core\Extension\ModuleHandlerInterface;
+ use Drupal\Core\Language\Language;
+@@ -24,12 +26,14 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
+  *
+  * @coversDefaultClass \Drupal\redirect\EventSubscriber\RedirectRequestSubscriber
+  */
++#[Group('redirect')]
+ class RedirectRequestSubscriberTest extends UnitTestCase {
+ 
+   /**
+    * @covers ::onKernelRequestCheckRedirect
+-   * @dataProvider getRedirectData
++   * @dataProvider getRedirectDataWithQuery
+    */
++  #[DataProvider('getRedirectDataWithQuery')]
+   public function testRedirectLogicWithQueryRetaining($request_uri, $request_query, $redirect_uri, $redirect_query) {
+ 
+     // The expected final query. This query must contain values defined
+@@ -69,6 +73,7 @@ class RedirectRequestSubscriberTest extends UnitTestCase {
+    * @covers ::onKernelRequestCheckRedirect
+    * @dataProvider getRedirectData
+    */
++  #[DataProvider('getRedirectData')]
+   public function testRedirectLogicWithoutQueryRetaining($request_uri, $request_query, $redirect_uri) {
+ 
+     $url = $this->createMock('Drupal\Core\Url');
+@@ -100,7 +105,7 @@ class RedirectRequestSubscriberTest extends UnitTestCase {
+   /**
+    * Data provider for both tests.
+    */
+-  public static function getRedirectData() {
++  public static function getRedirectDataWithQuery() {
+     return [
+       ['non-existing', ['key' => 'val'], '/test-path', ['dummy' => 'value']],
+       ['non-existing/', ['key' => 'val'], '/test-path', ['dummy' => 'value']],
+@@ -108,6 +113,17 @@ class RedirectRequestSubscriberTest extends UnitTestCase {
+     ];
+   }
+ 
++  /**
++   * Data provider for both tests.
++   */
++  public static function getRedirectData() {
++    return [
++      ['non-existing', ['key' => 'val'], '/test-path'],
++      ['non-existing/', ['key' => 'val'], '/test-path'],
++      ['system/files/file.txt', [], '/test-path'],
++    ];
++  }
++
+   /**
+    * Instantiates the subscriber and runs onKernelRequestCheckRedirect()
+    *
+@@ -128,15 +144,15 @@ class RedirectRequestSubscriberTest extends UnitTestCase {
+     $event = $this->getGetRequestEventStub($request_uri, http_build_query($request_query));
+     $request = $event->getRequest();
+ 
+-    $checker = $this->createMock('Drupal\redirect\RedirectChecker');
+-    $checker->expects($this->any())
++    $checker = $this->createStub('Drupal\redirect\RedirectChecker');
++    $checker
+       ->method('canRedirect')
+       ->willReturn(TRUE);
+ 
+-    $context = $this->createMock('Symfony\Component\Routing\RequestContext');
++    $context = $this->createStub('Symfony\Component\Routing\RequestContext');
+ 
+     $inbound_path_processor = $this->createMock('Drupal\Core\PathProcessor\InboundPathProcessorInterface');
+-    $inbound_path_processor->expects($this->any())
++    $inbound_path_processor
+       ->method('processInbound')
+       ->with($request->getPathInfo(), $request)
+       ->willReturnCallback(function ($path, Request $request) {
+@@ -151,9 +167,9 @@ class RedirectRequestSubscriberTest extends UnitTestCase {
+         return $path;
+       });
+ 
+-    $alias_manager = $this->createMock(AliasManagerInterface::class);
+-    $module_handler = $this->createMock(ModuleHandlerInterface::class);
+-    $entity_type_manager = $this->createMock(EntityTypeManagerInterface::class);
++    $alias_manager = $this->createStub(AliasManagerInterface::class);
++    $module_handler = $this->createStub(ModuleHandlerInterface::class);
++    $entity_type_manager = $this->createStub(EntityTypeManagerInterface::class);
+ 
+     $subscriber = new RedirectRequestSubscriber(
+       $this->getRedirectRepositoryStub('findMatchingRedirect', $redirect),
+@@ -184,10 +200,10 @@ class RedirectRequestSubscriberTest extends UnitTestCase {
+    *   The redirect repository.
+    */
+   protected function getRedirectRepositoryStub($method, $redirect) {
+-    $repository = $this->createMock('Drupal\redirect\RedirectRepository');
++    $repository = $this->createStub('Drupal\redirect\RedirectRepository');
+ 
+     if ($method === 'findMatchingRedirect') {
+-      $repository->expects($this->any())
++      $repository
+         ->method($method)
+         ->willReturnCallback(function ($source_path) use ($redirect) {
+           // No redirect with source path 'system/files' exists. The stored
+@@ -196,7 +212,7 @@ class RedirectRequestSubscriberTest extends UnitTestCase {
+         });
+     }
+     else {
+-      $repository->expects($this->any())
++      $repository
+         ->method($method)
+         ->willReturn($redirect);
+     }
+@@ -240,7 +256,7 @@ class RedirectRequestSubscriberTest extends UnitTestCase {
+    *   The post response event object.
+    */
+   protected function getPostResponseEvent($headers = []) {
+-    $http_kernel = $this->createMock('\Symfony\Component\HttpKernel\HttpKernelInterface');
++    $http_kernel = $this->createStub('\Symfony\Component\HttpKernel\HttpKernelInterface');
+     $request = $this->createMock('Symfony\Component\HttpFoundation\Request');
+ 
+     $response = new Response('', 301, $headers);
+@@ -262,7 +278,7 @@ class RedirectRequestSubscriberTest extends UnitTestCase {
+   protected function getGetRequestEventStub($path_info, $query_string) {
+     $request = Request::create($path_info . '?' . $query_string, 'GET', [], [], [], ['SCRIPT_NAME' => 'index.php']);
+ 
+-    $http_kernel = $this->createMock('\Symfony\Component\HttpKernel\HttpKernelInterface');
++    $http_kernel = $this->createStub('\Symfony\Component\HttpKernel\HttpKernelInterface');
+     return new RequestEvent($http_kernel, $request, HttpKernelInterface::MAIN_REQUEST);
+   }
+ 
+@@ -273,8 +289,8 @@ class RedirectRequestSubscriberTest extends UnitTestCase {
+    *   The language manager mock object.
+    */
+   protected function getLanguageManagerStub() {
+-    $language_manager = $this->createMock('Drupal\language\ConfigurableLanguageManagerInterface');
+-    $language_manager->expects($this->any())
++    $language_manager = $this->createStub('Drupal\language\ConfigurableLanguageManagerInterface');
++    $language_manager
+       ->method('getCurrentLanguage')
+       ->willReturn(new Language(['id' => 'en']));
+ 
+diff --git a/tests/src/Unit/RedirectSourceWidgetTest.php b/tests/src/Unit/RedirectSourceWidgetTest.php
+index 301aa53..d26f279 100644
+--- a/tests/src/Unit/RedirectSourceWidgetTest.php
++++ b/tests/src/Unit/RedirectSourceWidgetTest.php
+@@ -4,6 +4,7 @@ declare(strict_types=1);
+ 
+ namespace Drupal\Tests\redirect\Unit;
+ 
++use PHPUnit\Framework\Attributes\Group;
+ use Drupal\Core\Field\FieldDefinitionInterface;
+ use Drupal\redirect\Plugin\Field\FieldWidget\RedirectSourceWidget;
+ use Drupal\Tests\UnitTestCase;
+@@ -13,6 +14,7 @@ use Drupal\Tests\UnitTestCase;
+  *
+  * @group redirect
+  */
++#[Group('redirect')]
+ class RedirectSourceWidgetTest extends UnitTestCase {
+ 
+   /**
+@@ -28,7 +30,7 @@ class RedirectSourceWidgetTest extends UnitTestCase {
+    * Tests the isApplicable method for redirect entities.
+    */
+   public function testIsApplicableForRedirectEntity(): void {
+-    $field_definition = $this->createMock(FieldDefinitionInterface::class);
++    $field_definition = $this->createStub(FieldDefinitionInterface::class);
+     $field_definition->method('getTargetEntityTypeId')->willReturn('redirect');
+ 
+     $this->assertTrue(RedirectSourceWidget::isApplicable($field_definition));
+@@ -38,7 +40,7 @@ class RedirectSourceWidgetTest extends UnitTestCase {
+    * Tests the isApplicable method for non-redirect entities.
+    */
+   public function testIsApplicableForNonRedirectEntity(): void {
+-    $field_definition = $this->createMock(FieldDefinitionInterface::class);
++    $field_definition = $this->createStub(FieldDefinitionInterface::class);
+     $field_definition->method('getTargetEntityTypeId')->willReturn('node');
+ 
+     $this->assertFalse(RedirectSourceWidget::isApplicable($field_definition));
+diff --git a/tests/src/Unit/RouteNormalizerRequestSubscriberTest.php b/tests/src/Unit/RouteNormalizerRequestSubscriberTest.php
+index fc053aa..f90e97d 100644
+--- a/tests/src/Unit/RouteNormalizerRequestSubscriberTest.php
++++ b/tests/src/Unit/RouteNormalizerRequestSubscriberTest.php
+@@ -4,6 +4,8 @@ declare(strict_types=1);
+ 
+ namespace Drupal\Tests\redirect\Unit;
+ 
++use PHPUnit\Framework\Attributes\Group;
++use PHPUnit\Framework\Attributes\DataProvider;
+ use Drupal\Core\Path\CurrentPathStack;
+ use Drupal\path_alias\AliasManager;
+ use Drupal\Tests\UnitTestCase;
+@@ -21,6 +23,7 @@ use Drupal\Core\DependencyInjection\ContainerBuilder;
+  *
+  * @coversDefaultClass \Drupal\redirect\EventSubscriber\RouteNormalizerRequestSubscriber
+  */
++#[Group('redirect')]
+ class RouteNormalizerRequestSubscriberTest extends UnitTestCase {
+ 
+   /**
+@@ -29,10 +32,8 @@ class RouteNormalizerRequestSubscriberTest extends UnitTestCase {
+   protected function setUp(): void {
+     parent::setUp();
+ 
+-    $kill_switch = $this->createMock('\Drupal\Core\PageCache\ResponsePolicy\KillSwitch');
+-    $kill_switch->expects($this->any())
+-      ->method('trigger')
+-      ->withAnyParameters()
++    $kill_switch = $this->createStub('\Drupal\Core\PageCache\ResponsePolicy\KillSwitch');
++    $kill_switch->method('trigger')
+       ->willReturn(NULL);
+     $container = new ContainerBuilder();
+     $container->set('page_cache_kill_switch', $kill_switch);
+@@ -85,6 +86,7 @@ class RouteNormalizerRequestSubscriberTest extends UnitTestCase {
+    * @covers ::onKernelRequestRedirect
+    * @dataProvider getTestUrls
+    */
++  #[DataProvider('getTestUrls')]
+   public function testOnKernelRequestRedirect($request_uri, $request_query, $expected, $expect_normalization) {
+     $event = $this->getGetRequestEventStub($request_uri, http_build_query($request_query));
+     $subscriber = $this->getSubscriber($request_uri);
+@@ -124,13 +126,15 @@ class RouteNormalizerRequestSubscriberTest extends UnitTestCase {
+    */
+   protected function getSubscriber($request_uri, $enabled = TRUE, $call_expected = TRUE) {
+ 
++    $cache_call_expected = $call_expected && $enabled && version_compare(\Drupal::VERSION, '11.2.99', '<');
++
+     $alias_manager = $this->createMock(AliasManager::class);
+-    $alias_manager->expects($this->any())
++    $alias_manager->expects($cache_call_expected ? $this->once() : $this->never())
+       ->method('setCacheKey')
+       ->with('/current-path');
+ 
+     $current_path = $this->createMock(CurrentPathStack::class);
+-    $current_path->expects($this->any())
++    $current_path->expects($cache_call_expected ? $this->once() : $this->never())
+       ->method('getPath')
+       ->willReturn('/current-path');
+ 
+@@ -238,7 +242,7 @@ class RouteNormalizerRequestSubscriberTest extends UnitTestCase {
+       $request->attributes->add(['_disable_route_normalizer' => TRUE]);
+     }
+ 
+-    $http_kernel = $this->createMock('\Symfony\Component\HttpKernel\HttpKernelInterface');
++    $http_kernel = $this->createStub('\Symfony\Component\HttpKernel\HttpKernelInterface');
+     return new RequestEvent($http_kernel, $request, $request_type);
+   }
+ 

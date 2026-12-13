@@ -534,14 +534,14 @@ final class SiteGraphTest extends KernelTestBase {
   }
 
   /**
-   * Tests that the text of a page links to files on disk, in the value and in the summary.
+   * Tests that the text of a page links to files on disk.
    *
    * Each linked file is a file node with an edge from the page. The node is `present` when the file is on disk, and
    * without `present` when the file is not. A link elsewhere is no file. The entity source alone has the linked files,
    * with no linked file `present`.
    */
   public function testTextLinks(): void {
-    FieldStorageConfig::create(['entity_type' => 'node', 'field_name' => 'body', 'type' => 'text_with_summary'])->save();
+    FieldStorageConfig::create(['entity_type' => 'node', 'field_name' => 'body', 'type' => 'text_long'])->save();
     FieldConfig::create(['entity_type' => 'node', 'bundle' => 'page', 'field_name' => 'body', 'label' => 'Body'])->save();
     mkdir('public://2026');
     file_put_contents('public://2026/hero.jpg', 'hero');
@@ -556,12 +556,12 @@ final class SiteGraphTest extends KernelTestBase {
       'title' => 'Linked',
       'body' => [
         'value' => \sprintf(
-          '<img src="%s" alt=""><a href="%s">Contract</a><a href="%s">Gone</a><a href="https://elsewhere.example/sites/default/files/x.jpg">Elsewhere</a><a href="/node/1">A page</a>',
+          '<img src="%s" alt=""><a href="%s">Contract</a><a href="%s">Gone</a><a href="https://elsewhere.example/sites/default/files/x.jpg">Elsewhere</a><a href="/node/1">A page</a><img src="%s" alt="">',
           $generator->generateString('public://2026/hero.jpg'),
           $generator->generateAbsoluteString('private://contracts/signed.pdf'),
           $generator->generateString('public://gone.pdf'),
+          $generator->generateString('public://teaser.jpg'),
         ),
-        'summary' => \sprintf('<img src="%s" alt="">', $generator->generateString('public://teaser.jpg')),
         'format' => 'full_html',
       ],
     ]);

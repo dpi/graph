@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\graph\Controller;
 
 use Dpi\Graph\Bridge\Drupal as Bridge;
+use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Component\Utility\Html;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -37,10 +38,16 @@ final class GraphStatusController implements ContainerInjectionInterface {
    */
   public const EVERY = '5s';
 
+  /**
+   * How long a pulse of a status indicator takes, in milliseconds, as in graph-status-indicator.css.
+   */
+  private const PULSE = 2000;
+
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly GraphConnections $connections,
     private readonly Bridge\Health\ConnectionChecker $checker,
+    private readonly TimeInterface $time,
   ) {
   }
 
@@ -60,7 +67,7 @@ final class GraphStatusController implements ContainerInjectionInterface {
   /**
    * Builds the graphs table, with each store pinged again.
    *
-   * The table morphs the response into itself every few seconds.
+   * The table replaces itself with the response every few seconds.
    *
    * @phpstan-return array<string, mixed>
    */
@@ -104,13 +111,16 @@ final class GraphStatusController implements ContainerInjectionInterface {
     (new Htmx())
       ->get(Url::fromRoute('graph.status.refresh'))
       ->trigger('every ' . self::EVERY)
-      ->ext('morph')
       ->select('#' . self::STATUS)
       ->target('this')
-      ->swap('morph:outerHTML')
+      ->swap('outerHTML')
       ->applyTo($status);
     $attributes = $status['#attributes'] ?? [];
     unset($status['#attributes']);
+    $attributes = $attributes instanceof Attribute ? $attributes : new Attribute(\is_array($attributes) ? $attributes : []);
+    // Each pulse starts where the replaced table's pulse was, as the pulses keep time with the clock.
+    $phase = (int) ($this->time->getCurrentMicroTime() * 1000) % self::PULSE;
+    $attributes->setAttribute('style', \sprintf('--graph-status-phase: -%dms', $phase));
     $status['table'] = (new Pinto\GraphStatus(self::STATUS, [
       '#type' => 'table',
       // Each column has a fixed width (graph-status.css), so new figures from a refresh do not move the columns.
@@ -123,7 +133,7 @@ final class GraphStatusController implements ContainerInjectionInterface {
       ],
       '#rows' => $rows,
       '#empty' => $this->t('There are no graphs yet. <a href=":add">Add a graph</a>.', [':add' => Url::fromRoute('entity.graph.add_form')->toString()]),
-    ], $attributes instanceof Attribute ? $attributes : new Attribute(\is_array($attributes) ? $attributes : [])))();
+    ], $attributes))();
 
     $status['#cache'] = ['max-age' => 0];
 

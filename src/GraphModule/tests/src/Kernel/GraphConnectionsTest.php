@@ -233,8 +233,8 @@ final class GraphConnectionsTest extends KernelTestBase {
     $this->setSetting('graph', [
       'connections' => self::CONNECTIONS,
       'namespaces' => [
-      ['connection' => 'sqlite', 'namespace' => 'archive'],
-      ['connection' => 'sqlite', 'namespace' => 'zz'],
+        ['connection' => 'sqlite', 'namespace' => 'archive'],
+        ['connection' => 'sqlite', 'namespace' => 'zz'],
       ],
     ]);
     $this->container->get('kernel')->rebuildContainer();
@@ -383,7 +383,7 @@ final class GraphConnectionsTest extends KernelTestBase {
    * Renders the connections table of the Connections page.
    */
   private function connectionsHtml(): string {
-    $table = GraphConnectionsController::create($this->container)->page()['connections'];
+    $table = GraphConnectionsController::create(\Drupal::getContainer())->page()['connections'];
     self::assertIsArray($table);
     return (string) $this->container->get('renderer')->renderInIsolation($table);
   }

@@ -7,7 +7,7 @@
         "php": ">=8.5",
         "dpi/graph-core": "^0.1",
         "psr/container": "^2",
-        "symfony/dependency-injection": "^7.4",
+        "symfony/dependency-injection": "^7.4 || ^8.0",
         "symfony/service-contracts": "^3.5"
     },
     "autoload": {

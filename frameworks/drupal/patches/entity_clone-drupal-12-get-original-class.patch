@@ -1,0 +1,13 @@
+diff --git a/src/Services/EntityCloneServiceProvider.php b/src/Services/EntityCloneServiceProvider.php
+index afc4532..bbd2593 100644
+--- a/src/Services/EntityCloneServiceProvider.php
++++ b/src/Services/EntityCloneServiceProvider.php
+@@ -33,7 +33,7 @@ class EntityCloneServiceProvider {
+    */
+   public function entityTypeHasOwnerTrait(EntityTypeInterface $entityType) {
+     try {
+-      $reflectionClass = new \ReflectionClass($entityType->getOriginalClass());
++      $reflectionClass = new \ReflectionClass($entityType->getDecoratedClasses()[0] ?? $entityType->getClass());
+     }
+     catch (\ReflectionException $e) {
+       return FALSE;

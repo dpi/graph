@@ -229,7 +229,7 @@ final class EntityGraphSourceTest extends KernelTestBase {
    * missing entity (the `missing-entities` feature). An embed of a config entity is an edge to the config entity node.
    */
   public function testTextEmbeds(): void {
-    FieldStorageConfig::create(['entity_type' => 'node', 'field_name' => 'body', 'type' => 'text_with_summary'])->save();
+    FieldStorageConfig::create(['entity_type' => 'node', 'field_name' => 'body', 'type' => 'text_long'])->save();
     FieldConfig::create(['entity_type' => 'node', 'bundle' => 'article', 'field_name' => 'body', 'label' => 'Body', 'translatable' => TRUE])->save();
     $english = $this->createImage('speakers-en.jpg');
     $french = $this->createImage('speakers-fr.jpg');
@@ -251,8 +251,7 @@ final class EntityGraphSourceTest extends KernelTestBase {
           $faq->uuid(),
           $about->id(),
           NodeType::load('page')?->uuid(),
-        ),
-        'summary' => $media($teaser),
+        ) . $media($teaser),
         'format' => 'plain_text',
       ],
     ]);
@@ -309,10 +308,10 @@ final class EntityGraphSourceTest extends KernelTestBase {
       'title' => 'Get in touch',
       'body' => [
         'value' => $embed('data-entity-uuid', (string) $contact->uuid())
-        . $embed('data-entity-id', 'contact')
-        . $embed('data-entity-id', 'feedback')
-        . $embed('data-entity-uuid', '00000000-0000-4000-8000-000000000000')
-        . $embed('data-entity-id', 'missing'),
+          . $embed('data-entity-id', 'contact')
+          . $embed('data-entity-id', 'feedback')
+          . $embed('data-entity-uuid', '00000000-0000-4000-8000-000000000000')
+          . $embed('data-entity-id', 'missing'),
         'format' => 'plain_text',
       ],
     ]);

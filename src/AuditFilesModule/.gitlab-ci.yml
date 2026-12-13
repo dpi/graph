@@ -18,6 +18,9 @@ variables:
   # The matrix below replaces the template variants.
   OPT_IN_TEST_NEXT_MINOR: '0'
   _COMPOSER_PATCHES_FILE: patches/composer.patches.json
+  # Dependencies that do not declare Drupal 12 support yet. Composer installs them on Drupal 12 (the lenient plugin),
+  # and the phpunit job adds ^12 to the .info.yml files of those modules.
+  _LENIENT_ALLOW_LIST: 'graph,pinto,webform'
 
 # Core constraint, PHP version and Composer resolution for each composer and
 # phpunit job pair.
@@ -27,6 +30,7 @@ variables:
       - CORE:
           - '~11.4.0'
           - '~11.5.0'
+          - '^12'
         PHP:
           - '8.5'
           - '8.6'
@@ -41,6 +45,12 @@ composer:
   variables:
     DRUPAL_CORE: $CORE
   script:
+    # Drupal 11.5 and later have the fix of the core patch in _COMPOSER_PATCHES_FILE, so the core patch applies to 11.4
+    # only. The patches of the other projects apply to each core version.
+    - |
+      if [[ $CORE != "~11.4.0" ]]; then
+        php -r '$file = "patches/composer.patches.json"; $patches = json_decode(file_get_contents($file), TRUE); unset($patches["patches"]["drupal/core"]); file_put_contents($file, json_encode($patches));'
+      fi
     - !reference [.composer-base, script]
     - |
       if [[ $DEPENDENCIES == "lowest" ]]; then
@@ -51,6 +61,17 @@ composer:
 
 phpunit:
   extends: [.phpunit-base, .matrix]
+  script:
+    # On Drupal 12, the dependencies of _LENIENT_ALLOW_LIST declare Drupal 12 support, as in the template's
+    # "phpunit (next major)" job.
+    - |
+      if [[ $CORE == "^12" ]]; then
+        export DRUPAL_NEXT_MAJOR=12
+      else
+        export _PHPUNIT_LENIENT_COMPATIBILITY=0
+      fi
+    - !reference [.amend-dependents-core-compatibility-next-major]
+    - !reference [.phpunit-base, script]
   needs:
     - job: composer
       parallel:

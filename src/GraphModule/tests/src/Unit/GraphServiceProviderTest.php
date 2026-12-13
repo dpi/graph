@@ -144,10 +144,10 @@ final class GraphServiceProviderTest extends UnitTestCase {
     self::assertSame([], $this->alter([])->getParameter('graph.namespaces'));
     self::assertSame([['connection' => 'falkordb', 'namespace' => 'staging']], $this->alter([
       'graph.namespaces' => [
-      ['connection' => 'falkordb', 'namespace' => 'staging'],
+        ['connection' => 'falkordb', 'namespace' => 'staging'],
         'falkordb:staging',
-      ['connection' => 'falkordb'],
-      ['connection' => '', 'namespace' => 'staging'],
+        ['connection' => 'falkordb'],
+        ['connection' => '', 'namespace' => 'staging'],
       ],
     ])->getParameter('graph.namespaces'));
   }

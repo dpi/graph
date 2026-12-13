@@ -229,7 +229,8 @@ final class EntityGraphListenersPass implements CompilerPassInterface
      *
      * For each method, returns the event, the method name and the listener
      * priority. The event comes from the attribute, or from the type of the
-     * first method parameter.
+     * first method parameter. The priority is 0 when the attribute has none
+     * (Symfony 8 allows a null priority).
      *
      * @param class-string $class
      *
@@ -246,7 +247,7 @@ final class EntityGraphListenersPass implements CompilerPassInterface
                 if (null === $event) {
                     throw new \LogicException(\sprintf('%s::%s() has no event. Set the event on #[AsEventListener], or add a type to the first parameter.', $class, $method->getName()));
                 }
-                $listeners[] = ['event' => $event, 'method' => $method->getName(), 'priority' => $listener->priority];
+                $listeners[] = ['event' => $event, 'method' => $method->getName(), 'priority' => $listener->priority ?? 0];
             }
         }
 

@@ -29,7 +29,7 @@ use Pinto\Attribute\ObjectType\Slots;
  *
  * With soft navigation, Ctrl or Cmd and click on a node opens the graph of the node in place, using the htmx attributes
  * on the map ($htmx). The page canvas (PAGE) of the new page replaces the current page canvas, and the map is kept by
- * the map id (hx-preserve).
+ * the map id (hx-preserve). The map follows the new page by the page's NEXT element, beside the kept map.
  *
  * @internal
  */
@@ -71,6 +71,16 @@ final class GraphMap {
    * The map id, which soft navigation uses to keep the map (hx-preserve).
    */
   public const HTML_ID = 'graph-map';
+
+  /**
+   * The request header by which the map asks for a node's graph page, to open the page in place.
+   */
+  public const HEADER = 'X-Graph-Map';
+
+  /**
+   * The attribute of the element beside the map that has the node and the Focus button label of the page.
+   */
+  public const NEXT = 'data-graph-map-next';
 
   /**
    * @param string $endpoint
@@ -161,7 +171,7 @@ final class GraphMap {
    * the page in the response.
    */
   private static function softNavigation(): Attribute {
-    $attributes = (new Htmx())
+    $htmx = (new Htmx())
       // The canvas of the new page replaces the current canvas.
       ->select(self::PAGE)
       ->target(self::PAGE)
@@ -174,12 +184,10 @@ final class GraphMap {
       ->sync('this:replace')
       // The map is kept, by id.
       ->preserve()
-      // No copy of the page is kept in history, as a copy could not restore the map. Going back or forward loads the
-      // page.
-      ->history()
-      ->getAttributes();
+      // The response is prepared for the map (GraphMapSoftNavigationSubscriber).
+      ->headers([self::HEADER => 'soft']);
 
-    return $attributes->setAttribute('id', self::HTML_ID);
+    return $htmx->getAttributes()->setAttribute('id', self::HTML_ID);
   }
 
 }

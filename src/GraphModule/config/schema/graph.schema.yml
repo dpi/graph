@@ -9,11 +9,13 @@ graph.settings:
       type: string
       label: "What the Graph tab shows of its queries' profile: off, totals, timings (totals and per row), or store (timings and the store's own figures)"
       constraints:
+        # \Drupal\graph\Settings\GraphProfiling
         Choice:
-          - 'off'
-          - totals
-          - timings
-          - store
+          choices:
+            - 'off'
+            - totals
+            - timings
+            - store
     properties:
       type: boolean
       label: "Whether the Graph tab shows the node's properties, as the graph stores them, in a table under Uses"
@@ -45,11 +47,13 @@ graph.settings:
           type: string
           label: 'How the map lays out its nodes: forceatlas2, clusters (ForceAtlas2 in LinLog mode), kinds (a circle per kind) or circle'
           constraints:
+            # \Drupal\graph\Settings\GraphMapLayout
             Choice:
-              - forceatlas2
-              - clusters
-              - kinds
-              - circle
+              choices:
+                - forceatlas2
+                - clusters
+                - kinds
+                - circle
         soft-navigation:
           type: boolean
           label: "Whether Ctrl or Cmd and click on a node opens the node's graph in place (soft navigation): htmx replaces the page around the map and pushes the page's URL, and the map is redrawn around the node. Disabled, the browser loads the node's graph as a new page"
@@ -101,7 +105,9 @@ graph.settings:
       type: string
       label: "How the module's buttons show what they do: icon, text (a label) or icon-text (both)"
       constraints:
+        # \Drupal\graph\Settings\GraphButtonStyle
         Choice:
-          - icon
-          - text
-          - icon-text
+          choices:
+            - icon
+            - text
+            - icon-text

@@ -106,7 +106,7 @@ final class EntityGraphListenersTest extends KernelTestBase {
     $html = (string) $this->render($form);
     // In the header, above the graph labels, before the feature column.
     self::assertMatchesRegularExpression('#<thead>.*<th[^>]*colspan="2"[^>]*>\s*Graphs\s*</th>\s*<th[^>]*>\s*Feature\s*</th>.*</thead>#s', $html);
-    self::assertMatchesRegularExpression('#<th[^>]*>\s*Preview\s*</th>\s*<th[^>]*>\s*Site\s*</th>\s*<th>\s*</th>#', $html);
+    self::assertMatchesRegularExpression('#<th[^>]*>\s*Preview\s*</th>\s*<th[^>]*>\s*Site\s*</th>\s*<th[^>]*>\s*</th>#', $html);
     self::assertMatchesRegularExpression('#id="edit-listeners-media-embed-site".*<span class="graph-feature__id"><code>media-embed</code></span>#s', $html);
     self::assertStringNotContainsString('<label class="graph-feature__id"', $html);
     foreach (Bridge\DependencyInjection\EntityGraphListenersPass::LISTENER_CLASSES as $id => $class) {

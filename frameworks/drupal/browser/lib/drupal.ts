@@ -52,12 +52,12 @@ export class Drupal {
 
   /** Asserts Drupal showed a status message containing the text. */
   async expectStatus(text: string | RegExp) {
-    await expect(this.page.getByRole('contentinfo', { name: 'Status message' })).toContainText(text);
+    await expect(this.page.getByRole('status', { name: 'Status message' })).toContainText(text);
   }
 
   /** Asserts no error message is shown on the page. */
   async expectNoErrors() {
-    await expect(this.page.getByRole('contentinfo', { name: 'Error message' })).toHaveCount(0);
+    await expect(this.page.getByRole('alert', { name: 'Error message' })).toHaveCount(0);
   }
 
   /** Waits for the Drupal jQuery AJAX requests (field widgets, dialogs) to finish. */
@@ -114,7 +114,7 @@ export class Drupal {
     await page.getByRole('button', { name: 'Install' }).click();
     // Drupal either installs straight away or first asks to add missing dependencies.
     const confirm = page.getByRole('heading', { name: /Some required modules must be/ });
-    const status = page.getByRole('contentinfo', { name: 'Status message' });
+    const status = page.getByRole('status', { name: 'Status message' });
     await expect(confirm.or(status)).toBeVisible();
     if (await confirm.isVisible()) {
       await page.getByRole('button', { name: 'Continue' }).click();
@@ -229,7 +229,10 @@ export class Drupal {
     await page.getByRole('button', { name: 'Save configuration' }).locator('visible=true').first().click();
     await this.expectStatus(/The text format .+ has been updated\./);
 
-    await expect((await open()).getByRole('textbox', { name: named('Manually editable HTML tags') })).toHaveValue(tags);
+    // Drupal saves the tags sorted, so the tags are compared in any order.
+    const sorted = (value: string) => value.split(/(?<=>)\s+(?=<)/).sort();
+    const saved = await (await open()).getByRole('textbox', { name: named('Manually editable HTML tags') }).inputValue();
+    expect(sorted(saved)).toEqual(sorted(tags));
   }
 
   /**

@@ -1,0 +1,14 @@
+{
+    "patches": {
+        "drupal/entity_clone": {
+            "Drupal 12: replace EntityTypeInterface::getOriginalClass()": "patches/entity_clone-drupal-12-get-original-class.patch"
+        },
+        "drupal/flysystem": {
+            "Fix uploads failing when s3fs is also enabled: chmod() with a NULL mode uses the default mode": "patches/drupal-flysystem-chmod-null-mode.patch"
+        },
+        "drupal/webform": {
+            "#3603992 Make Drupal 12 compatible while keeping Drupal 10 compatible (MR !972, commit 9438966)": "patches/webform-3603992-mr972-drupal-12.patch",
+            "#3537358 Use PHP attributes instead of annotations for plugins (MR !659, commit 201b5d3)": "patches/webform-3537358-mr659-plugin-attributes.patch"
+        }
+    }
+}

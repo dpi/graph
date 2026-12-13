@@ -12,6 +12,35 @@ parameters:
 	excludePaths:
 		- ../../src/Bridge/Drupal/Tests
 	ignoreErrors:
+		# Drupal 12 declares KernelTestBase::$container as nullable. The container is NULL only after tearDown(), so the
+		# tests call the container without a check:
+		-
+			identifier: method.nonObject
+			message: '#^Cannot call method \w+\(\) on (Drupal\\Core\\DependencyInjection\\ContainerBuilder|Symfony\\Component\\DependencyInjection\\ContainerInterface)\|null\.$#'
+			paths:
+				- web/modules/custom/*/tests/*
+			# Drupal 11 declares the container as not nullable, so the error does not occur there.
+			reportUnmatched: false
+		# Drupal 11.5 and 12 declare KernelTestBase::$container as ContainerInterface, which has no getServiceIds(). The
+		# container is a ContainerBuilder:
+		-
+			identifier: method.notFound
+			message: '#^Call to an undefined method Symfony\\Component\\DependencyInjection\\ContainerInterface::getServiceIds\(\)\.$#'
+			paths:
+				- web/modules/custom/*/tests/*
+			reportUnmatched: false
+		# Drupal 11.5 deprecates these functions, and Drupal 11.4 has no replacement:
+		-
+			identifier: function.deprecated
+			message: '#^Call to deprecated function (drupal_static_reset|module_config_sort)\(\):#'
+			paths:
+				- web/modules/custom/*/tests/*
+			reportUnmatched: false
+		# Symfony 7 declares AsEventListener::$priority as int, Symfony 8 as ?int:
+		-
+			identifier: nullCoalesce.property
+			path: ../../src/Bridge/Drupal/DependencyInjection/EntityGraphListenersPass.php
+			reportUnmatched: false
 		# Safe loses PHPStan's narrowing for some builtins:
 		-
 			identifier: theCodingMachineSafe.function

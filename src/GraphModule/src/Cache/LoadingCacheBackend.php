@@ -113,8 +113,13 @@ final class LoadingCacheBackend implements CacheBackendInterface, CacheTagsInval
     $this->inner->invalidateMultiple($cids);
   }
 
+  /**
+   * Deletes every item in the decorated bin.
+   *
+   * Drupal 11 only: Drupal 12 removed the method from the interface, and deleteAll() replaces it.
+   */
   public function invalidateAll(): void {
-    $this->inner->invalidateAll();
+    $this->inner->deleteAll();
   }
 
   /**
