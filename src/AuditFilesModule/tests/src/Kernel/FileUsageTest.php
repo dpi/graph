@@ -158,6 +158,29 @@ final class FileUsageTest extends KernelTestBase {
   }
 
   /**
+   * Tests that the steps are the file ids with usage, and add up to the step count.
+   *
+   * Each usage node brings the file entity node too, so the nodes outnumber the steps.
+   */
+  public function testSteps(): void {
+    $this->files();
+    $steps = [];
+    $source = $this->container->get(FileUsageSource::class)
+      ->withStep(static function (int $step) use (&$steps): void {
+        $steps[] = $step;
+      });
+    self::assertSame('files', $source->stepUnit());
+    self::assertSame(2, $source->stepCount());
+
+    $nodes = 0;
+    foreach ($source->nodes() as $_) {
+      $nodes++;
+    }
+    self::assertSame([2], $steps);
+    self::assertSame(4, $nodes);
+  }
+
+  /**
    * Tests that a graph without the source has no usage.
    *
    * The file entity node is still `present`.
