@@ -76,7 +76,7 @@ export class Editor {
     const name = page.getByRole('textbox', { name: named('Name') });
     if (await name.isVisible()) await name.fill((as ?? fileName).replace(/\.\w+$/, ''));
     await this.save();
-    await expect(page.getByRole('contentinfo', { name: 'Status message' })).toContainText('has been created');
+    await expect(page.getByRole('status', { name: 'Status message' })).toContainText('has been created');
   }
 
   /**
@@ -93,7 +93,7 @@ export class Editor {
     const name = page.getByRole('textbox', { name: named('Name') });
     if (await name.isVisible()) await name.fill(fileName.replace(/\.\w+$/, ''));
     await this.save();
-    await expect(page.getByRole('contentinfo', { name: 'Status message' })).toContainText('has been created');
+    await expect(page.getByRole('status', { name: 'Status message' })).toContainText('has been created');
   }
 
   /**
@@ -133,7 +133,7 @@ export class Editor {
     await page.goto('/media/add/remote_video');
     await page.getByRole('textbox', { name: named('Remote video URL') }).fill(url);
     await this.save();
-    await expect(page.getByRole('contentinfo', { name: 'Status message' })).toContainText('has been created');
+    await expect(page.getByRole('status', { name: 'Status message' })).toContainText('has been created');
   }
 
   /**
@@ -398,8 +398,8 @@ export class Editor {
       }
       const row = widget.locator('tbody > tr').nth(i);
       // The autocomplete looks up the selected type, so the type comes first.
-      await row.getByRole('combobox', { name: named('Type:') }).selectOption({ label: item.type });
-      await this.pick('Label:', item.title, row);
+      await row.getByRole('combobox', { name: named('Type') }).selectOption({ label: item.type });
+      await this.pick('Label', item.title, row);
     }
   }
 
@@ -539,7 +539,7 @@ export class Editor {
   /** Saves the layout being edited. */
   async saveLayout() {
     await this.page.getByRole('button', { name: 'Save layout' }).click();
-    await expect(this.page.getByRole('contentinfo', { name: 'Status message' }))
+    await expect(this.page.getByRole('status', { name: 'Status message' }))
       .toContainText('The layout override has been saved.');
   }
 
@@ -588,7 +588,7 @@ export class Editor {
     await page.getByRole('textbox', { name: named('Path') }).fill(from);
     await page.getByRole('textbox', { name: named('To') }).fill(to);
     await this.save();
-    await expect(page.getByRole('contentinfo', { name: 'Status message' })).toContainText('The redirect has been saved.');
+    await expect(page.getByRole('status', { name: 'Status message' })).toContainText('The redirect has been saved.');
   }
 
   // ---------------------------------------------------------------- saving
@@ -609,7 +609,7 @@ export class Editor {
     await page.getByRole('textbox', { name: named('Title') }).fill(title);
     await fill();
     await this.save();
-    await expect(page.getByRole('contentinfo', { name: 'Status message' }))
+    await expect(page.getByRole('status', { name: 'Status message' }))
       .toContainText(`${typeLabel} ${title} has been created.`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
     return this.currentNodeId();
@@ -633,7 +633,7 @@ export class Editor {
       await parents.selectOption({ label: options.parent });
     }
     await this.save();
-    await expect(page.getByRole('contentinfo', { name: 'Status message' })).toContainText(`Created new term ${name}.`);
+    await expect(page.getByRole('status', { name: 'Status message' })).toContainText(`Created new term ${name}.`);
   }
 
   /**
@@ -648,7 +648,7 @@ export class Editor {
     await page.getByRole('textbox', { name: named('Block description') }).fill(description);
     await fill();
     await this.save();
-    await expect(page.getByRole('contentinfo', { name: 'Status message' }))
+    await expect(page.getByRole('status', { name: 'Status message' }))
       .toContainText(`${typeLabel} ${description} has been created.`);
   }
 
@@ -670,7 +670,7 @@ export class Editor {
     // Dashes show the depth of a link in the tree, one more per level. "-- Programme" is at the top of the menu.
     if (parent) await page.getByRole('combobox', { name: 'Parent link' }).selectOption({ label: `-- ${parent}` });
     await this.save();
-    await expect(page.getByRole('contentinfo', { name: 'Status message' })).toContainText('The menu link has been saved.');
+    await expect(page.getByRole('status', { name: 'Status message' })).toContainText('The menu link has been saved.');
   }
 
   /**
@@ -688,7 +688,7 @@ export class Editor {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Edit menu link ${title}`);
     await page.getByRole('combobox', { name: 'Parent link' }).selectOption({ label: `<${to}>` });
     await this.save();
-    await expect(page.getByRole('contentinfo', { name: 'Status message' })).toContainText('The menu link has been saved.');
+    await expect(page.getByRole('status', { name: 'Status message' })).toContainText('The menu link has been saved.');
   }
 
   /** Adds a translation of a node, lets `fill` change the translated fields, and saves. */
@@ -715,7 +715,7 @@ export class Editor {
     await page.goto(`${langcode ? `/${langcode}` : ''}/node/${nid}/edit`);
     await fill();
     await this.save(/^Save/);
-    await expect(page.getByRole('contentinfo', { name: 'Status message' }))
+    await expect(page.getByRole('status', { name: 'Status message' }))
       .toContainText(`${typeLabel} ${title} has been updated.`);
   }
 

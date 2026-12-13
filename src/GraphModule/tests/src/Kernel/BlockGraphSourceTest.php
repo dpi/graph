@@ -86,8 +86,8 @@ final class BlockGraphSourceTest extends KernelTestBase {
     // feature is also enabled, as the feature is disabled by default. The test graphs have the bundle of each block,
     // menu link and node.
     $this->enableFeatures([...Bridge\DependencyInjection\EntityGraphListenersPass::enabledByDefault(), Bridge\Source\EventListener\BundleListener::ID]);
-    $this->container->get('theme_installer')->install(['stark', 'claro']);
-    $this->config('system.theme')->set('default', 'stark')->set('admin', 'claro')->save();
+    $this->container->get('theme_installer')->install(['stark', 'default_admin']);
+    $this->config('system.theme')->set('default', 'stark')->set('admin', 'default_admin')->save();
     // The static links of the modules, in the menu tree.
     $this->container->get('plugin.manager.menu.link')->rebuild();
 
@@ -119,7 +119,7 @@ final class BlockGraphSourceTest extends KernelTestBase {
     Block::create(['id' => 'stark_main_menu', 'theme' => 'stark', 'region' => 'primary_menu', 'plugin' => 'system_menu_block:main'])->save();
     Block::create(['id' => 'stark_footer', 'theme' => 'stark', 'region' => 'footer', 'plugin' => 'system_menu_block:footer'])->save();
     // A block of the administration theme. Neither the block nor the menu of the block is recorded.
-    Block::create(['id' => 'claro_admin', 'theme' => 'claro', 'region' => 'content', 'plugin' => 'system_menu_block:admin'])->save();
+    Block::create(['id' => 'default_admin_menu', 'theme' => 'default_admin', 'region' => 'content', 'plugin' => 'system_menu_block:admin'])->save();
     $this->letVisitorsView();
   }
 
@@ -323,7 +323,7 @@ final class BlockGraphSourceTest extends KernelTestBase {
     self::assertSame(['default' => TRUE, 'langcode' => '*', 'latest' => TRUE, 'references' => ['block::*:default+latest'], 'relation' => Bridge\Source\Edge\Relation::BLOCK], $this->edgesOf(['drupal:region:stark:primary_menu'])['drupal:region:stark:primary_menu > drupal:config:block:stark_main_menu']);
     // Empty, but a region of the theme. The regions of the administration theme are not nodes.
     self::assertSame('Highlighted', $this->props('drupal:region:stark:highlighted')['label']);
-    self::assertSame([], $this->props('drupal:region:claro:content'));
+    self::assertSame([], $this->props('drupal:region:default_admin:content'));
   }
 
   /**

@@ -16,7 +16,57 @@ on:
     paths: *paths
 
 jobs:
-  analyse:
+  phpstan:
+    name: phpstan (Drupal ${{ matrix.drupal }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        drupal: ['11.4', '11.5', '12']
+    defaults:
+      run:
+        working-directory: frameworks/drupal
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          tools: composer, cs2pr
+          coverage: none
+      - id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ matrix.drupal }}-${{ hashFiles('frameworks/drupal/composer.lock') }}
+          restore-keys: composer-${{ matrix.drupal }}-
+      # The same Composer project for each core version: only the core packages change.
+      - name: Drupal ${{ matrix.drupal }}
+        run: |
+          composer require --no-update --no-interaction drupal/core-composer-scaffold:~${{ matrix.drupal }}.0 \
+            drupal/core-project-message:~${{ matrix.drupal }}.0 drupal/core-recipe-unpack:~${{ matrix.drupal }}.0 \
+            drupal/core-recommended:~${{ matrix.drupal }}.0
+          composer require --dev --no-update --no-interaction drupal/core-dev:~${{ matrix.drupal }}.0
+          composer update --with-all-dependencies --no-interaction --no-progress --ignore-platform-req='ext-*'
+      # --error-format=github prints each error as a GitHub annotation, which
+      # shows the error on the matching line of the pull request diff. GitHub
+      # needs paths from the repository root, so sed rewrites the paths.
+      - name: phpstan
+        shell: bash
+        run: |
+          vendor/bin/phpstan analyse --no-progress --memory-limit=2G --error-format=github | sed "
+            # Absolute paths, for files outside frameworks/drupal/: remove the workspace.
+            s#file=$GITHUB_WORKSPACE/#file=#
+            # Paths through a module symlink (web/modules/custom/): the module in src/.
+            s#file=web/modules/custom/graph/#file=src/GraphModule/#
+            s#file=web/modules/custom/auditfiles/#file=src/AuditFilesModule/#
+            # Relative paths, for files in frameworks/drupal/web/: add frameworks/drupal/.
+            s#file=web/#file=frameworks/drupal/web/#
+          "
+
+  # The code style does not depend on the core version, and the coding standard of Drupal 11.4's core-dev is older, so
+  # the checks run once, on the locked packages.
+  code-style:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -36,23 +86,7 @@ jobs:
           key: composer-${{ hashFiles('frameworks/drupal/composer.lock') }}
           restore-keys: composer-
       - run: composer install --no-interaction --no-progress --ignore-platform-req='ext-*'
-      # --error-format=github prints each error as a GitHub annotation, which
-      # shows the error on the matching line of the pull request diff. GitHub
-      # needs paths from the repository root, so sed rewrites the paths.
-      - name: phpstan
-        shell: bash
-        run: |
-          vendor/bin/phpstan analyse --no-progress --memory-limit=2G --error-format=github | sed "
-            # Absolute paths, for files outside frameworks/drupal/: remove the workspace.
-            s#file=$GITHUB_WORKSPACE/#file=#
-            # Paths through a module symlink (web/modules/custom/): the module in src/.
-            s#file=web/modules/custom/graph/#file=src/GraphModule/#
-            s#file=web/modules/custom/auditfiles/#file=src/AuditFilesModule/#
-            # Relative paths, for files in frameworks/drupal/web/: add frameworks/drupal/.
-            s#file=web/#file=frameworks/drupal/web/#
-          "
       - name: phpcs
-        if: ${{ !cancelled() }}
         shell: bash
         run: |
           status=0
@@ -80,11 +114,12 @@ jobs:
         run: vendor/bin/twigstan --no-ansi 2>&1 >/dev/null | awk -f twigstan-github.awk
 
   tests:
-    name: tests (PHP ${{ matrix.php }})
+    name: tests (Drupal ${{ matrix.drupal }}, PHP ${{ matrix.php }})
     runs-on: ubuntu-24.04-arm
     strategy:
       fail-fast: false
       matrix:
+        drupal: ['11.4', '11.5', '12']
         php: ['8.5', '8.6']
     env:
       LIBLBUG_VERSION: 0.19.1
@@ -155,7 +190,8 @@ jobs:
             | tar xz -C "$RUNNER_TEMP/liblbug"
           # build, not install: installing writes to the extension directory, which needs sudo, and PIE will not use
           # sudo without a terminal. The build stays in PIE's working directory.
-          pie build crazy-goat/ladybug-ext --enable-ladybug-static --with-liblbug="$RUNNER_TEMP/liblbug"
+          # PHP 8.6 removed the XtOffsetOf() macro, which ext-ladybug uses. offsetof() is the same.
+          CFLAGS="-include stddef.h -DXtOffsetOf=offsetof" pie build crazy-goat/ladybug-ext --enable-ladybug-static --with-liblbug="$RUNNER_TEMP/liblbug"
           cp "$(find ~/.config/pie -path '*/crazy-goat/ladybug-ext/modules/ladybug.so' | head -n 1)" ~/ladybug/
       - name: Enable ext-ladybug
         if: matrix.php != '8.6'
@@ -168,9 +204,16 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
-          key: composer-${{ hashFiles('frameworks/drupal/composer.lock') }}
-          restore-keys: composer-
-      - run: composer install --no-interaction --no-progress
+          key: composer-${{ matrix.drupal }}-${{ hashFiles('frameworks/drupal/composer.lock') }}
+          restore-keys: composer-${{ matrix.drupal }}-
+      # The same Composer project for each core version: only the core packages change.
+      - name: Drupal ${{ matrix.drupal }}
+        run: |
+          composer require --no-update --no-interaction drupal/core-composer-scaffold:~${{ matrix.drupal }}.0 \
+            drupal/core-project-message:~${{ matrix.drupal }}.0 drupal/core-recipe-unpack:~${{ matrix.drupal }}.0 \
+            drupal/core-recommended:~${{ matrix.drupal }}.0
+          composer require --dev --no-update --no-interaction drupal/core-dev:~${{ matrix.drupal }}.0
+          composer update --with-all-dependencies --no-interaction --no-progress
 
       - name: Start the web server
         working-directory: frameworks/drupal/web

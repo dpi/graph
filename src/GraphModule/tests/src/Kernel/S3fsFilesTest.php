@@ -208,7 +208,7 @@ final class S3fsFilesTest extends KernelTestBase {
    * Tests that the File systems page lists the scheme as an S3 bucket, with what the filter skips.
    */
   public function testFileSystemsPage(): void {
-    $rows = GraphFileSystemsController::create($this->container)->fileSystems()->fileSystems;
+    $rows = GraphFileSystemsController::create(\Drupal::getContainer())->fileSystems()->fileSystems;
 
     self::assertSame(['public', 's3'], \array_column($rows, 'scheme'));
     [, $s3] = $rows;
@@ -251,7 +251,7 @@ final class S3fsFilesTest extends KernelTestBase {
     $brochure = (string) $this->fileSystems()->node('public://2026/brochure.pdf')?->id();
     self::assertSame(Id\NodeId::list([self::nodeId($file), $brochure]), $this->path(self::nodeId($file), Id\NodeId::of($brochure)));
 
-    $rows = \array_column(GraphFileSystemsController::create($this->container)->fileSystems()->fileSystems, NULL, 'scheme');
+    $rows = \array_column(GraphFileSystemsController::create(\Drupal::getContainer())->fileSystems()->fileSystems, NULL, 'scheme');
     self::assertSame('S3 bucket', (string) $rows['public']['type']);
     self::assertSame(['.htaccess', 'styles', 's3fs-public'], $rows['s3']['paths']);
     self::assertNotContains('s3fs-public', $rows['public']['paths']);
@@ -275,7 +275,7 @@ final class S3fsFilesTest extends KernelTestBase {
     $this->build(['file']);
 
     self::assertSame(['private://contract.pdf', 's3://open.pdf'], \array_keys($this->fileNodes()));
-    $rows = \array_column(GraphFileSystemsController::create($this->container)->fileSystems()->fileSystems, NULL, 'scheme');
+    $rows = \array_column(GraphFileSystemsController::create(\Drupal::getContainer())->fileSystems()->fileSystems, NULL, 'scheme');
     self::assertSame(['.htaccess', 'styles', 'secret'], $rows['s3']['paths']);
   }
 
@@ -319,7 +319,7 @@ final class S3fsFilesTest extends KernelTestBase {
    * Renders the File systems page.
    */
   private function fileSystemsPage(): string {
-    $page = GraphFileSystemsController::create($this->container)->page();
+    $page = GraphFileSystemsController::create(\Drupal::getContainer())->page();
     return (string) $this->container->get('renderer')->renderInIsolation($page);
   }
 

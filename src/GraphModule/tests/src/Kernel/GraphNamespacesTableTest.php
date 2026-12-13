@@ -88,8 +88,10 @@ final class GraphNamespacesTableTest extends KernelTestBase {
     // An Empty button for each namespace. A Delete button for each namespace apart from the default.
     self::assertSame($rows, \substr_count($html, '>Empty</button>'));
     self::assertSame($rows - 1, \substr_count($html, '>Delete</button>'));
-    // The buttons post only the namespace, not the enclosing form.
-    self::assertSame(2 * $rows, \substr_count($html, 'hx-params="namespace"'));
+    // The buttons post the enclosing form. Only the button values are named namespace, so the field of a new namespace
+    // has another name.
+    self::assertSame(1, \substr_count($html, 'name="new-namespace"'));
+    self::assertStringNotContainsString('name="namespace"', $html);
     self::assertStringContainsString('hx-get="/admin/config/graph/connections/drupal/counts?namespace=' . self::TEST_NAMESPACE . '"', $html);
     self::assertStringContainsString('hx-trigger="load"', $html);
     // A CSRF token, not the token placeholder.
@@ -191,7 +193,7 @@ final class GraphNamespacesTableTest extends KernelTestBase {
   }
 
   private function controller(): GraphConnectionsController {
-    return GraphConnectionsController::create($this->container);
+    return GraphConnectionsController::create(\Drupal::getContainer());
   }
 
   /**
@@ -206,7 +208,7 @@ final class GraphNamespacesTableTest extends KernelTestBase {
    * Posts a namespace to an operation on the drupal connection, and renders the table in the response.
    */
   private function post(string $operation, string $namespace): string {
-    $build = $this->controller()->{$operation}(Request::create('/', 'POST', ['namespace' => $namespace]), 'drupal');
+    $build = $this->controller()->{$operation}(Request::create('/', 'POST', [$operation === 'createNamespace' ? 'new-namespace' : 'namespace' => $namespace]), 'drupal');
     return (string) $this->render($build);
   }
 

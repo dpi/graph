@@ -192,7 +192,7 @@ final class GraphsTest extends KernelTestBase {
     $html = (string) $this->container->get('renderer')->renderInIsolation($render);
     $cells = static function (string $id) use ($html): array {
       \preg_match('#<label for="[^"]+">' . \preg_quote($id, '#') . '</label>\s*</td>(.*?)</tr>#s', $html, $row);
-      \preg_match_all('#<td>(.*?)</td>#s', $row[1] ?? '', $cells);
+      \preg_match_all('#<td[^>]*>(.*?)</td>#s', $row[1] ?? '', $cells);
       return \array_slice(\array_map('trim', $cells[1]), 0, 3);
     };
     self::assertSame(['neo4j (Neo4j), namespace preview', 'Content entities, Block layout, Demo data', 'When seeded, and as content is saved'], $cells('Site'));

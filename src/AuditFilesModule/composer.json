@@ -5,7 +5,7 @@
     "license": "GPL-2.0-or-later",
     "require": {
         "php": ">=8.5",
-        "drupal/core": "^11.4",
+        "drupal/core": "^11.4 || ^12",
         "drupal/graph": "^1.0",
         "drupal/pinto": ">=0.6",
         "dpi/graph-drupal": "^0.1",

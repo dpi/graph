@@ -263,7 +263,7 @@ final class GraphSettingsForm extends ConfigFormBase {
       '#description' => ($this->defaultSetByParameter
         ? $this->t('The default connection, %default, is set by <code>graph.default</code> in settings.php or a services.yml, so the default connection cannot be chosen here.', ['%default' => $this->default ?? $this->connections->names()[0]])
         : $this->t('By default, the default graph\'s connection and namespace (chosen on the <a href=":graphs">Graphs page</a>); another connection is used in the namespace chosen for the connection on the Connections page.', [':graphs' => $graphs]))
-      . ' ' . $this->t('The default connection is for code and API use: <code>GraphStoreInterface</code> reads and writes the default connection, for code that names no connection, and the Graph tab reads the default connection. Each graph is stored in the connection the graph names, whatever the default.'),
+        . ' ' . $this->t('The default connection is for code and API use: <code>GraphStoreInterface</code> reads and writes the default connection, for code that names no connection, and the Graph tab reads the default connection. Each graph is stored in the connection the graph names, whatever the default.'),
     ];
   }
 

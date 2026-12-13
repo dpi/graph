@@ -172,9 +172,13 @@ final class BufferedCacheBackend implements CacheBackendInterface, CacheTagsInva
     $this->inner->invalidateMultiple($cids);
   }
 
+  /**
+   * Removes the buffered entries, and deletes every item in the decorated bin.
+   *
+   * Drupal 11 only: Drupal 12 removed the method from the interface, and deleteAll() replaces it.
+   */
   public function invalidateAll(): void {
-    $this->forget(\array_keys($this->buffer));
-    $this->inner->invalidateAll();
+    $this->deleteAll();
   }
 
   /**

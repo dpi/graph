@@ -1,15 +1,15 @@
 {
-    "_hash": "3d2fb8355a5adba3ea39cbb5777d58238f4fc7fec0ef41f883eefab2460bda47",
+    "_hash": "911d2bfce29132e6cd4e12caba7deab5dd6b512fae65d3a8b296c1c07505c83a",
     "patches": {
-        "drupal/core": [
+        "drupal/entity_clone": [
             {
-                "package": "drupal/core",
-                "description": "#3616553: Replace spl_object_hash() with spl_object_id(), for PHP 8.6",
-                "url": "patches/drupal-core-3616553-spl-object-id.patch",
-                "sha256": "aec65dbd3adcef4136b6ed05b49a1b24e67864c01c1629f947c91e21526f30f5",
-                "depth": 2,
+                "package": "drupal/entity_clone",
+                "description": "Drupal 12: replace EntityTypeInterface::getOriginalClass()",
+                "url": "patches/entity_clone-drupal-12-get-original-class.patch",
+                "sha256": "fcb4b4fb16cc27d53d12eee048c6ef0df937ca9ffeef8367cd0c57899deadaab",
+                "depth": 1,
                 "extra": {
-                    "provenance": "root"
+                    "provenance": "patches-file:patches/composer.patches.json"
                 }
             }
         ],
@@ -21,7 +21,19 @@
                 "sha256": "64603d7c1413274d1201afb07619243df1e883df335dd363eaf64ab034517645",
                 "depth": 1,
                 "extra": {
-                    "provenance": "root"
+                    "provenance": "patches-file:patches/composer.patches.json"
+                }
+            }
+        ],
+        "drupal/webform": [
+            {
+                "package": "drupal/webform",
+                "description": "#3603992 Make Drupal 12 compatible while keeping Drupal 10 compatible (MR !972, commit 9438966)",
+                "url": "patches/webform-3603992-mr972-drupal-12.patch",
+                "sha256": "421f1d46bbe450ae62df465fd7dece3a8bb55b43be6fb02df75c1b48fbcf2643",
+                "depth": 1,
+                "extra": {
+                    "provenance": "patches-file:patches/composer.patches.json"
                 }
             }
         ]

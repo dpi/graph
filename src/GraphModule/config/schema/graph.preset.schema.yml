@@ -31,39 +31,44 @@ graph.preset.*:
       label: 'How far Used by follows references back: full (every reference, to the anchors) or direct (through the carriers, then one reference)'
       constraints:
         Choice:
-          - full
-          - direct
+          choices:
+            - full
+            - direct
     uses-reach:
       type: string
       label: 'How far Uses follows references: full (every reference, to the anchors) or direct (through the carriers, then one reference)'
       constraints:
         Choice:
-          - full
-          - direct
+          choices:
+            - full
+            - direct
     used-by-count-reach:
       type: string
       label: 'How far a count of Used by follows references back: full (every reference, to the anchors) or direct (through the carriers, then one reference)'
       constraints:
         Choice:
-          - full
-          - direct
+          choices:
+            - full
+            - direct
     uses-count-reach:
       type: string
       label: 'How far a count of Uses follows references: full (every reference, to the anchors) or direct (through the carriers, then one reference)'
       constraints:
         Choice:
-          - full
-          - direct
+          choices:
+            - full
+            - direct
     tab-counts:
       type: string
       label: 'Which counts the label of an entity''s Graph tab shows: none, both, used-by, uses or total'
       constraints:
         Choice:
-          - none
-          - both
-          - used-by
-          - uses
-          - total
+          choices:
+            - none
+            - both
+            - used-by
+            - uses
+            - total
     layout:
       type: sequence
       label: 'The sections of the Graph tab, in order'
@@ -82,7 +87,8 @@ graph.preset.*:
                 label: 'A block'
                 constraints:
                   Choice:
-                    - map
-                    - used-by
-                    - uses
-                    - properties
+                    choices:
+                      - map
+                      - used-by
+                      - uses
+                      - properties

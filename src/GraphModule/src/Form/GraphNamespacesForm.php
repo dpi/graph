@@ -259,8 +259,6 @@ final class GraphNamespacesForm extends ConfigFormBase {
     (new Htmx())
       ->post($url)
       ->vals(['namespace' => $namespace ?? ''])
-      // Post only the namespace, not the rest of the form the button is in.
-      ->params('namespace')
       ->confirm((string) $confirm)
       ->select('#' . self::TABLE)
       ->target('#' . self::TABLE)
@@ -275,8 +273,8 @@ final class GraphNamespacesForm extends ConfigFormBase {
   /**
    * Builds a field and a button to create a namespace, with the last error.
    *
-   * The button posts the field only, as the enclosing form belongs to the page. The button is the first submit button
-   * of the form, so Enter in the field presses the button, not Save.
+   * The button posts the enclosing form, of which the route reads only the field (`new-namespace`). The button is the
+   * first submit button of the form, so Enter in the field presses the button, not Save.
    *
    * $failed contains the last error, and the namespace entered.
    *
@@ -289,7 +287,6 @@ final class GraphNamespacesForm extends ConfigFormBase {
     $url = Url::fromRoute('graph.connections.namespace_create', ['connection' => $connection]);
     (new Htmx())
       ->post($url)
-      ->params('namespace')
       ->select('#' . self::TABLE)
       ->target('#' . self::TABLE)
       ->swap('outerHTML')
@@ -299,7 +296,7 @@ final class GraphNamespacesForm extends ConfigFormBase {
 
     $button += [
       '#type' => 'inline_template',
-      '#template' => '<div class="form-item"><label for="{{ id }}" class="visually-hidden">{{ label }}</label><input type="text" id="{{ id }}" name="namespace" value="{{ value }}" placeholder="{{ placeholder }}" class="form-text form-element form-element--type-text{{ error ? " error" }}"{{ error ? " aria-invalid=\"true\"" }}> <button type="submit"{{ attributes.addClass("button", "button--small") }}>{{ button }}</button>{% if error %}<div class="form-item__error-message">{{ error }}</div>{% endif %}</div>',
+      '#template' => '<div class="form-item"><label for="{{ id }}" class="visually-hidden">{{ label }}</label><input type="text" id="{{ id }}" name="new-namespace" value="{{ value }}" placeholder="{{ placeholder }}" class="form-text form-element form-element--type-text{{ error ? " error" }}"{{ error ? " aria-invalid=\"true\"" }}> <button type="submit"{{ attributes.addClass("button", "button--small") }}>{{ button }}</button>{% if error %}<div class="form-item__error-message">{{ error }}</div>{% endif %}</div>',
       '#context' => [
         'attributes' => $attributes,
         'id' => $id,

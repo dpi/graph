@@ -15,7 +15,8 @@ RUN curl -fsSL https://packages.sury.org/php/apt.gpg -o /usr/share/keyrings/deb.
  && mkdir /tmp/liblbug \
  && curl -fsSL "https://github.com/LadybugDB/ladybug/releases/download/v${LIBLBUG_VERSION}/liblbug-static-linux-$(uname -m)-compat.tar.gz" \
     | tar xz -C /tmp/liblbug \
- && pie install --skip-enable-extension --with-php-config="/usr/bin/php-config${DDEV_PHP_VERSION}" \
+ # PHP 8.6 removed the XtOffsetOf() macro, which ext-ladybug uses. offsetof() is the same.
+ && CFLAGS='-include stddef.h -DXtOffsetOf=offsetof' pie install --skip-enable-extension --with-php-config="/usr/bin/php-config${DDEV_PHP_VERSION}" \
     crazy-goat/ladybug-ext --enable-ladybug-static --with-liblbug=/tmp/liblbug \
  && echo 'extension=ladybug' > "/etc/php/${DDEV_PHP_VERSION}/mods-available/ladybug.ini" \
  && phpenmod -v "${DDEV_PHP_VERSION}" ladybug \

@@ -110,7 +110,7 @@ final class GraphConnectionsController implements ContainerInjectionInterface {
    */
   public function createNamespace(Request $request, string $connection): array {
     $this->assertConnection($connection);
-    $namespace = \trim((string) $request->request->get('namespace', ''));
+    $namespace = \trim((string) $request->request->get('new-namespace', ''));
     $accepts = $namespace === '' ? NULL : $this->namespaces->accepts($connection, $namespace);
     $error = match (TRUE) {
       $namespace === '' => $this->t('Enter a namespace.'),

@@ -32,5 +32,6 @@ graph.graph.*:
       label: 'How the graph is kept up to date: live (as content is saved) or seed (only when seeded)'
       constraints:
         Choice:
-          - live
-          - seed
+          choices:
+            - live
+            - seed

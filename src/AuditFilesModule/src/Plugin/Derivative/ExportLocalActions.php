@@ -52,7 +52,7 @@ final class ExportLocalActions extends DeriverBase implements ContainerDeriverIn
     }
     foreach ($this->routeProvider->getAllRoutes() as $name => $route) {
       $report = $route->getDefault('report');
-      if ($route->getDefault('_controller') !== Export\Controller\ExportController::class || !\is_string($report) || !\is_subclass_of($report, Reports\Controller\FileReportControllerBase::class) || !$report::EXPORT_LOCAL_ACTION) {
+      if (!\is_string($name) || $route->getDefault('_controller') !== Export\Controller\ExportController::class || !\is_string($report) || !\is_subclass_of($report, Reports\Controller\FileReportControllerBase::class) || !$report::EXPORT_LOCAL_ACTION) {
         continue;
       }
       foreach ($this->exporter->formats() as $id => $format) {

@@ -45,6 +45,7 @@ services:
 
   Drupal\graph\Cache\GraphLoading: ~
   Drupal\graph\EventSubscriber\GraphLoadingSubscriber: ~
+  Drupal\graph\EventSubscriber\GraphMapSoftNavigationSubscriber: ~
   Drupal\graph\Cache\LoadingCacheBackend:
     decorates: cache.entity
     arguments: ['@.inner', '@Drupal\graph\Cache\GraphLoading']

@@ -2,7 +2,7 @@ name: 'Audit files'
 type: module
 description: 'Audits files, media and file usage using a graph.'
 package: Graph
-core_version_requirement: ^11.4
+core_version_requirement: ^11.4 || ^12
 dependencies:
   - graph:graph
   - pinto:pinto

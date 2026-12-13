@@ -19,7 +19,7 @@ use function Safe\unlink;
  * Tests the Status page.
  *
  * The page has a row per graph, with the graph connection and adapter, and whether the store of the graph responds. The
- * table refreshes itself every five seconds, morphed in.
+ * table refreshes itself every five seconds.
  */
 #[CoversClass(GraphStatusController::class)]
 #[Group('graph')]
@@ -90,7 +90,7 @@ final class GraphStatusTest extends KernelTestBase {
   }
 
   /**
-   * Tests that the table refreshes itself every five seconds and morphs the response in.
+   * Tests that the table refreshes itself every five seconds, replaced by the response.
    *
    * The response is the same table, by the id the table selects, with the same request, so the table keeps refreshing.
    * There is no Refresh button.
@@ -104,8 +104,9 @@ final class GraphStatusTest extends KernelTestBase {
       self::assertNotEmpty($table);
       self::assertStringContainsString('hx-get="' . Url::fromRoute('graph.status.refresh')->toString() . '"', $table[0]);
       self::assertStringContainsString('hx-trigger="every 5s"', $table[0]);
-      self::assertStringContainsString('hx-ext="morph"', $table[0]);
-      self::assertStringContainsString('hx-swap="morph:outerHTML ignoreTitle:true"', $table[0]);
+      self::assertStringContainsString('hx-swap="outerHTML ignoreTitle:true"', $table[0]);
+      // The pulses keep time with the clock, so a replaced table's pulse continues.
+      self::assertMatchesRegularExpression('~style="--graph-status-phase: -\d{1,4}ms"~', $table[0]);
       self::assertStringContainsString('hx-select="#' . GraphStatusController::STATUS . '"', $table[0]);
       self::assertStringContainsString('hx-target="this"', $table[0]);
     }

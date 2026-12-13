@@ -84,7 +84,8 @@ jobs:
             | tar xz -C "$RUNNER_TEMP/liblbug"
           # Builds instead of installs. Installing writes to the extension directory, which needs sudo, and PIE does
           # not use sudo without a terminal. The build stays in the PIE working directory.
-          pie build crazy-goat/ladybug-ext --enable-ladybug-static --with-liblbug="$RUNNER_TEMP/liblbug"
+          # PHP 8.6 removed the XtOffsetOf() macro, which ext-ladybug uses. offsetof() is the same.
+          CFLAGS="-include stddef.h -DXtOffsetOf=offsetof" pie build crazy-goat/ladybug-ext --enable-ladybug-static --with-liblbug="$RUNNER_TEMP/liblbug"
           cp "$(find ~/.config/pie -path '*/crazy-goat/ladybug-ext/modules/ladybug.so' | head -n 1)" ~/ladybug/
       - name: Enable ext-ladybug
         if: matrix.php != '8.6'
