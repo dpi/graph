@@ -8,6 +8,7 @@ use Drupal\auditfiles\Report as Reports;
 use Drupal\Core\Cache\RefinableCacheableDependencyInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\pinto\Object\DrupalInvokableSlotsTrait;
+use Pinto\Attribute\Asset\Css;
 use Pinto\Attribute\ObjectType\Slots;
 use Pinto\Slots\Slot;
 
@@ -19,6 +20,7 @@ use Pinto\Slots\Slot;
  *
  * @internal
  */
+#[Css('auditfiles-report.css')]
 #[Slots(slots: [
   new Slot(name: 'table', fillValueFromThemeObjectClassPropertyWhenEmpty: 'table'),
   new Slot(name: 'pager', fillValueFromThemeObjectClassPropertyWhenEmpty: 'pager'),
@@ -56,7 +58,7 @@ final class MissingMediaReport implements Reports\FileReportPageInterface, Refin
         : $this->t('Media @id', ['@id' => $reference->missing]);
       $referrer = $reference->referrer !== '' ? $reference->referrer : (string) $this->t('Not viewable');
       $rows[] = [
-        $missing,
+        Reports\FileReportTable::text($missing),
         Reports\FileReportTable::cell($reference->referrerGraph, $referrer, $reference->referrerUrl),
         $reference->field ?? '',
         $reference->relation,
@@ -64,6 +66,7 @@ final class MissingMediaReport implements Reports\FileReportPageInterface, Refin
     }
     $this->table = [
       '#type' => 'table',
+      '#attributes' => ['class' => ['auditfiles-report']],
       '#header' => [$this->t('Missing media'), $this->t('Referenced by'), $this->t('Field'), $this->t('Relation')],
       '#rows' => $rows,
       '#empty' => $this->t('Every media item content references or embeds exists.'),

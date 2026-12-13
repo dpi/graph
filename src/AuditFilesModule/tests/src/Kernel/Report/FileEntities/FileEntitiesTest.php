@@ -53,10 +53,12 @@ final class FileEntitiesTest extends FileReportTestBase {
     $rows = [];
     foreach ($table['#rows'] as $row) {
       self::assertIsArray($row);
-      [$cell, $uri] = $row;
+      [$cell, $uriCell] = $row;
       self::assertIsArray($cell);
-      self::assertIsString($uri);
+      self::assertIsArray($uriCell);
       self::assertIsArray($cell['data'] ?? NULL);
+      self::assertIsArray($uriCell['data'] ?? NULL);
+      $uri = \trim(\strip_tags((string) $renderer->renderInIsolation($uriCell['data'])));
       $html = (string) $renderer->renderInIsolation($cell['data']);
       self::assertStringContainsString('class="graph-node-link"', $html, $uri);
       $rows[] = [\trim(\strip_tags($html)), $uri];

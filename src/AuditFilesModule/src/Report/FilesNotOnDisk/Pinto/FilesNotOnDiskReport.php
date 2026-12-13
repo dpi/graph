@@ -8,6 +8,7 @@ use Drupal\auditfiles\Report as Reports;
 use Drupal\Core\Cache\RefinableCacheableDependencyInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\pinto\Object\DrupalInvokableSlotsTrait;
+use Pinto\Attribute\Asset\Css;
 use Pinto\Attribute\ObjectType\Slots;
 use Pinto\Slots\Slot;
 
@@ -19,6 +20,7 @@ use Pinto\Slots\Slot;
  *
  * @internal
  */
+#[Css('auditfiles-report.css')]
 #[Slots(slots: [
   new Slot(name: 'table', fillValueFromThemeObjectClassPropertyWhenEmpty: 'table'),
   new Slot(name: 'pager', fillValueFromThemeObjectClassPropertyWhenEmpty: 'pager'),
@@ -54,11 +56,12 @@ final class FilesNotOnDiskReport implements Reports\FileReportPageInterface, Ref
       $rows[] = [
         $file->fileId,
         Reports\FileReportTable::cell($file->graph, $file->label),
-        $file->uri,
+        Reports\FileReportTable::text($file->uri),
       ];
     }
     $this->table = [
       '#type' => 'table',
+      '#attributes' => ['class' => ['auditfiles-report']],
       '#header' => [$this->t('File ID'), $this->t('File'), $this->t('URI')],
       '#rows' => $rows,
       '#empty' => $this->t('The file of every file entity is there.'),

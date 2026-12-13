@@ -8,6 +8,7 @@ use Drupal\auditfiles\Report as Reports;
 use Drupal\Core\Cache\RefinableCacheableDependencyInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\pinto\Object\DrupalInvokableSlotsTrait;
+use Pinto\Attribute\Asset\Css;
 use Pinto\Attribute\ObjectType\Slots;
 use Pinto\Slots\Slot;
 
@@ -19,6 +20,7 @@ use Pinto\Slots\Slot;
  *
  * @internal
  */
+#[Css('auditfiles-report.css')]
 #[Slots(slots: [
   new Slot(name: 'table', fillValueFromThemeObjectClassPropertyWhenEmpty: 'table'),
   new Slot(name: 'pager', fillValueFromThemeObjectClassPropertyWhenEmpty: 'pager'),
@@ -51,10 +53,11 @@ final class BrokenMediaReport implements Reports\FileReportPageInterface, Refina
   ) {
     $rows = [];
     foreach ($entries() as $media) {
-      $rows[] = [Reports\FileReportTable::cell($media->graph, $media->label), $media->bundle, $media->uri ?? '', $media->problem->label()];
+      $rows[] = [Reports\FileReportTable::cell($media->graph, $media->label), $media->bundle, Reports\FileReportTable::text($media->uri ?? ''), $media->problem->label()];
     }
     $this->table = [
       '#type' => 'table',
+      '#attributes' => ['class' => ['auditfiles-report']],
       '#header' => [$this->t('Media'), $this->t('Media type'), $this->t('File'), $this->t('Problem')],
       '#rows' => $rows,
       '#empty' => $this->t('The file of every media item is there.'),

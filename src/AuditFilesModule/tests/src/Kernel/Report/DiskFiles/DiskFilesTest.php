@@ -10,7 +10,7 @@ use Drupal\auditfiles\Export;
 use Drupal\auditfiles\FileNodes;
 use Drupal\auditfiles\Report as Reports;
 use Drupal\auditfiles\Report\DiskFiles\Pinto as DiskFilesPinto;
-use Drupal\Core\Link;
+use Drupal\Core\Url;
 use Drupal\file\Entity\File;
 use Drupal\graph\Display\GraphEntities;
 use Drupal\Tests\auditfiles\Kernel\Report\FileReportTestBase;
@@ -113,13 +113,9 @@ final class DiskFilesTest extends FileReportTestBase {
     $report = $this->diskFiles(['mode' => 'directory', 'scheme' => 'public', 'directory' => '2026']);
     self::assertSame([['10', '1', '8 bytes']], $this->rows($report->directories, [0, 1, 2]));
     self::assertSame([['hero.jpg']], $this->rows($report->table, [0]));
-    $rows = $report->directories['#rows'] ?? NULL;
-    self::assertIsArray($rows);
-    self::assertIsArray($rows[0] ?? NULL);
-    $link = $rows[0][0] ?? NULL;
-    self::assertInstanceOf(Link::class, $link);
-    self::assertSame(['mode' => 'directory', 'scheme' => 'public', 'directory' => '2026/10'], $link->getUrl()->getOption('query'));
-    $attributes = $link->getUrl()->getOption('attributes');
+    $url = self::directoryUrl($report->directories);
+    self::assertSame(['mode' => 'directory', 'scheme' => 'public', 'directory' => '2026/10'], $url->getOption('query'));
+    $attributes = $url->getOption('attributes');
     self::assertIsArray($attributes);
     self::assertSame(DiskFilesPinto\DiskFilesReport::url(Reports\DiskFiles\DiskFileFilter::fromQuery(['mode' => 'directory', 'scheme' => 'public', 'directory' => '2026/10']))->toString(), $attributes['data-hx-get'] ?? NULL);
     // The trail has the schemes, the scheme, then the directory, which is not linked.
@@ -139,12 +135,8 @@ final class DiskFilesTest extends FileReportTestBase {
     $report = $this->diskFiles(['mode' => 'directory', 'scheme' => 'public', 'props' => 'size: 8']);
     self::assertSame([['2026', '1', '8 bytes']], $this->rows($report->directories, [0, 1, 2]));
     self::assertSame([], $this->rows($report->table, [0]));
-    $rows = $report->directories['#rows'] ?? NULL;
-    self::assertIsArray($rows);
-    self::assertIsArray($rows[0] ?? NULL);
-    $link = $rows[0][0] ?? NULL;
-    self::assertInstanceOf(Link::class, $link);
-    self::assertSame(['mode' => 'directory', 'scheme' => 'public', 'directory' => '2026', 'props' => 'size: 8'], $link->getUrl()->getOption('query'));
+    $url = self::directoryUrl($report->directories);
+    self::assertSame(['mode' => 'directory', 'scheme' => 'public', 'directory' => '2026', 'props' => 'size: 8'], $url->getOption('query'));
     // Rendered from a copy, because the renderer takes the array by reference, and the report properties are read
     // only.
     foreach ([$report->filters, $report->trail] as $links) {
@@ -203,6 +195,29 @@ final class DiskFilesTest extends FileReportTestBase {
 
   private function diskFilesReport(): Reports\DiskFiles\DiskFiles {
     return new Reports\DiskFiles\DiskFiles($this->fileNodes(), $this->container->get(GraphEntities::class));
+  }
+
+  /**
+   * Gets the URL of the first subdirectory in the table of subdirectories.
+   *
+   * @param array<string, mixed> $directories
+   *   The table of subdirectories.
+   */
+  private static function directoryUrl(array $directories): Url {
+    $rows = $directories['#rows'] ?? NULL;
+    self::assertIsArray($rows);
+    $row = $rows[0] ?? NULL;
+    self::assertIsArray($row);
+    $cell = $row[0] ?? NULL;
+    self::assertIsArray($cell);
+    $data = $cell['data'] ?? NULL;
+    self::assertIsArray($data);
+    $link = $data[1] ?? NULL;
+    self::assertIsArray($link);
+    $url = $link['#url'] ?? NULL;
+    self::assertInstanceOf(Url::class, $url);
+
+    return $url;
   }
 
 }

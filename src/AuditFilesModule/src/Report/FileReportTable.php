@@ -8,6 +8,7 @@ use Drupal\auditfiles\Settings\AuditfilesSettings;
 use Drupal\Component\Utility\Html;
 use Drupal\Core\Link;
 use Drupal\Core\Pager\PagerManagerInterface;
+use Drupal\Core\Render\Markup;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
 use Drupal\graph\Ui\Pinto\GraphTabNodeLink;
@@ -77,11 +78,11 @@ final readonly class FileReportTable {
    * The text is escaped markup, not '#plain_text'. An item_list (usedBy()) treats a child without '#type', '#theme' or
    * '#markup' as a nested list, and renders none of the text.
    *
-   * @return array{data: list<array<string, mixed>>}
+   * @return array{data: list<array<string, mixed>>, class: list<string>}
    *   A table cell.
    */
   public static function cell(?Url $graph, string $text, ?Url $url = NULL): array {
-    return ['data' => [self::nodeLink($graph), $url === NULL ? ['#markup' => Html::escape($text)] : Link::fromTextAndUrl($text, $url)->toRenderable()]];
+    return self::clip([self::nodeLink($graph), self::value($url === NULL ? ['#markup' => Html::escape($text)] : Link::fromTextAndUrl($text, $url)->toRenderable())]);
   }
 
   /**
@@ -89,11 +90,11 @@ final readonly class FileReportTable {
    *
    * The cell has the graph link of the usage node (FileUsageSource), then "File usage".
    *
-   * @return array{data: list<array<string, mixed>>}
+   * @return array{data: list<array<string, mixed>>, class: list<string>}
    *   A table cell.
    */
   public static function usage(?Url $usage): array {
-    return ['data' => [self::nodeLink($usage), ['#plain_text' => new TranslatableMarkup('File usage')]]];
+    return self::clip([self::nodeLink($usage), self::value(['#plain_text' => new TranslatableMarkup('File usage')])]);
   }
 
   /**
@@ -105,7 +106,7 @@ final readonly class FileReportTable {
    * @param list<Referrer> $referrers
    *   The referrers that use the file.
    *
-   * @return array{data: array<string, mixed>}
+   * @return array{data: array<string, mixed>, class: list<string>}
    *   A table cell (item_list).
    */
   public static function usedBy(array $referrers): array {
@@ -114,7 +115,45 @@ final readonly class FileReportTable {
       $items[] = self::cell($referrer->graph, $referrer->label, $referrer->url)['data'];
     }
 
-    return ['data' => ['#theme' => 'item_list', '#items' => $items]];
+    return self::clip(['#theme' => 'item_list', '#items' => $items, '#attributes' => ['class' => ['auditfiles-value']]]);
+  }
+
+  /**
+   * Builds a cell of text that can be long, such as a URI.
+   *
+   * @return array{data: array<string, mixed>, class: list<string>}
+   *   A table cell.
+   */
+  public static function text(string|\Stringable $text): array {
+    return self::clip(self::value(['#plain_text' => $text]));
+  }
+
+  /**
+   * Builds a cell that is one line, and clipped with an ellipsis.
+   *
+   * @param T $data
+   *   The render array of the cell.
+   *
+   * @return array{data: T, class: list<string>}
+   *   A table cell.
+   *
+   * @template T of array<array-key, mixed>
+   */
+  private static function clip(array $data): array {
+    return ['data' => $data, 'class' => ['auditfiles-clip']];
+  }
+
+  /**
+   * Wraps a render array in the span that shows whole when the clipped cell is hovered.
+   *
+   * @param array<string, mixed> $element
+   *   The render array.
+   *
+   * @return array<string, mixed>
+   *   The render array, wrapped.
+   */
+  private static function value(array $element): array {
+    return ['#prefix' => Markup::create('<span class="auditfiles-value">'), '#suffix' => Markup::create('</span>')] + $element;
   }
 
 }
