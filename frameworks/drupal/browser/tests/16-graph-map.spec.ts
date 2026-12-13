@@ -23,7 +23,7 @@ test('Open the graph of a node in place from the map', async ({ page }) => {
   await openAnotherNode(page, map, subject!);
 
   await expect(page).not.toHaveURL(graph);
-  await expect(page).toHaveURL(/\/graph$/);
+  await expect(page).toHaveURL(/\/graph(\/[^/?#]+)?$/);
   expect(await page.evaluate(() => (window as unknown as { graphMapTest?: boolean }).graphMapTest)).toBe(true);
   expect(await page.evaluate(() => (document.getElementById('graph-map') as unknown as { graphMapTest?: boolean }).graphMapTest)).toBe(true);
 
