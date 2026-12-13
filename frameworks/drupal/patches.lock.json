@@ -1,5 +1,5 @@
 {
-    "_hash": "911d2bfce29132e6cd4e12caba7deab5dd6b512fae65d3a8b296c1c07505c83a",
+    "_hash": "78737fad9b6a267520e971b2855943e75f1688237bfb84e1506bc33fd206fad8",
     "patches": {
         "drupal/entity_clone": [
             {
@@ -31,6 +31,16 @@
                 "description": "#3603992 Make Drupal 12 compatible while keeping Drupal 10 compatible (MR !972, commit 9438966)",
                 "url": "patches/webform-3603992-mr972-drupal-12.patch",
                 "sha256": "421f1d46bbe450ae62df465fd7dece3a8bb55b43be6fb02df75c1b48fbcf2643",
+                "depth": 1,
+                "extra": {
+                    "provenance": "patches-file:patches/composer.patches.json"
+                }
+            },
+            {
+                "package": "drupal/webform",
+                "description": "#3537358 Use PHP attributes instead of annotations for plugins (MR !659, commit 201b5d3)",
+                "url": "patches/webform-3537358-mr659-plugin-attributes.patch",
+                "sha256": "47b7363369bf3503e11d887a7f0ab5c19112db3c7dc406d9a4c5a7ccedf0a5e3",
                 "depth": 1,
                 "extra": {
                     "provenance": "patches-file:patches/composer.patches.json"

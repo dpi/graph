@@ -12,17 +12,17 @@ parameters:
 	excludePaths:
 		- ../../src/Bridge/Drupal/Tests
 	ignoreErrors:
-		# Drupal 12 declares KernelTestBase::$container as ?ContainerBuilder. The container is NULL only after
-		# tearDown(), so the tests call the container without a check:
+		# Drupal 12 declares KernelTestBase::$container as nullable. The container is NULL only after tearDown(), so the
+		# tests call the container without a check:
 		-
 			identifier: method.nonObject
-			message: '#^Cannot call method \w+\(\) on Drupal\\Core\\DependencyInjection\\ContainerBuilder\|null\.$#'
+			message: '#^Cannot call method \w+\(\) on (Drupal\\Core\\DependencyInjection\\ContainerBuilder|Symfony\\Component\\DependencyInjection\\ContainerInterface)\|null\.$#'
 			paths:
 				- web/modules/custom/*/tests/*
-			# Drupal 11 declares the container as ContainerBuilder, so the error does not occur there.
+			# Drupal 11 declares the container as not nullable, so the error does not occur there.
 			reportUnmatched: false
-		# Drupal 11.5 declares KernelTestBase::$container as ContainerInterface, which has no getServiceIds(), and Drupal
-		# 12 as ContainerBuilder. The container is a ContainerBuilder on both:
+		# Drupal 11.5 and 12 declare KernelTestBase::$container as ContainerInterface, which has no getServiceIds(). The
+		# container is a ContainerBuilder:
 		-
 			identifier: method.notFound
 			message: '#^Call to an undefined method Symfony\\Component\\DependencyInjection\\ContainerInterface::getServiceIds\(\)\.$#'

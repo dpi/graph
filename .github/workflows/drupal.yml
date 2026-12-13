@@ -43,6 +43,8 @@ jobs:
       # The same Composer project for each core version: only the core packages change.
       - name: Drupal ${{ matrix.drupal }}
         run: |
+          git switch -C main
+          composer install --no-interaction --no-progress --ignore-platform-req='ext-*'
           composer require --no-update --no-interaction drupal/core-composer-scaffold:~${{ matrix.drupal }}.0 \
             drupal/core-project-message:~${{ matrix.drupal }}.0 drupal/core-recipe-unpack:~${{ matrix.drupal }}.0 \
             drupal/core-recommended:~${{ matrix.drupal }}.0
@@ -209,6 +211,8 @@ jobs:
       # The same Composer project for each core version: only the core packages change.
       - name: Drupal ${{ matrix.drupal }}
         run: |
+          git switch -C main
+          composer install --no-interaction --no-progress
           composer require --no-update --no-interaction drupal/core-composer-scaffold:~${{ matrix.drupal }}.0 \
             drupal/core-project-message:~${{ matrix.drupal }}.0 drupal/core-recipe-unpack:~${{ matrix.drupal }}.0 \
             drupal/core-recommended:~${{ matrix.drupal }}.0
