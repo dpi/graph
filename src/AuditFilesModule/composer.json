@@ -15,11 +15,11 @@
         "behat/mink": "^1.12",
         "behat/mink-browserkit-driver": "^2.3",
         "composer/installers": "^2.1",
-        "drupal/webform": "^6.3",
-        "guzzlehttp/promises": "^2.6",
+        "drupal/webform": "^6.3.2",
+        "guzzlehttp/promises": "^2.6 || ^3.2",
         "league/csv": "^9.28",
         "phpoffice/phpspreadsheet": "^5.10",
-        "symfony/http-foundation": "^7.4.17"
+        "symfony/http-foundation": "^7.4.17 || ^8.2"
     },
     "suggest": {
         "league/csv": "Exports the reports as CSV.",

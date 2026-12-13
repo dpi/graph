@@ -20,7 +20,7 @@ variables:
   _COMPOSER_PATCHES_FILE: patches/composer.patches.json
   # Dependencies that do not declare Drupal 12 support yet. Composer installs them on Drupal 12 (the lenient plugin),
   # and the phpunit job adds ^12 to the .info.yml files of those modules.
-  _LENIENT_ALLOW_LIST: 'pinto'
+  _LENIENT_ALLOW_LIST: 'entity_clone,paragraphs,pinto,redirect,replicate,webform'
 
 # Core constraint, PHP version and Composer resolution for each composer and
 # phpunit job pair.
@@ -45,10 +45,11 @@ composer:
   variables:
     DRUPAL_CORE: $CORE
   script:
-    # Drupal 11.5 and later have the fix of the core patch in _COMPOSER_PATCHES_FILE, so the patch applies to 11.4 only.
+    # Drupal 11.5 and later have the fix of the core patch in _COMPOSER_PATCHES_FILE, so the core patch applies to 11.4
+    # only. The patches of the other projects apply to each core version.
     - |
       if [[ $CORE != "~11.4.0" ]]; then
-        unset _COMPOSER_PATCHES_FILE
+        php -r '$file = "patches/composer.patches.json"; $patches = json_decode(file_get_contents($file), TRUE); unset($patches["patches"]["drupal/core"]); file_put_contents($file, json_encode($patches));'
       fi
     - !reference [.composer-base, script]
     - |

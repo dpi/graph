@@ -2,6 +2,10 @@
     "patches": {
         "drupal/core": {
             "PHP 8.6: replace spl_object_hash() with spl_object_id() (#3616553)": "patches/core-3616553-spl-object-id.patch"
+        },
+        "drupal/webform": {
+            "#3603992 Make Drupal 12 compatible while keeping Drupal 10 compatible (MR !972, commit 9438966)": "patches/webform-3603992-mr972-drupal-12.patch",
+            "#3537358 Use PHP attributes instead of annotations for plugins (MR !659, commit 201b5d3)": "patches/webform-3537358-mr659-plugin-attributes.patch"
         }
     }
 }
