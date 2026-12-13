@@ -26,6 +26,7 @@
         "drupal/s3fs": "^3.13",
         "drupal/webform": "^6.3.2",
         "guzzlehttp/promises": "^2.6 || ^3.2",
+        "symfony/dependency-injection": "^7.4.17 || ^8.2",
         "symfony/http-foundation": "^7.4.17 || ^8.2"
     },
     "conflict": {

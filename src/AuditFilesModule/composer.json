@@ -19,6 +19,7 @@
         "guzzlehttp/promises": "^2.6 || ^3.2",
         "league/csv": "^9.28",
         "phpoffice/phpspreadsheet": "^5.10",
+        "symfony/dependency-injection": "^7.4.17 || ^8.2",
         "symfony/http-foundation": "^7.4.17 || ^8.2"
     },
     "suggest": {

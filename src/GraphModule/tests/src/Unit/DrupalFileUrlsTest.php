@@ -24,9 +24,9 @@ final class DrupalFileUrlsTest extends UnitTestCase {
    * Tests that without a base URL in the request context, a path is read on the host of every scheme.
    */
   public function testNoBaseUrl(): void {
-    $wrapper = $this->createMock(LocalStream::class);
+    $wrapper = $this->createStub(LocalStream::class);
     $wrapper->method('getExternalUrl')->willReturn('/sites/default/files/dpi-graph-url-prefix');
-    $streamWrappers = $this->createMock(StreamWrapperManagerInterface::class);
+    $streamWrappers = $this->createStub(StreamWrapperManagerInterface::class);
     $streamWrappers->method('getViaScheme')->willReturn($wrapper);
     $fileSystems = new Source\FileSystem\FileSystems(
       new Source\FileSystem\LocalFileSystem('public', '/tmp', new Source\FileSystem\FileIds('salt')),

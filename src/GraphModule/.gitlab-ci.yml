@@ -64,9 +64,9 @@ composer:
 phpunit:
   extends: [.phpunit-base, .matrix]
   variables:
-    # As the tests outside drupal.org: the template checks deprecations from Drupal 11.5, and the dependencies have
-    # many.
-    SYMFONY_DEPRECATIONS_HELPER: disabled
+    # As the tests outside drupal.org: from Drupal 11.5, run-tests.sh fails a test on any deprecation, and the
+    # dependencies trigger many.
+    _RUNTESTS_EXTRA: --suppress-deprecations
   script:
     # On Drupal 12, the dependencies of _LENIENT_ALLOW_LIST declare Drupal 12 support, as in the template's
     # "phpunit (next major)" job.
