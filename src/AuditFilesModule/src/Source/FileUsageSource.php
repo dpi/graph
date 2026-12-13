@@ -20,7 +20,8 @@ use Drupal\Core\Database\Connection;
  *
  * Each usage node is an origin. A change to the usage of a file syncs only that origin (manifestOf(), FileUsageSync).
  *
- * The table is read in chunks of file ids, in file id order.
+ * The table is read in chunks of file ids, in file id order. Each usage node also brings the file entity node, so a
+ * load counts its progress in file ids (StepSourceInterface) rather than in nodes.
  *
  * @internal
  */
@@ -29,7 +30,7 @@ use Drupal\Core\Database\Connection;
     label: 'File usage',
     description: 'Which files Drupal tracks usage of (the file_usage table), as a node linked to each file entity, so the audit of files can compare the files with their usage.',
 )]
-final class FileUsageSource implements Bridge\Sync\OriginSourceInterface {
+final class FileUsageSource implements Bridge\Sync\OriginSourceInterface, Source\StepSourceInterface {
 
   use Sync\FromManifests;
 
@@ -53,6 +54,12 @@ final class FileUsageSource implements Bridge\Sync\OriginSourceInterface {
    */
   private const USAGE_TABLE = 'file_usage';
 
+  /**
+   * @var (\Closure(int<0, max>): void)|null
+   *   called with the number of file ids in each chunk read
+   */
+  private ?\Closure $step = NULL;
+
   public function __construct(
     private readonly Connection $database,
   ) {
@@ -60,6 +67,9 @@ final class FileUsageSource implements Bridge\Sync\OriginSourceInterface {
 
   /**
    * Counts the file ids with usage.
+   *
+   * @return int<0, max>
+   *   The number of file ids with usage.
    */
   public function nodeCount(): int {
     if (!$this->hasTable()) {
@@ -74,7 +84,23 @@ final class FileUsageSource implements Bridge\Sync\OriginSourceInterface {
       ->execute()
       ?->fetchField();
 
-    return \is_numeric($count) ? (int) $count : 0;
+    return \is_numeric($count) ? \max(0, (int) $count) : 0;
+  }
+
+  public function stepUnit(): string {
+    return 'files';
+  }
+
+  /**
+   * Counts the file ids with usage, one step each.
+   */
+  public function stepCount(): int {
+    return $this->nodeCount();
+  }
+
+  #[\NoDiscard]
+  public function withStep(?\Closure $step): static {
+    return clone($this, ['step' => $step]);
   }
 
   /**
@@ -106,6 +132,7 @@ final class FileUsageSource implements Bridge\Sync\OriginSourceInterface {
         yield $this->manifest(FileUsageNode::of((string) $fileId));
         $last = $fileId;
       }
+      $this->step?->__invoke(\count($fileIds));
       $more = \count($fileIds) === self::CHUNK;
     }
   }
