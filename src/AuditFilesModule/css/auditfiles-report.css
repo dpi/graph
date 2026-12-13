@@ -1,0 +1,29 @@
+/**
+ * Styles the report tables, so each row is one line.
+ *
+ * A header does not wrap. A cell of a short value, such as a size or a date, does not wrap, and is as wide as the value.
+ * A clipped cell (.auditfiles-clip), such as a file or a URI, shares the width left over, and the text that does not
+ * fit ends with an ellipsis. The max-width lets the cell be narrower than the text.
+ */
+.auditfiles-report :is(th, td) { white-space: nowrap; }
+.auditfiles-report td { width: 1%; }
+.auditfiles-report td.auditfiles-clip { width: auto; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The referrers of a file are a list, on one line and separated by commas. */
+.auditfiles-report td.auditfiles-clip :is(.item-list, ul, li) { display: inline; margin: 0; padding: 0; list-style: none; }
+.auditfiles-report td.auditfiles-clip li:not(:last-child)::after { content: ", "; }
+/* When a clipped cell is hovered or has focus, the whole value shows on one line over the cells beside it, so the row
+   keeps its height. The background is the hovered row on the page, so the value hides the cells under it. The
+   negative margin keeps the text where it was. */
+.auditfiles-report td.auditfiles-clip:is(:hover, :focus-within) { overflow: visible; }
+.auditfiles-report td.auditfiles-clip:is(:hover, :focus-within) .auditfiles-value {
+  --auditfiles-value-bg: var(--admin-color-bg-item, var(--color-bgblue-hover, transparent));
+  position: relative;
+  z-index: 1;
+  background: linear-gradient(var(--auditfiles-value-bg), var(--auditfiles-value-bg)), var(--admin-color-bg-surface, var(--color-white, Canvas));
+  margin-inline-start: -.375rem;
+  padding: .125rem .375rem;
+  border-radius: .25rem;
+  box-shadow: 0 1px 4px rgb(0 0 0 / .2);
+}
+/* A referrer in the list is a value too, and only the list has the background. */
+.auditfiles-report .auditfiles-value .auditfiles-value { margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; }

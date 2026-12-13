@@ -10,12 +10,12 @@ use Drupal\auditfiles\Report as Reports;
 use Drupal\Core\Cache\RefinableCacheableDependencyInterface;
 use Drupal\Core\Datetime\DateFormatterInterface;
 use Drupal\Core\Htmx\Htmx;
-use Drupal\Core\Link;
 use Drupal\Core\StringTranslation\ByteSizeMarkup;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
 use Drupal\pinto\Object\DrupalInvokableSlotsTrait;
+use Pinto\Attribute\Asset\Css;
 use Pinto\Attribute\ObjectType\Slots;
 use Pinto\Slots\Slot;
 
@@ -33,6 +33,7 @@ use Pinto\Slots\Slot;
  *
  * @internal
  */
+#[Css('auditfiles-report.css')]
 #[Slots(slots: [
   new Slot(name: 'export', fillValueFromThemeObjectClassPropertyWhenEmpty: 'export'),
   new Slot(name: 'filters', fillValueFromThemeObjectClassPropertyWhenEmpty: 'filters'),
@@ -161,6 +162,7 @@ final class DiskFilesReport implements Reports\FileReportPageInterface, Refinabl
     }
     $this->table = $listsFiles ? [
       '#type' => 'table',
+      '#attributes' => ['class' => ['auditfiles-report']],
       '#header' => [$this->t('File'), $this->t('File system'), $this->t('Size'), $this->t('Modified'), $this->t('File entity')],
       '#rows' => $rows,
       '#empty' => $filter->byDirectory ? $this->t('The directory has no files.') : $this->t('The graph has no files on disk.'),
@@ -275,7 +277,7 @@ final class DiskFilesReport implements Reports\FileReportPageInterface, Refinabl
     foreach ($directories as $directory) {
       $subdirectory = $filter->withDirectory($directory->scheme, $directory->directory);
       $rows[] = [
-        Link::fromTextAndUrl($directory->name(), self::url($subdirectory)->setOption('attributes', self::htmx($subdirectory))),
+        Reports\FileReportTable::cell(NULL, $directory->name(), self::url($subdirectory)->setOption('attributes', self::htmx($subdirectory))),
         $directory->files,
         ByteSizeMarkup::create($directory->size),
       ];
@@ -283,6 +285,7 @@ final class DiskFilesReport implements Reports\FileReportPageInterface, Refinabl
 
     return [
       '#type' => 'table',
+      '#attributes' => ['class' => ['auditfiles-report']],
       '#header' => [$filter->scheme === NULL ? $this->t('Scheme') : $this->t('Directory'), $this->t('Files'), $this->t('Size')],
       '#rows' => $rows,
       '#empty' => $this->t('The graph has no files on disk.'),

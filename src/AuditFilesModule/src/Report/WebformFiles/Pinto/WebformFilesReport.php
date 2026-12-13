@@ -9,6 +9,7 @@ use Drupal\Core\Cache\RefinableCacheableDependencyInterface;
 use Drupal\Core\Link;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\pinto\Object\DrupalInvokableSlotsTrait;
+use Pinto\Attribute\Asset\Css;
 use Pinto\Attribute\ObjectType\Slots;
 use Pinto\Slots\Slot;
 
@@ -20,6 +21,7 @@ use Pinto\Slots\Slot;
  *
  * @internal
  */
+#[Css('auditfiles-report.css')]
 #[Slots(slots: [
   new Slot(name: 'table', fillValueFromThemeObjectClassPropertyWhenEmpty: 'table'),
   new Slot(name: 'pager', fillValueFromThemeObjectClassPropertyWhenEmpty: 'pager'),
@@ -58,7 +60,7 @@ final class WebformFilesReport implements Reports\FileReportPageInterface, Refin
     foreach ($available ? $entries() : [] as $file) {
       $rows[] = [
         Reports\FileReportTable::cell($file->graph, $file->label),
-        $file->uri,
+        Reports\FileReportTable::text($file->uri),
         $file->webformUrl === NULL ? $file->webform : Link::fromTextAndUrl($file->webform, $file->webformUrl),
         Reports\FileReportTable::cell($file->submissionGraph, $file->submission, $file->submissionUrl),
         $file->ownerUrl === NULL ? $file->owner : Link::fromTextAndUrl($file->owner, $file->ownerUrl),
@@ -67,6 +69,7 @@ final class WebformFilesReport implements Reports\FileReportPageInterface, Refin
     }
     $this->table = [
       '#type' => 'table',
+      '#attributes' => ['class' => ['auditfiles-report']],
       '#header' => [$this->t('File'), $this->t('URI'), $this->t('Webform'), $this->t('Submission'), $this->t('Submitted by'), $this->t('Element')],
       '#rows' => $rows,
       '#empty' => $this->t('The graph has no files uploaded with a webform submission. The audited graph needs the Webform feature enabled.'),

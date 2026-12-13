@@ -8,6 +8,7 @@ use Drupal\auditfiles\Report as Reports;
 use Drupal\Core\Cache\RefinableCacheableDependencyInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\pinto\Object\DrupalInvokableSlotsTrait;
+use Pinto\Attribute\Asset\Css;
 use Pinto\Attribute\ObjectType\Slots;
 use Pinto\Slots\Slot;
 
@@ -19,6 +20,7 @@ use Pinto\Slots\Slot;
  *
  * @internal
  */
+#[Css('auditfiles-report.css')]
 #[Slots(slots: [
   new Slot(name: 'table', fillValueFromThemeObjectClassPropertyWhenEmpty: 'table'),
   new Slot(name: 'pager', fillValueFromThemeObjectClassPropertyWhenEmpty: 'pager'),
@@ -51,10 +53,11 @@ final class SharedMediaFilesReport implements Reports\FileReportPageInterface, R
   ) {
     $rows = [];
     foreach ($entries() as $file) {
-      $rows[] = [Reports\FileReportTable::cell($file->graph, $file->label), $file->uri, Reports\FileReportTable::usedBy($file->media)];
+      $rows[] = [Reports\FileReportTable::cell($file->graph, $file->label), Reports\FileReportTable::text($file->uri), Reports\FileReportTable::usedBy($file->media)];
     }
     $this->table = [
       '#type' => 'table',
+      '#attributes' => ['class' => ['auditfiles-report']],
       '#header' => [$this->t('File'), $this->t('URI'), $this->t('Media')],
       '#rows' => $rows,
       '#empty' => $this->t('No two media items are of the same file.'),
