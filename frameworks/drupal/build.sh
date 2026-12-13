@@ -99,7 +99,7 @@ s3() {
 add_setting() {
   local settings=web/sites/default/settings.php name=$1
   shift
-  if ! grep -qF "['$name']" "$settings"; then
+  if ! grep -E '^\$(settings|config)\[' "$settings" | grep -qF "['$name']"; then
     chmod u+w "$settings"
     printf '\n' >> "$settings"
     printf '%s\n' "$@" >> "$settings"
