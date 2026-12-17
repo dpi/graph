@@ -57,7 +57,9 @@ jobs:
             composer config --json extra.patches '{"drupal/core": {"PHP 8.6: replace spl_object_hash() with spl_object_id() (#3616553)": "../../src/GraphModule/patches/core-3616553-spl-object-id.patch"}}'
             composer patches-relock
           fi
-          composer update --with-all-dependencies --no-interaction --no-progress --ignore-platform-req='ext-*'
+          composer update drupal/core-composer-scaffold drupal/core-project-message drupal/core-recipe-unpack \
+            drupal/core-recommended drupal/core-dev \
+            --with-all-dependencies --minimal-changes --no-interaction --no-progress --ignore-platform-req='ext-*'
       # --error-format=github prints each error as a GitHub annotation, which
       # shows the error on the matching line of the pull request diff. GitHub
       # needs paths from the repository root, so sed rewrites the paths.
@@ -233,7 +235,9 @@ jobs:
             composer config --json extra.patches '{"drupal/core": {"PHP 8.6: replace spl_object_hash() with spl_object_id() (#3616553)": "../../src/GraphModule/patches/core-3616553-spl-object-id.patch"}}'
             composer patches-relock
           fi
-          composer update --with-all-dependencies --no-interaction --no-progress
+          composer update drupal/core-composer-scaffold drupal/core-project-message drupal/core-recipe-unpack \
+            drupal/core-recommended drupal/core-dev \
+            --with-all-dependencies --minimal-changes --no-interaction --no-progress
 
       - name: Start the web server
         working-directory: frameworks/drupal/web
