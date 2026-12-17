@@ -30,6 +30,7 @@ use Symfony\Component\Console\Output\OutputInterface;
  */
 #[AsCommand(
     name: 'graph:load',
+    description: 'Create the schema and load the site sources, or the sources named, into every graph connection, or just the one named',
 )]
 final class DrupalGraphLoadCommand extends Console\Command\AbstractGraphLoadCommand
 {
