@@ -20,7 +20,8 @@
   background-color: var(--graph-status-color);
 }
 
-/* The pulse: a ring of the circle's colour, growing and fading. */
+/* The pulse: a ring of the circle's colour, growing and fading. Every pulse keeps time with the page's clock
+   (graph-status-indicator.js), so a refreshed table's pulses continue where the replaced table's were. */
 .graph-status-indicator__circle::after {
   position: absolute;
   inset: 0;
@@ -28,7 +29,6 @@
   border-radius: 50%;
   background-color: var(--graph-status-color);
   animation: graph-status-pulse 2s ease-out infinite;
-  animation-delay: var(--graph-status-phase, 0s);
 }
 
 @keyframes graph-status-pulse {

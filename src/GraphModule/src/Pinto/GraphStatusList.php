@@ -23,6 +23,7 @@ enum GraphStatusList: string implements ObjectListInterface {
   use ObjectListTrait;
 
   #[Definition(GraphStatusIndicator::class)]
+  #[DependencyOn(dependency: 'core/drupal')]
   case Indicator = 'graph_status_indicator';
 
   #[Definition(GraphStatus::class)]
