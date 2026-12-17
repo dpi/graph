@@ -11,7 +11,7 @@ name: split
 on:
   push:
     branches: [main]
-    tags: ['core/*', 'graph/*', 'auditfiles/*']
+    tags: ['core/*', 'graph/*', 'auditfiles/*', 'reachability/*']
 
 concurrency:
   group: split-${{ github.ref }}

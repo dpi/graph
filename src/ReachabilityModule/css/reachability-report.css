@@ -1,0 +1,57 @@
+/**
+ * Lays out the filter form above a report table on one line: the fields, then the buttons, along the bottom edge of the
+ * inputs. The form wraps on a narrow screen.
+ */
+.reachability-report-filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 1rem; }
+.reachability-report-filter :is(.form-item, .form-actions) { margin-block: 0 1rem; }
+.reachability-report-filter .form-actions .button { margin-block: 0; }
+
+/**
+ * Styles the report tables, so each row is one line.
+ *
+ * A header does not wrap. A cell of a short value, such as a host or a date, does not wrap, and is as wide as the value.
+ * A clipped cell (.reachability-clip), such as a URL or the origins of a URL, shares the width left over, and the text that does not
+ * fit ends with an ellipsis. The max-width lets the cell be narrower than the text.
+ */
+.reachability-report :is(th, td) { white-space: nowrap; }
+.reachability-report td { width: 1%; }
+.reachability-report td.reachability-clip { width: auto; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The origins of a URL are a list, on one line and separated by commas. */
+.reachability-report td.reachability-clip :is(.item-list, ul, li) { display: inline; margin: 0; padding: 0; list-style: none; }
+.reachability-report td.reachability-clip li:not(:last-child)::after { content: ", "; }
+/* When a clipped cell is hovered or has focus, the whole value shows on one line over the cells beside it, so the row
+   keeps its height. The background is the hovered row on the page, so the value hides the cells under it. The
+   negative margin keeps the text where it was. */
+.reachability-report td.reachability-clip:is(:hover, :focus-within) { overflow: visible; }
+.reachability-report td.reachability-clip:is(:hover, :focus-within) .reachability-value {
+  --reachability-value-bg: var(--admin-color-bg-item, var(--color-bgblue-hover, transparent));
+  position: relative;
+  z-index: 1;
+  background: linear-gradient(var(--reachability-value-bg), var(--reachability-value-bg)), var(--admin-color-bg-surface, var(--color-white, Canvas));
+  margin-inline-start: -.375rem;
+  padding: .125rem .375rem;
+  border-radius: .25rem;
+  box-shadow: 0 1px 4px rgb(0 0 0 / .2);
+}
+/* An origin in the list is a value too, and only the list has the background. */
+.reachability-report .reachability-value .reachability-value { margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+
+/**
+ * Shows the status of the last fetch of a URL on a rounded background of the colour of the status. The background is
+ * a light tint of the colour, and the text keeps the colour of the table, so the status reads in a light and a dark
+ * theme.
+ */
+.reachability-status {
+  --reachability-status-color: 128 128 128;
+  display: inline-block;
+  padding: .0625rem .5rem;
+  border-radius: 999px;
+  background: rgb(var(--reachability-status-color) / .18);
+  box-shadow: inset 0 0 0 1px rgb(var(--reachability-status-color) / .35);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+.reachability-status--success { --reachability-status-color: 34 160 75; }
+.reachability-status--info { --reachability-status-color: 40 120 220; }
+.reachability-status--warning { --reachability-status-color: 230 150 0; }
+.reachability-status--error { --reachability-status-color: 215 50 50; }

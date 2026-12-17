@@ -1,0 +1,172 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\reachability\Sync;
+
+use Drupal\graph\Entity\Graph;
+use Drupal\reachability\CheckedGraph;
+use Drupal\reachability\Fetch\Fetches;
+use Drupal\reachability\Url\GraphUrls;
+use Drupal\reachability\Url\TrackedUrl;
+use Drupal\reachability\Url\TrackedUrls;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Lock\LockFactory;
+
+/**
+ * Syncs the URL table with the URLs of other sites in the checked graph.
+ *
+ * A sync streams the URLs of the graph (GraphUrls) in batches of BATCH URLs. For each batch, the sync reads the
+ * fingerprints of the batch's URLs (TrackedUrls::fingerprints()), and:
+ * - adds the URLs the table does not have.
+ * - replaces the origins of a URL when its fingerprint changed. Origin rows are read only for a URL that several
+ *   remote nodes have, to merge the origins.
+ * - records each URL as seen (TrackedUrls::markSeen()).
+ *
+ * Then the sync removes the URLs it has not seen, so a URL is removed once no remote node has it, and makes the fetch
+ * states follow the uses of each URL (Fetches::syncStates()): a use without a fetch state gets one due now, and the
+ * fetch state of a use the URL lost is removed.
+ *
+ * Also:
+ * - memory grows with the batch, not with the URLs of the graph: the URLs seen are kept in a table, not in PHP.
+ * - the sync runs in one transaction (TrackedUrls::transaction()), and a sync that changes nothing writes only the
+ *   table of the URLs seen, which is emptied at the end.
+ * - one sync runs at a time: a sync that starts while another runs returns NULL.
+ *
+ * @internal
+ */
+final readonly class UrlSync {
+
+  /**
+   * The lock name of a running sync.
+   */
+  public const LOCK = 'reachability.sync';
+
+  /**
+   * How long a sync holds the lock at most, in seconds.
+   */
+  private const LOCK_TIMEOUT = 3600.0;
+
+  /**
+   * How many URLs one batch of a sync has.
+   */
+  private const BATCH = 1000;
+
+  public function __construct(
+    private CheckedGraph $checkedGraph,
+    private GraphUrls $graphUrls,
+    private TrackedUrls $trackedUrls,
+    private Fetches $fetches,
+    private SyncState $state,
+    #[Autowire(service: 'reachability.lock_factory')]
+    private LockFactory $locks,
+  ) {
+  }
+
+  /**
+   * Syncs the URL table with the checked graph.
+   *
+   * @return \Drupal\reachability\Sync\UrlSyncResult|null
+   *   What the sync changed, or NULL when another sync is running.
+   *
+   * @throws \Drupal\reachability\Sync\NoGraphException
+   *   When there is no graph to read the URLs from.
+   * @throws \Throwable
+   *   When the graph cannot be read.
+   */
+  public function sync(): ?UrlSyncResult {
+    $graph = $this->checkedGraph->graph() ?? throw NoGraphException::create();
+    $lock = $this->locks->createLock(self::LOCK, self::LOCK_TIMEOUT, autoRelease: FALSE);
+    if (!$lock->acquire()) {
+      return NULL;
+    }
+
+    try {
+      $result = $this->trackedUrls->transaction(fn(): UrlSyncResult => $this->apply(
+        graph: $graph,
+        urls: $this->graphUrls->urls($this->checkedGraph->store($graph)),
+      ));
+      $this->state->synced();
+    }
+    finally {
+      $lock->release();
+    }
+
+    return $result;
+  }
+
+  /**
+   * Writes the changes that make the URL table match the URLs found.
+   *
+   * A URL tracked and not found is removed. $urls has the URLs found in the graph, keyed by hash, a URL once per remote
+   * node.
+   *
+   * @phpstan-param iterable<string, \Drupal\reachability\Url\TrackedUrl> $urls
+   */
+  private function apply(Graph $graph, iterable $urls): UrlSyncResult {
+    $this->trackedUrls->clearSeen();
+    $batch = [];
+    foreach ($urls as $hash => $url) {
+      // Another remote node with the URL, as a graph seeded before a change of the normalisation can have.
+      $batch[$hash] = isset($batch[$hash]) ? $batch[$hash]->merge($url) : $url;
+      if (\count($batch) >= self::BATCH) {
+        $this->applyBatch($batch);
+        $batch = [];
+      }
+    }
+    $this->applyBatch($batch);
+
+    $removed = $this->trackedUrls->removeUnseen();
+    $this->fetches->syncStates();
+    [$seen, $added, $changed] = $this->trackedUrls->seenCounts();
+    $this->trackedUrls->clearSeen();
+
+    return new UrlSyncResult(
+      graph: (string) $graph->id(),
+      added: $added,
+      removed: $removed,
+      changed: $changed,
+      unchanged: \max(0, $seen - $added - $changed),
+    );
+  }
+
+  /**
+   * Writes the changes of a batch of URLs found, and records the URLs as seen.
+   *
+   * A URL an earlier batch has seen is merged with the origins and uses the table has for the URL now.
+   *
+   * @phpstan-param array<string, \Drupal\reachability\Url\TrackedUrl> $batch
+   */
+  private function applyBatch(array $batch): void {
+    if ($batch === []) {
+      return;
+    }
+    $hashes = \array_map(\strval(...), \array_keys($batch));
+    $seen = $this->trackedUrls->seen($hashes);
+    foreach ($this->trackedUrls->withOrigins(\array_keys($seen)) as $hash => $stored) {
+      $batch[$hash] = $stored->merge($batch[$hash]);
+    }
+
+    $tracked = $this->trackedUrls->fingerprints($hashes);
+    $new = [];
+    $changed = [];
+    $before = [];
+    foreach ($batch as $hash => $url) {
+      $fingerprint = $tracked[$hash] ?? NULL;
+      if ($fingerprint === NULL) {
+        $new[] = $url;
+      }
+      elseif ($fingerprint !== TrackedUrl::fingerprint($url->origins, $url->link, $url->media, $url->originUses)) {
+        $changed[$hash] = $url;
+      }
+      if (!isset($seen[$hash])) {
+        $before[$hash] = $fingerprint;
+      }
+    }
+
+    $this->trackedUrls->add($new);
+    $this->trackedUrls->replace($changed);
+    $this->trackedUrls->markSeen($before);
+  }
+
+}

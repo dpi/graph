@@ -1,0 +1,11 @@
+reachability.settings:
+  title: 'Configure'
+  route_name: reachability.settings
+  class: Drupal\Core\Menu\LocalActionWithDestination
+  appears_on:
+    - reachability.reports
+    - reachability.links
+    - reachability.media
+
+reachability.export:
+  deriver: Drupal\reachability\Plugin\Derivative\ExportLocalActions

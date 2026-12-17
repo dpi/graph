@@ -1,0 +1,570 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\Tests\reachability\Kernel;
+
+use Dpi\Graph\AdapterGraphStore;
+use Dpi\Graph\GraphStoreInterface;
+use Drupal\Core\Database\Connection;
+use Drupal\Core\DependencyInjection\ContainerBuilder;
+use Drupal\Core\Form\FormState;
+use Drupal\Core\Lock\DatabaseLockBackend;
+use Drupal\Core\Routing\RouteMatch;
+use Drupal\field\Entity\FieldConfig;
+use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\graph\Entity\Graph;
+use Drupal\graph\Sync\GraphUpdates;
+use Drupal\KernelTests\KernelTestBase;
+use Drupal\media\Entity\Media;
+use Drupal\media\MediaInterface;
+use Drupal\node\Entity\Node;
+use Drupal\node\Entity\NodeType;
+use Drupal\node\NodeInterface;
+use Drupal\reachability\DependencyInjection\ReportsPass;
+use Drupal\reachability\EventSubscriber\ReportsSubscriber;
+use Drupal\reachability\Export;
+use Drupal\reachability\Fetch\Fetches;
+use Drupal\reachability\Fetch\FetchHosts;
+use Drupal\reachability\Fetch\FetchKind;
+use Drupal\reachability\Fetch\FetchResult;
+use Drupal\reachability\Form\ReachabilitySettingsForm;
+use Drupal\reachability\Form\ReportFilterForm;
+use Drupal\reachability\Hook\ReportLinks;
+use Drupal\reachability\Plugin\Menu\LocalAction\ExportLocalAction;
+use Drupal\reachability\Report as Reports;
+use Drupal\reachability\Routing\ReportRoutes;
+use Drupal\reachability\Sync\UrlSync;
+use Drupal\reachability\Sync\UrlSyncResult;
+use Drupal\reachability\Url\GraphUrls;
+use Drupal\reachability\Url\TrackedUrl;
+use Drupal\reachability\Url\TrackedUrls;
+use Drupal\Tests\graph\Traits\GraphStoreTrait;
+use Drupal\Tests\media\Traits\MediaTypeCreationTrait;
+use Drupal\Tests\SchemaCheckTestTrait;
+use Drupal\Tests\user\Traits\UserCreationTrait;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PHPUnit\Framework\Attributes;
+use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\HttpKernelInterface;
+use function Safe\fclose;
+use function Safe\fopen;
+use function Safe\ob_get_clean;
+use function Safe\ob_start;
+use function Safe\tempnam;
+use function Safe\unlink;
+
+/**
+ * Tests the uses of each URL, and the Links and Media reports.
+ *
+ * A page links to other sites with a link field. Remote video media is of other sites. A URL can be both: a page links
+ * to a video that a media item is of. The `link` and `media` columns of the URL table follow the uses as content
+ * changes, and each report lists the URLs of the report's use.
+ */
+#[Attributes\CoversClass(GraphUrls::class)]
+#[Attributes\CoversClass(UrlSync::class)]
+#[Attributes\CoversClass(TrackedUrls::class)]
+#[Attributes\CoversClass(ExportLocalAction::class)]
+#[Attributes\CoversClass(Reports\ReachabilityReport::class)]
+#[Attributes\CoversClass(Reports\EnabledReports::class)]
+#[Attributes\CoversClass(Reports\UrlReport::class)]
+#[Attributes\CoversClass(Reports\UrlReportTable::class)]
+#[Attributes\CoversClass(Reports\UrlFilter::class)]
+#[Attributes\CoversClass(Reports\FetchStatus::class)]
+#[Attributes\CoversClass(Reports\UrlSort::class)]
+#[Attributes\CoversClass(Reports\Controller\ReportControllerBase::class)]
+#[Attributes\CoversClass(Reports\Pinto\LinksReport::class)]
+#[Attributes\CoversClass(Reports\Pinto\MediaReport::class)]
+#[Attributes\CoversClass(Export\ExportRoutes::class)]
+#[Attributes\CoversClass(Export\ExportFill::class)]
+#[Attributes\CoversClass(Export\ExportTable::class)]
+#[Attributes\CoversClass(Export\Xlsx\XlsxFormat::class)]
+#[Attributes\CoversClass(Export\Controller\ExportController::class)]
+#[Attributes\CoversClass(ReportFilterForm::class)]
+#[Attributes\CoversClass(ReportsPass::class)]
+#[Attributes\CoversClass(ReportRoutes::class)]
+#[Attributes\CoversClass(ReportLinks::class)]
+#[Attributes\CoversClass(ReportsSubscriber::class)]
+#[Attributes\CoversClass(ReachabilitySettingsForm::class)]
+#[Attributes\Group('reachability')]
+#[Attributes\RunTestsInSeparateProcesses]
+final class ReportsTest extends KernelTestBase {
+
+  use GraphStoreTrait;
+  use MediaTypeCreationTrait;
+  use SchemaCheckTestTrait;
+  use UserCreationTrait;
+
+  private const VIDEO = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+
+  private const VIMEO = 'https://vimeo.com/76979871';
+
+  private const PAGE = 'https://example.com/a';
+
+  protected static $modules = [
+    'system',
+    'user',
+    'field',
+    'file',
+    'image',
+    'link',
+    'media',
+    'node',
+    'text',
+    'filter',
+    'pinto',
+    'graph',
+    'sm',
+    'reachability',
+  ];
+
+  /**
+   * The store of the `site` graph.
+   */
+  private AdapterGraphStore $default;
+
+  /**
+   * The source field of the remote video media type.
+   */
+  private string $sourceField;
+
+  public function register(ContainerBuilder $container): void {
+    parent::register($container);
+    // GraphServiceProvider::process() reads this parameter later. The default connection is the Drupal database.
+    $container->setParameter('graph.default', 'drupal');
+    // KernelTestBase registers a lock backend that grants every lock, so the sync lock is never held.
+    $container->register('lock', DatabaseLockBackend::class)->addArgument(new Reference('database'));
+  }
+
+  protected function setUp(): void {
+    parent::setUp();
+    $this->installEntitySchema('user');
+    $this->installEntitySchema('file');
+    $this->installEntitySchema('media');
+    $this->installEntitySchema('node');
+    $this->installSchema('file', ['file_usage']);
+    $this->installSchema('node', ['node_access']);
+    $this->installSchema('reachability', [TrackedUrls::TABLE, TrackedUrls::ORIGIN_TABLE, TrackedUrls::SEEN_TABLE, Fetches::TABLE, Fetches::STATE_TABLE, FetchHosts::TABLE]);
+    $this->installConfig(['field', 'system', 'image', 'file', 'media', 'node', 'filter', 'graph', 'reachability']);
+
+    // The thumbnail is downloaded later, so saving a media item fetches nothing.
+    $type = $this->createMediaType('oembed:video', ['id' => 'remote_video', 'queue_thumbnail_downloads' => TRUE]);
+    $this->sourceField = (string) $type->getSource()->getSourceFieldDefinition($type)?->getName();
+    NodeType::create(['type' => 'page', 'name' => 'Page'])->save();
+    FieldStorageConfig::create(['field_name' => 'field_link', 'entity_type' => 'node', 'type' => 'link', 'cardinality' => -1])->save();
+    FieldConfig::create(['field_name' => 'field_link', 'entity_type' => 'node', 'bundle' => 'page'])->save();
+
+    $default = $this->container->get(GraphStoreInterface::class);
+    self::assertInstanceOf(AdapterGraphStore::class, $default);
+    $this->default = $default;
+    $this->default->ensureSchema();
+    $this->letVisitorsView();
+
+    $site = Graph::create(['id' => 'site', 'label' => 'Site', 'connection' => 'drupal', 'updates' => GraphUpdates::Live->value]);
+    $site->setSources(['drupal-entities'])->save();
+    $this->config('graph.settings')->set('default-graph', 'site')->save();
+    // The graph enables the features enabled by default, in the rebuilt container.
+    $this->container->get('kernel')->rebuildContainer();
+    $this->container->get('router.builder')->rebuild();
+  }
+
+  protected function tearDown(): void {
+    $this->default->drop();
+    parent::tearDown();
+  }
+
+  /**
+   * Tests that the uses of each URL follow the content.
+   *
+   * A URL a page links to is a link. A URL a media item is of is media. A URL can be both. When the page no longer
+   * links to the video, the video is media only. Saving content changes the graph, and each sync brings the URL table
+   * in line with the graph.
+   */
+  public function testUses(): void {
+    $page = $this->page('Talks', [self::PAGE, 'https://youtu.be/dQw4w9WgXcQ']);
+    $video = $this->video('Keynote', self::VIDEO);
+    $this->video('Interview', 'https://player.vimeo.com/video/76979871');
+    // Saving content does not sync the URL table.
+    self::assertSame([], $this->uses());
+    $this->sync();
+    self::assertSame([
+      self::PAGE => ['link' => TRUE, 'media' => FALSE],
+      self::VIMEO => ['link' => FALSE, 'media' => TRUE],
+      self::VIDEO => ['link' => TRUE, 'media' => TRUE],
+    ], $this->uses());
+
+    $page->set('field_link', [['uri' => self::PAGE]])->save();
+    $this->sync();
+    self::assertSame([
+      self::PAGE => ['link' => TRUE, 'media' => FALSE],
+      self::VIMEO => ['link' => FALSE, 'media' => TRUE],
+      self::VIDEO => ['link' => FALSE, 'media' => TRUE],
+    ], $this->uses());
+
+    // A page links to the video again: the video is both again.
+    $recordings = $this->page('Recordings', [self::VIDEO]);
+    $this->sync();
+    self::assertSame(['link' => TRUE, 'media' => TRUE], $this->uses()[self::VIDEO]);
+
+    // Each origin has a use: the media item is a media origin, and the pages are link origins.
+    self::assertSame([
+      'drupal:entity:media:' . $video->id() => ['link' => FALSE, 'media' => TRUE],
+      'drupal:entity:node:' . $recordings->id() => ['link' => TRUE, 'media' => FALSE],
+    ], $this->originUses(self::VIDEO));
+
+    // A sync without changes writes nothing.
+    $before = $this->uses();
+    $result = $this->sync();
+    self::assertSame([0, 0, 0], [$result->added, $result->removed, $result->changed]);
+
+    // A sync of a table whose uses changed without the sync, such as a table of an earlier version, records the uses.
+    $database = $this->container->get('database');
+    self::assertInstanceOf(Connection::class, $database);
+    $database->update(TrackedUrls::TABLE)->fields(['link' => 1, 'media' => 1, 'origins_hash' => ''])->execute();
+    $database->update(TrackedUrls::ORIGIN_TABLE)->fields(['link' => 1, 'media' => 0])->execute();
+    self::assertSame(3, $this->sync()->changed);
+    self::assertSame($before, $this->uses());
+    self::assertSame(['link' => FALSE, 'media' => TRUE], $this->originUses(self::VIDEO)['drupal:entity:media:' . $video->id()]);
+
+    $video->delete();
+    $this->sync();
+    self::assertSame(['link' => TRUE, 'media' => FALSE], $this->uses()[self::VIDEO]);
+  }
+
+  /**
+   * Tests the URLs of each report, with the filter, and the export.
+   */
+  public function testReports(): void {
+    $page = $this->page('Talks', [self::PAGE, 'https://youtu.be/dQw4w9WgXcQ']);
+    $video = $this->video('Keynote', self::VIDEO);
+    $this->video('Interview', 'https://player.vimeo.com/video/76979871');
+    $this->sync();
+    $report = $this->container->get(Reports\UrlReport::class);
+
+    $links = $report->entries(Reports\ReachabilityReport::Links, new Reports\UrlFilter());
+    self::assertSame(2, $links->total);
+    self::assertSame([self::PAGE, self::VIDEO], \array_column($links->entries, 'url'));
+    self::assertSame(['example.com', 'youtube.com'], \array_column($links->entries, 'host'));
+    self::assertSame(['web', 'youtube'], \array_column($links->entries, 'provider'));
+
+    $media = $report->entries(Reports\ReachabilityReport::Media, new Reports\UrlFilter());
+    self::assertSame([self::VIMEO, self::VIDEO], \array_column($media->entries, 'url'));
+    // Each report lists the origins of the report's use, with the label and the page of the entity: the Media report
+    // lists the media item of the video, and the Links report the page that links to the video.
+    $origins = $media->entries[1]->origins;
+    self::assertSame(['drupal:entity:media:' . $video->id()], \array_column($origins, 'id'));
+    self::assertSame(['Keynote'], \array_column($origins, 'label'));
+    $origins = $links->entries[1]->origins;
+    self::assertSame(['drupal:entity:node:' . $page->id()], \array_column($origins, 'id'));
+    self::assertSame(['Talks'], \array_column($origins, 'label'));
+    self::assertSame($page->toUrl()->toString(), $origins[0]->url?->toString());
+
+    // The host ignores case and `www.`. The search is part of the URL.
+    self::assertSame([self::VIDEO], \array_column($report->entries(Reports\ReachabilityReport::Links, new Reports\UrlFilter(host: 'WWW.YouTube.com'))->entries, 'url'));
+    self::assertSame([self::PAGE], \array_column($report->entries(Reports\ReachabilityReport::Links, new Reports\UrlFilter(search: 'example'))->entries, 'url'));
+    self::assertSame([], $report->entries(Reports\ReachabilityReport::Media, new Reports\UrlFilter(host: 'example.com'))->entries);
+    // A page of URLs counts every URL that matches.
+    $paged = $report->entries(Reports\ReachabilityReport::Media, new Reports\UrlFilter(), 1, 1);
+    self::assertSame([2, [self::VIDEO]], [$paged->total, \array_column($paged->entries, 'url')]);
+
+    // The last fetch of each URL: none yet, then the status and time of the last fetch.
+    self::assertSame([NULL, NULL], [$media->entries[1]->status, $media->entries[1]->fetched]);
+    self::assertSame('Not fetched', (string) $media->entries[1]->statusText());
+    $fetches = $this->container->get(Fetches::class);
+    self::assertInstanceOf(Fetches::class, $fetches);
+    $fetches->record(TrackedUrl::hash(self::VIDEO), FetchKind::Media, FetchResult::response(404), \DateTimeImmutable::createFromTimestamp(1767225600), 10);
+    $fetches->record(TrackedUrl::hash(self::VIMEO), FetchKind::Media, FetchResult::failed('Timed out'), \DateTimeImmutable::createFromTimestamp(1767225600), 10);
+    $media = $report->entries(Reports\ReachabilityReport::Media, new Reports\UrlFilter());
+    // The video is also a link: the Links report shows the last fetch of the page, which is another fetch.
+    $videoLink = \array_values(\array_filter($report->entries(Reports\ReachabilityReport::Links, new Reports\UrlFilter())->entries, static fn(Reports\UrlEntry $entry): bool => $entry->url === self::VIDEO));
+    self::assertSame([NULL], \array_column($videoLink, 'status'));
+    self::assertSame([0, 404], \array_column($media->entries, 'status'));
+    self::assertSame([1767225600, 1767225600], \array_column($media->entries, 'fetched'));
+    self::assertSame(['No response', '404'], \array_map(static fn(Reports\UrlEntry $entry): string => (string) $entry->statusText(), $media->entries));
+    self::assertSame([Reports\FetchStatus::NoResponse, Reports\FetchStatus::ClientError], \array_map(static fn(Reports\UrlEntry $entry): Reports\FetchStatus => $entry->statusClass(), $media->entries));
+
+    // The status filter: a class of statuses, a status code, no response, and not fetched.
+    $byStatus = static fn(string $status): array => \array_column($report->entries(Reports\ReachabilityReport::Media, new Reports\UrlFilter(status: $status))->entries, 'url');
+    self::assertSame([self::VIDEO], $byStatus('4xx'));
+    self::assertSame([self::VIDEO], $byStatus('404'));
+    self::assertSame([], $byStatus('500'));
+    self::assertSame([self::VIMEO], $byStatus('no-response'));
+    self::assertSame([], $byStatus('not-fetched'));
+    // The video's media fetch is not a fetch of its page, so the video is a link not fetched yet.
+    self::assertSame([self::PAGE, self::VIDEO], \array_column($report->entries(Reports\ReachabilityReport::Links, new Reports\UrlFilter(status: 'not-fetched'))->entries, 'url'));
+    // A status that is not a class or a status code selects every URL.
+    self::assertNull((new Reports\UrlFilter(status: 'teapot'))->status);
+    self::assertSame(['status' => '404'], Reports\UrlFilter::fromQuery(['status' => '404'])->query());
+    self::assertSame(['status' => '4xx'], Reports\UrlFilter::fromQuery(['status' => '4xx'])->query());
+    // The order: by a column, ascending or descending, then by URL. A URL never fetched sorts as the lowest status.
+    $sorted = static fn(Reports\ReachabilityReport $which, string $field, \SortDirection $direction = \SortDirection::Ascending): array => \array_column($report->entries($which, new Reports\UrlFilter(), sort: new Reports\UrlSort($field, $direction))->entries, 'url');
+    self::assertSame([self::VIMEO, self::VIDEO], $sorted(Reports\ReachabilityReport::Media, 'url'));
+    self::assertSame([self::VIDEO, self::VIMEO], $sorted(Reports\ReachabilityReport::Media, 'url', \SortDirection::Descending));
+    self::assertSame([self::VIMEO, self::VIDEO], $sorted(Reports\ReachabilityReport::Media, 'status'));
+    self::assertSame([self::VIDEO, self::VIMEO], $sorted(Reports\ReachabilityReport::Media, 'status', \SortDirection::Descending));
+    self::assertSame([self::PAGE, self::VIDEO], $sorted(Reports\ReachabilityReport::Links, 'status'));
+    // A fetch of the video's page is the last fetch the Links report shows for the video.
+    $fetches->record(TrackedUrl::hash(self::VIDEO), FetchKind::Link, FetchResult::response(200), \DateTimeImmutable::createFromTimestamp(1767225600), 10);
+    self::assertSame([self::VIDEO, self::PAGE], $sorted(Reports\ReachabilityReport::Links, 'fetched', \SortDirection::Descending));
+    self::assertSame([200, 404], \array_column(\array_filter([...$report->entries(Reports\ReachabilityReport::Links, new Reports\UrlFilter())->entries, ...$report->entries(Reports\ReachabilityReport::Media, new Reports\UrlFilter())->entries], static fn(Reports\UrlEntry $entry): bool => $entry->url === self::VIDEO), 'status'));
+    self::assertSame([self::VIDEO, self::VIMEO], $sorted(Reports\ReachabilityReport::Media, 'host', \SortDirection::Descending));
+    self::assertSame([self::VIMEO, self::VIDEO], $sorted(Reports\ReachabilityReport::Media, 'provider'));
+    // Another column sorts by URL.
+    self::assertSame('url', (new Reports\UrlSort('origins'))->field);
+
+    // The status filter offers the status codes the URLs of the report have.
+    self::assertSame([404], $report->statuses(Reports\ReachabilityReport::Media));
+    // The page links to the video too: the Links report offers the status of the video's page, not of its oEmbed.
+    self::assertSame([200], $report->statuses(Reports\ReachabilityReport::Links));
+
+    // The export has every URL that matches, with a row per URL.
+    $table = $report->export(Reports\ReachabilityReport::Media, new Reports\UrlFilter(host: 'youtube.com'));
+    self::assertSame(['URL', 'Status', 'Host', 'Provider', 'Last fetched', 'Media item'], $table->header());
+    $rows = \iterator_to_array($table->rows(), FALSE);
+    self::assertCount(1, $rows);
+    self::assertSame([self::VIDEO, 404, 'youtube.com', 'youtube', \date(\DATE_ATOM, 1767225600), 'Keynote'], \array_slice($rows[0], 0, 6));
+    self::assertSame('No response', \iterator_to_array($report->export(Reports\ReachabilityReport::Media, new Reports\UrlFilter(host: 'vimeo.com'))->rows(), FALSE)[0][1]);
+    self::assertSame('Linked from', $report->export(Reports\ReachabilityReport::Links, new Reports\UrlFilter())->header()[5]);
+
+    // The XLSX export fills the status cell with the colour of the status. CSV writes the status only.
+    $file = tempnam(\sys_get_temp_dir(), 'xlsx');
+    $stream = fopen($file, 'wb');
+    (new Export\Xlsx\XlsxFormat())->write($report->export(Reports\ReachabilityReport::Media, new Reports\UrlFilter()), $stream);
+    fclose($stream);
+    $sheet = IOFactory::load($file)->getActiveSheet();
+    unlink($file);
+    self::assertSame('No response', $sheet->getCell('B2')->getValue());
+    self::assertSame(Reports\FetchStatus::NoResponse->fill(), $sheet->getStyle('B2')->getFill()->getStartColor()->getRGB());
+    self::assertSame(404, $sheet->getCell('B3')->getValue());
+    self::assertSame(Reports\FetchStatus::ClientError->fill(), $sheet->getStyle('B3')->getFill()->getStartColor()->getRGB());
+  }
+
+  /**
+   * Tests the report pages and the export, with the permission of each report.
+   */
+  public function testPages(): void {
+    $this->page('Talks', [self::PAGE]);
+    $this->video('Keynote', self::VIDEO);
+    $this->sync();
+
+    // Each report has a permission of its own.
+    $this->setUpCurrentUser([], ['access reachability links report']);
+    self::assertSame(200, $this->request('/admin/reports/reachability')->getStatusCode());
+    $response = $this->request('/admin/reports/reachability/links');
+    self::assertSame(200, $response->getStatusCode());
+    $content = (string) $response->getContent();
+    self::assertStringContainsString('reachability-report', $content);
+    self::assertStringContainsString(self::PAGE, $content);
+    self::assertStringContainsString('Last fetched', $content);
+    self::assertStringContainsString('Not fetched', $content);
+    self::assertStringContainsString('reachability-status reachability-status--neutral', $content);
+    self::assertStringContainsString('name="status"', $content);
+    self::assertStringContainsString('4xx Client error', $content);
+    // Each sortable column links to the page sorted by the column.
+    foreach (['Status', 'Host', 'Provider', 'Last fetched'] as $column) {
+      self::assertStringContainsString('order=' . \rawurlencode($column), \str_replace('+', '%20', $content));
+    }
+    // Sorted by URL descending, the URL column links to the ascending order.
+    $sorted = (string) $this->request('/admin/reports/reachability/links?order=URL&sort=desc')->getContent();
+    self::assertStringContainsString(self::PAGE, $sorted);
+    self::assertStringContainsString('sort=asc&amp;order=URL', $sorted);
+    self::assertStringNotContainsString('watch?v=dQw4w9WgXcQ', $content);
+    self::assertSame(403, $this->request('/admin/reports/reachability/media')->getStatusCode());
+
+    // The filter is in the URL query, and the export has the filter of the page.
+    $filtered = (string) $this->request('/admin/reports/reachability/links?host=elsewhere.org')->getContent();
+    self::assertStringContainsString('No URL matches the filter.', $filtered);
+
+    // The Export action has the filter of the page.
+    $this->container->get('request_stack')->push(Request::create('/admin/reports/reachability/links', parameters: ['host' => 'elsewhere.org', 'page' => '2']));
+    $action = $this->container->get('plugin.manager.menu.local_action')->createInstance('reachability.export:reachability.links.export.csv');
+    self::assertInstanceOf(ExportLocalAction::class, $action);
+    $options = $action->getOptions(new RouteMatch('reachability.links', new \Symfony\Component\Routing\Route('/admin/reports/reachability/links')));
+    self::assertSame(['host' => 'elsewhere.org'], $options['query']);
+    $this->container->get('request_stack')->pop();
+
+    $this->setUpCurrentUser([], ['access reachability media report']);
+    self::assertSame(403, $this->request('/admin/reports/reachability/links')->getStatusCode());
+    self::assertSame(403, $this->request('/admin/reports/reachability/links/export/csv')->getStatusCode());
+    $export = $this->request('/admin/reports/reachability/media/export/csv');
+    self::assertSame(200, $export->getStatusCode());
+    self::assertStringStartsWith('text/csv', (string) $export->headers->get('Content-Type'));
+    ob_start();
+    $export->sendContent();
+    $csv = ob_get_clean();
+    self::assertStringContainsString(self::VIDEO . ",\"Not fetched\",youtube.com,youtube,,Keynote\n", $csv);
+    self::assertStringNotContainsString(self::PAGE, $csv);
+  }
+
+  /**
+   * Tests reading the enabled reports from the settings.
+   *
+   * NULL is the default, which is enabled. TRUE and FALSE choose.
+   */
+  public function testEnabledBySettings(): void {
+    $this->assertConfigSchemaByName('reachability.settings');
+    self::assertSame(['links' => NULL, 'media' => NULL], $this->config('reachability.settings')->get('reports'));
+    self::assertSame(['links', 'media'], Reports\ReachabilityReport::enabledBySettings(FALSE));
+    self::assertSame(['links', 'media'], Reports\ReachabilityReport::enabledBySettings(['reports' => ['links' => NULL, 'media' => TRUE]]));
+    self::assertSame(['media'], Reports\ReachabilityReport::enabledBySettings(['reports' => ['links' => FALSE]]));
+    self::assertSame(Reports\ReachabilityReport::cases(), $this->container->get(Reports\EnabledReports::class)->all());
+    foreach (Reports\ReachabilityReport::cases() as $report) {
+      self::assertTrue($this->present($report), $report->value);
+    }
+  }
+
+  /**
+   * Tests disabling reports with the settings form.
+   *
+   * A disabled report has no controller, route, export route, menu link or tab. With every report disabled, the
+   * Reachability page has no route or menu link. Enabling a report adds each back.
+   */
+  public function testDisabled(): void {
+    $form = $this->container->get('form_builder')->getForm(ReachabilitySettingsForm::class);
+    foreach (Reports\ReachabilityReport::cases() as $report) {
+      self::assertSame('checkbox', $form['reports'][$report->value]['#type']);
+      self::assertTrue($form['reports'][$report->value]['#default_value']);
+    }
+
+    $form_state = (new FormState())->setValues([
+      'graph' => '',
+      'sync-interval' => 86400,
+      // An unchecked checkbox, submitted programmatically, is NULL.
+      'reports' => ['links' => 1, 'media' => NULL],
+    ]);
+    $this->container->get('form_builder')->submitForm(ReachabilitySettingsForm::class, $form_state);
+    self::assertSame([], $form_state->getErrors());
+    self::assertSame(['links' => TRUE, 'media' => FALSE], $this->config('reachability.settings')->get('reports'));
+    $this->assertConfigSchemaByName('reachability.settings');
+    self::assertTrue($this->present(Reports\ReachabilityReport::Links));
+    self::assertFalse($this->present(Reports\ReachabilityReport::Media));
+    self::assertTrue($this->overview());
+
+    $this->config('reachability.settings')->set('reports.links', FALSE)->save();
+    self::assertFalse($this->present(Reports\ReachabilityReport::Links));
+    self::assertFalse($this->overview());
+
+    $this->config('reachability.settings')->set('reports.media', NULL)->save();
+    self::assertTrue($this->present(Reports\ReachabilityReport::Media));
+    self::assertTrue($this->overview());
+  }
+
+  /**
+   * Checks whether a report has a controller, a route, an export route, a menu link and a tab.
+   *
+   * A report has all of these or none.
+   *
+   * @phpstan-impure
+   */
+  private function present(Reports\ReachabilityReport $report): bool {
+    $registered = $this->container->has($report->controller());
+    $routes = $this->container->get('router.route_provider');
+    self::assertSame($registered, $routes->getRoutesByNames([$report->route()]) !== [], $report->value . ': routed');
+    self::assertSame($registered, $routes->getRoutesByNames([$report->route() . Export\ExportRoutes::ROUTE_SUFFIX]) !== [], $report->value . ': exported');
+    self::assertSame($registered, $this->container->get('plugin.manager.menu.link')->hasDefinition($report->route()), $report->value . ': linked');
+    self::assertSame($registered, $this->container->get('plugin.manager.menu.local_task')->hasDefinition($report->route()), $report->value . ': tabbed');
+    self::assertSame($registered, $this->container->get(Reports\EnabledReports::class)->has($report), $report->value . ': enabled');
+
+    return $registered;
+  }
+
+  /**
+   * Checks whether the Reachability page has a route and a menu link.
+   *
+   * @phpstan-impure
+   */
+  private function overview(): bool {
+    $routed = $this->container->get('router.route_provider')->getRoutesByNames([ReportRoutes::OVERVIEW]) !== [];
+    self::assertSame($routed, $this->container->get('plugin.manager.menu.link')->hasDefinition(ReportRoutes::OVERVIEW));
+
+    return $routed;
+  }
+
+  /**
+   * Handles a request to a path, as the current user.
+   */
+  private function request(string $path): Response {
+    $kernel = $this->container->get('http_kernel');
+    self::assertInstanceOf(HttpKernelInterface::class, $kernel);
+
+    return $kernel->handle(Request::create($path));
+  }
+
+  /**
+   * Creates a page with links.
+   *
+   * @param string $title
+   *   The title.
+   * @param list<string> $links
+   *   The links.
+   */
+  private function page(string $title, array $links): NodeInterface {
+    $page = Node::create(['type' => 'page', 'title' => $title, 'field_link' => \array_map(static fn(string $uri): array => ['uri' => $uri], $links)]);
+    $page->save();
+
+    return $page;
+  }
+
+  /**
+   * Creates a remote video media item.
+   */
+  private function video(string $name, string $url): MediaInterface {
+    $media = Media::create(['bundle' => 'remote_video', 'name' => $name, $this->sourceField => $url]);
+    $media->save();
+
+    return $media;
+  }
+
+  /**
+   * Gets the uses of each URL in the URL table.
+   *
+   * @return array<string, array{link: bool, media: bool}>
+   *   The uses, keyed by URL, in URL order.
+   *
+   * @phpstan-impure
+   */
+  private function uses(): array {
+    $database = $this->container->get('database');
+    self::assertInstanceOf(Connection::class, $database);
+    $uses = [];
+    foreach ($database->select(TrackedUrls::TABLE, 'u')->fields('u', ['url', 'link', 'media'])->orderBy('url')->execute() ?? [] as $row) {
+      $row = (array) $row;
+      $uses[(string) $row['url']] = ['link' => (bool) $row['link'], 'media' => (bool) $row['media']];
+    }
+
+    return $uses;
+  }
+
+  /**
+   * Gets the uses of each origin of a URL in the origin table.
+   *
+   * @return array<string, array{link: bool, media: bool}>
+   *   The uses, keyed by origin, in origin order.
+   *
+   * @phpstan-impure
+   */
+  private function originUses(string $url): array {
+    $database = $this->container->get('database');
+    self::assertInstanceOf(Connection::class, $database);
+    $uses = [];
+    foreach ($database->select(TrackedUrls::ORIGIN_TABLE, 'o')->fields('o', ['origin', 'link', 'media'])->condition('url_hash', TrackedUrl::hash($url))->orderBy('origin')->execute() ?? [] as $row) {
+      $row = (array) $row;
+      $uses[(string) $row['origin']] = ['link' => (bool) $row['link'], 'media' => (bool) $row['media']];
+    }
+
+    return $uses;
+  }
+
+  /**
+   * Syncs the URL table with the graph.
+   */
+  private function sync(): UrlSyncResult {
+    $result = $this->container->get(UrlSync::class)->sync();
+    self::assertNotNull($result);
+
+    return $result;
+  }
+
+}

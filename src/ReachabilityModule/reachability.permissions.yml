@@ -1,0 +1,14 @@
+administer reachability:
+  title: 'Administer reachability'
+  description: 'Choose the graph the URLs of other sites are read from, and how often the URLs are synced.'
+  restrict access: true
+
+access reachability links report:
+  title: 'Access the Links report'
+  description: 'View and export the URLs of other sites that content links to, with the content that links to each URL.'
+  restrict access: true
+
+access reachability media report:
+  title: 'Access the Media report'
+  description: 'View and export the URLs of other sites that remote media is of, with the media that is of each URL.'
+  restrict access: true

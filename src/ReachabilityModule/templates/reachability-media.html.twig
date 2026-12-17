@@ -1,0 +1,19 @@
+{#
+/**
+ * @file
+ * The URLs of other sites that remote media is of, such as a YouTube or Vimeo video or another oEmbed URL.
+ *
+ * Available variables:
+ * - table: the table of the URLs. Each row has the URL, the status of the last fetch, the host, the provider, the time of the last fetch, and the media item of the URL.
+ * - pager: the pager of the URLs.
+ *
+ * @see \Drupal\reachability\Report\Pinto\MediaReport
+ */
+#}
+{% types {
+  table: 'array<string, mixed>',
+  pager: 'array<string, mixed>',
+} %}
+<p>{% trans %}The URLs of other sites that remote media is of, such as a YouTube or Vimeo video or another oEmbed URL.{% endtrans %}</p>
+{{ table }}
+{{ pager }}

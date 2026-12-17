@@ -1,0 +1,66 @@
+services:
+  _defaults:
+    autowire: true
+    autoconfigure: true
+
+  logger.channel.reachability:
+    parent: logger.channel_base
+    arguments: [ 'reachability' ]
+  # The log of the fetches: the outcome of each fetch, from ChannelUrlLog, and what each dispatch sent.
+  logger.channel.reachability.fetch:
+    parent: logger.channel_base
+    arguments: [ 'reachability.fetch' ]
+
+  # The logs of each URL (UrlLoggers): every service tagged reachability.url_log gets the records of every URL.
+  reachability.url_log:
+    class: Drupal\reachability\Log\CompositeLogger
+    arguments: [ !tagged_iterator reachability.url_log ]
+  Drupal\reachability\Log\ChannelUrlLog:
+    arguments:
+      $logger: '@logger.channel.reachability.fetch'
+    tags:
+      - { name: reachability.url_log }
+  Drupal\reachability\Log\UrlLoggers: ~
+
+  Drupal\reachability\Settings\ReachabilitySettings: ~
+  Drupal\reachability\CheckedGraph: ~
+  Drupal\reachability\Url\GraphUrls: ~
+  Drupal\reachability\Url\TrackedUrls: ~
+  Drupal\reachability\Sync\SyncState: ~
+  Drupal\reachability\Sync\UrlSync: ~
+  Drupal\reachability\Sync\StateReset: ~
+  Drupal\reachability\Schedule\CheckpointState: ~
+
+  # Symfony locks, kept in the Drupal lock backend.
+  Drupal\reachability\Lock\LockBackendStore:
+    arguments:
+      $lock: '@lock'
+  reachability.lock_factory:
+    class: Symfony\Component\Lock\LockFactory
+    arguments: [ '@Drupal\reachability\Lock\LockBackendStore' ]
+  Drupal\reachability\EventSubscriber\ScheduleIntervalSubscriber: ~
+  Drupal\reachability\EventSubscriber\ReportsSubscriber: ~
+
+  Drupal\reachability\Fetch\Fetches: ~
+  Drupal\reachability\Fetch\FetchHosts: ~
+  Drupal\reachability\Fetch\Fetcher\LinkFetcher: ~
+  Drupal\reachability\Fetch\Fetcher\OembedHttpClient: ~
+  Drupal\reachability\Fetch\Fetcher\MediaFetcher: ~
+  Drupal\reachability\Fetch\FetchRunner: ~
+  # Conditionally defined, depending on the config.
+  Drupal\reachability\Run\ReachabilityRunCommand:
+    public: true
+    tags:
+      - { name: console.command }
+
+  Drupal\reachability\Report\EnabledReports: ~
+  Drupal\reachability\Report\UrlReport: ~
+  Drupal\reachability\Report\UrlReportTable: ~
+  Drupal\reachability\Routing\ReportRoutes: ~
+  Drupal\reachability\Report\Controller\LinksController:
+    public: true
+  Drupal\reachability\Report\Controller\MediaController:
+    public: true
+
+  # sm registers the message handlers in src/Messenger (#[AsMessageHandler]), and sm_scheduler the schedules
+  # (#[AsSchedule]).

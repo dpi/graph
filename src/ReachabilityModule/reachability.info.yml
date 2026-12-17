@@ -1,0 +1,11 @@
+name: Reachability
+type: module
+description: 'Tracks the URLs of other sites that the graph links to and embeds, to check whether each is reachable.'
+package: Graph
+core_version_requirement: ^11.4 || ^12
+dependencies:
+  - graph:graph
+  - pinto:pinto
+  - sm:sm
+  - sm_scheduler:sm_scheduler
+configure: reachability.settings

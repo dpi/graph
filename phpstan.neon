@@ -8,9 +8,10 @@ parameters:
 	excludePaths:
 		# needs drupal/core: analysed from frameworks/drupal/ (see frameworks/drupal/phpstan.neon)
 		- ./src/Bridge/Drupal
-		# the graph and auditfiles modules: analysed from frameworks/drupal/ too
+		# the graph, auditfiles and reachability modules: analysed from frameworks/drupal/ too
 		- ./src/GraphModule
 		- ./src/AuditFilesModule
+		- ./src/ReachabilityModule
 	reportUnmatchedIgnoredErrors: true
 	ignoreErrors:
 		-

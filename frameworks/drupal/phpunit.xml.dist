@@ -27,5 +27,8 @@
         <testsuite name="auditfiles">
             <directory>web/modules/custom/auditfiles/tests</directory>
         </testsuite>
+        <testsuite name="reachability">
+            <directory>web/modules/custom/reachability/tests</directory>
+        </testsuite>
     </testsuites>
 </phpunit>

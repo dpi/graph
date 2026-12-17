@@ -6,7 +6,7 @@ use TwigStan\Config\TwigStanConfig;
 use TwigStan\Error\IgnoreError;
 
 /**
- * Analyses the graph and auditfiles module templates with TwigStan.
+ * Analyses the graph, auditfiles and reachability module templates with TwigStan.
  *
  * Pinto renders the templates through the Drupal theme registry, so TwigStan
  * finds no render point in PHP. The variable types come from the
@@ -19,10 +19,12 @@ return TwigStanConfig::configure(__DIR__)
   ->twigPaths(
     __DIR__ . '/web/modules/custom/graph/templates',
     __DIR__ . '/web/modules/custom/auditfiles/templates',
+    __DIR__ . '/web/modules/custom/reachability/templates',
   )
   ->phpPaths(
     __DIR__ . '/web/modules/custom/graph/src',
     __DIR__ . '/web/modules/custom/auditfiles/src',
+    __DIR__ . '/web/modules/custom/reachability/src',
   )
   ->analyzeTemplatesWithoutContext()
   ->ignoreErrors(

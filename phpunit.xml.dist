@@ -50,6 +50,7 @@
             <directory>src/Bridge/Drupal</directory>
             <directory>src/GraphModule</directory>
             <directory>src/AuditFilesModule</directory>
+            <directory>src/ReachabilityModule</directory>
         </exclude>
     </source>
 </phpunit>

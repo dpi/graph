@@ -9,6 +9,7 @@ parameters:
 		- ../../src/Bridge/Drupal
 		- web/modules/custom/graph
 		- web/modules/custom/auditfiles
+		- web/modules/custom/reachability
 	excludePaths:
 		- ../../src/Bridge/Drupal/Tests
 	ignoreErrors:

@@ -1,0 +1,95 @@
+Replace spl_object_hash() with spl_object_id(), deprecated in PHP 8.6.
+
+Runtime files of https://git.drupalcode.org/project/drupal/-/commit/ef721ce1661229c9005c682a9f5daff036ccf49e
+from https://www.drupal.org/project/drupal/issues/3616553 (in 11.x, not in 11.4).
+
+diff --git a/core/lib/Drupal/Component/DependencyInjection/ReverseContainer.php b/core/lib/Drupal/Component/DependencyInjection/ReverseContainer.php
+index 0425bff598313557a4c57424468d46f7fb9f3ff1..921a1cc61e1b1019b24b65a480248a38ab2867af 100644
+--- a/core/lib/Drupal/Component/DependencyInjection/ReverseContainer.php
++++ b/core/lib/Drupal/Component/DependencyInjection/ReverseContainer.php
+@@ -51,7 +51,7 @@ public function getId(object $service): ?string {
+       return 'service_container';
+     }
+ 
+-    $hash = $this->generateServiceIdHash($service);
++    $hash = $this->generateServiceObjectId($service);
+     $id = self::$recordedServices[$hash] ?? ($this->getServiceId)($service);
+ 
+     if ($id !== NULL && $this->serviceContainer->has($id)) {
+@@ -72,25 +72,26 @@ public function recordContainer(): void {
+     $service_recorder = \Closure::bind(function () : array {
+       return $this->services;
+     }, $this->serviceContainer, $this->serviceContainer);
+-    self::$recordedServices = array_merge(self::$recordedServices, array_flip(array_map([$this, 'generateServiceIdHash'], $service_recorder())));
++    self::$recordedServices = array_merge(self::$recordedServices,
++      array_flip(array_map([$this, 'generateServiceObjectId'], $service_recorder())));
+   }
+ 
+   /**
+-   * Generates an identifier for a service based on the object class and hash.
++   * Generates an identifier for a service based on the object class and ID.
+    *
+    * @param object $object
+    *   The object to generate an identifier for.
+    *
+    * @return string
+-   *   The object's class and hash concatenated together.
++   *   The object's class and ID concatenated together.
+    */
+-  private function generateServiceIdHash(object $object): string {
+-    // Include class name as an additional namespace for the hash since
+-    // spl_object_hash's return can be recycled. This still is not a 100%
++  private function generateServiceObjectId(object $object): string {
++    // Include class name as an additional namespace for the ID since
++    // spl_object_id's return can be recycled. This still is not a 100%
+     // guarantee to be unique but makes collisions incredibly difficult and even
+     // then the interface would be preserved.
+-    // @see https://php.net/spl_object_hash#refsect1-function.spl-object-hash-notes
+-    return get_class($object) . spl_object_hash($object);
++    // @see https://www.php.net/spl_object_id#refsect1-function.spl-object-id-notes
++    return get_class($object) . ':' . spl_object_id($object);
+   }
+ 
+ }
+diff --git a/core/lib/Drupal/Core/Entity/Sql/SqlContentEntityStorageSchema.php b/core/lib/Drupal/Core/Entity/Sql/SqlContentEntityStorageSchema.php
+index 8cecc30f5eaf3d8b22256948d0c9968e635b1f7b..3a3fd7e9f93466d9f3c4edcfb3cbf14289d8d862 100644
+--- a/core/lib/Drupal/Core/Entity/Sql/SqlContentEntityStorageSchema.php
++++ b/core/lib/Drupal/Core/Entity/Sql/SqlContentEntityStorageSchema.php
+@@ -678,12 +678,12 @@ protected function handleEntityTypeSchemaUpdateExceptionOnDataCopy(EntityTypeInt
+   public static function getTemporaryTableMappingPrefix(EntityTypeInterface $entity_type, array $field_storage_definitions, $first_prefix_part = 'tmp_') {
+     // Construct a unique prefix based on the contents of the entity type and
+     // field storage definitions.
+-    $prefix_parts[] = spl_object_hash($entity_type);
++    $prefix_parts[] = spl_object_id($entity_type);
+     foreach ($field_storage_definitions as $storage_definition) {
+-      $prefix_parts[] = spl_object_hash($storage_definition);
++      $prefix_parts[] = spl_object_id($storage_definition);
+     }
+     $prefix_parts[] = \Drupal::time()->getRequestTime();
+-    $hash = hash('sha256', implode('', $prefix_parts));
++    $hash = hash('sha256', implode(':', $prefix_parts));
+ 
+     return $first_prefix_part . substr($hash, 0, 6);
+   }
+diff --git a/core/lib/Drupal/Core/TypedData/Validation/RecursiveContextualValidator.php b/core/lib/Drupal/Core/TypedData/Validation/RecursiveContextualValidator.php
+index 72df721ce468be646a92b3232e6034034e9cad84..888d3de9d07e8e29fe2cbc12dd5d9a4d849e1a38 100644
+--- a/core/lib/Drupal/Core/TypedData/Validation/RecursiveContextualValidator.php
++++ b/core/lib/Drupal/Core/TypedData/Validation/RecursiveContextualValidator.php
+@@ -145,7 +145,7 @@ protected function validateNode(TypedDataInterface $data, $constraints = NULL, $
+     $previous_constraint = $this->context instanceof ExecutionContext ? $this->context->getConstraint() : NULL;
+ 
+     $metadata = $this->metadataFactory->getMetadataFor($data);
+-    $cache_key = spl_object_hash($data);
++    $cache_key = (string) spl_object_id($data);
+     $property_path = match(TRUE) {
+       $is_root_call => '',
+       $previous_constraint instanceof Composite => $previous_path,
+@@ -215,7 +215,7 @@ protected function validateConstraints($value, $cache_key, $constraints) {
+       // Prevent duplicate validation of constraints, in the case
+       // that constraints belong to multiple validated groups.
+       if (isset($cache_key)) {
+-        $constraint_hash = spl_object_hash($constraint);
++        $constraint_hash = (string) spl_object_id($constraint);
+ 
+         if ($this->context->isConstraintValidated($cache_key, $constraint_hash)) {
+           continue;

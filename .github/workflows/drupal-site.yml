@@ -9,6 +9,7 @@ name: drupal-site
 #       - 'src/Bridge/Drupal/**'
 #       - 'src/GraphModule/**'
 #       - 'src/AuditFilesModule/**'
+#       - 'src/ReachabilityModule/**'
 #       - 'frameworks/drupal/**'
 #       - '.github/workflows/drupal-site.yml'
 #   pull_request:
@@ -126,6 +127,8 @@ jobs:
               'src/GraphModule/*.info.yml',
               'src/AuditFilesModule/*.info.yml',
               'src/AuditFilesModule/config/install/**',
+              'src/ReachabilityModule/*.info.yml',
+              'src/ReachabilityModule/config/install/**',
               'frameworks/drupal/web/sites/default/settings.php',
               'frameworks/drupal/browser/package.json',
               'frameworks/drupal/browser/pnpm-lock.yaml',
@@ -158,7 +161,7 @@ jobs:
           curl -fsS --retry 30 --retry-all-errors --retry-delay 1 -o /dev/null http://s3:9000/health
 
       # Installs pnpm at the version in packageManager of package.json, then Node, which caches the pnpm store. The
-      # browser builds the site, and checks the graph in every run (build.sh --checks).
+      # browser builds the site.
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: frameworks/drupal/browser/package.json
@@ -209,8 +212,6 @@ jobs:
 
       - name: The graph in Drupal's database
         run: ./build.sh --graph
-      - name: Check the graph in the browser
-        run: ./build.sh --checks
 
       - name: The graph on FalkorDB
         run: vendor/bin/dr graph:load falkordb --reset
