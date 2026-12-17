@@ -61,10 +61,14 @@
         "drupal/core-recommended": "^11.5",
         "drupal/pinto": "^0.7@beta",
         "drupal/redirect": "1.x-dev#a478201d7eecd6d61fc756cb0ce8224956beb877",
+        "drupal/sm": "^1.0@RC",
+        "drupal/sm_scheduler": "^1.0@RC",
         "drush/drush": "^13.8 || ^15.0@RC",
         "league/csv": "^9.28",
         "mglaman/composer-drupal-lenient": "^2.0",
-        "phpoffice/phpspreadsheet": "^5.10"
+        "mpratt/embera": "^2.0",
+        "phpoffice/phpspreadsheet": "^5.10",
+        "symfony/cache-contracts": "^3.5"
     },
     "minimum-stability": "RC",
     "prefer-stable": true,

@@ -1,0 +1,251 @@
+<?php
+
+/**
+ * @file
+ * Install hooks of the Reachability module.
+ */
+
+declare(strict_types=1);
+
+use Drupal\reachability\Fetch\Fetches;
+use Drupal\reachability\Fetch\FetchHosts;
+use Drupal\reachability\Schedule\CheckpointState;
+use Drupal\reachability\Sync\SyncState;
+use Drupal\reachability\Url\TrackedUrls;
+
+/**
+ * Implements hook_schema().
+ *
+ * @phpstan-return array<string, array<string, mixed>>
+ */
+function reachability_schema(): array {
+  return [
+    TrackedUrls::TABLE => [
+      'description' => 'Tracked URLs.',
+      'fields' => [
+        'id' => [
+          'type' => 'serial',
+          'unsigned' => TRUE,
+          'not null' => TRUE,
+        ],
+        'url_hash' => [
+          'type' => 'varchar_ascii',
+          'length' => 64,
+          'not null' => TRUE,
+        ],
+        'url' => [
+          'type' => 'text',
+          'not null' => TRUE,
+        ],
+        'host' => [
+          'type' => 'varchar',
+          'length' => 255,
+          'not null' => TRUE,
+        ],
+        'provider' => [
+          'type' => 'varchar_ascii',
+          'length' => 32,
+          'not null' => TRUE,
+        ],
+        'created' => [
+          'type' => 'int',
+          'not null' => TRUE,
+          'default' => 0,
+        ],
+        'origins_hash' => [
+          'type' => 'varchar_ascii',
+          'length' => 32,
+          'not null' => TRUE,
+          'default' => '',
+        ],
+        'link' => [
+          'type' => 'int',
+          'size' => 'tiny',
+          'not null' => TRUE,
+          'default' => 0,
+        ],
+        'media' => [
+          'type' => 'int',
+          'size' => 'tiny',
+          'not null' => TRUE,
+          'default' => 0,
+        ],
+      ],
+      'primary key' => ['id'],
+      'unique keys' => [
+        'url_hash' => ['url_hash'],
+      ],
+      'indexes' => [
+        'host' => ['host'],
+        'provider' => ['provider'],
+        'link_url' => ['link', ['url', 191]],
+        'media_url' => ['media', ['url', 191]],
+      ],
+    ],
+    Fetches::STATE_TABLE => [
+      'description' => 'Fetch state per URL and kind.',
+      'fields' => [
+        'url_hash' => [
+          'type' => 'varchar_ascii',
+          'length' => 64,
+          'not null' => TRUE,
+        ],
+        'kind' => [
+          'type' => 'varchar_ascii',
+          'length' => 16,
+          'not null' => TRUE,
+        ],
+        'host' => [
+          'type' => 'varchar',
+          'length' => 255,
+          'not null' => TRUE,
+        ],
+        'started' => [
+          'type' => 'int',
+          'not null' => TRUE,
+          'default' => 0,
+        ],
+        'claimed' => [
+          'type' => 'int',
+          'not null' => TRUE,
+          'default' => 0,
+        ],
+        'last_fetched' => [
+          'type' => 'int',
+          'not null' => FALSE,
+        ],
+        'last_status' => [
+          'type' => 'int',
+          'size' => 'small',
+          'not null' => FALSE,
+        ],
+      ],
+      'primary key' => ['url_hash', 'kind'],
+      'indexes' => [
+        'host_started' => ['host', 'started'],
+        'claimed' => ['claimed'],
+      ],
+    ],
+    FetchHosts::TABLE => [
+      'description' => 'Fetch state per host.',
+      'fields' => [
+        'host' => [
+          'type' => 'varchar',
+          'length' => 255,
+          'not null' => TRUE,
+        ],
+        'free' => [
+          'type' => 'int',
+          'not null' => TRUE,
+          'default' => 0,
+        ],
+        'first_started' => [
+          'type' => 'int',
+          'not null' => TRUE,
+          'default' => 0,
+        ],
+      ],
+      'primary key' => ['host'],
+      'indexes' => [
+        'first_started' => ['first_started'],
+      ],
+    ],
+    Fetches::TABLE => [
+      'description' => 'Fetch history.',
+      'fields' => [
+        'id' => [
+          'type' => 'serial',
+          'unsigned' => TRUE,
+          'not null' => TRUE,
+        ],
+        'url_hash' => [
+          'type' => 'varchar_ascii',
+          'length' => 64,
+          'not null' => TRUE,
+        ],
+        'kind' => [
+          'type' => 'varchar_ascii',
+          'length' => 16,
+          'not null' => TRUE,
+        ],
+        'fetched' => [
+          'type' => 'int',
+          'not null' => TRUE,
+          'default' => 0,
+        ],
+        'status' => [
+          'type' => 'int',
+          'size' => 'small',
+          'not null' => TRUE,
+          'default' => 0,
+        ],
+        'error' => [
+          'type' => 'varchar',
+          'length' => 255,
+          'not null' => FALSE,
+        ],
+      ],
+      'primary key' => ['id'],
+      'indexes' => [
+        'url_fetched' => ['url_hash', 'kind', 'fetched'],
+        'fetched' => ['fetched'],
+      ],
+    ],
+    TrackedUrls::ORIGIN_TABLE => [
+      'description' => 'Graph nodes each URL came from.',
+      'fields' => [
+        'url_hash' => [
+          'type' => 'varchar_ascii',
+          'length' => 64,
+          'not null' => TRUE,
+        ],
+        'origin' => [
+          'type' => 'varchar',
+          'length' => 255,
+          'not null' => TRUE,
+          'binary' => TRUE,
+        ],
+        'link' => [
+          'type' => 'int',
+          'size' => 'tiny',
+          'not null' => TRUE,
+          'default' => 0,
+        ],
+        'media' => [
+          'type' => 'int',
+          'size' => 'tiny',
+          'not null' => TRUE,
+          'default' => 0,
+        ],
+      ],
+      'primary key' => ['url_hash', 'origin'],
+      'indexes' => [
+        'origin' => ['origin'],
+      ],
+    ],
+    TrackedUrls::SEEN_TABLE => [
+      'description' => 'URLs seen by the running sync.',
+      'fields' => [
+        'url_hash' => [
+          'type' => 'varchar_ascii',
+          'length' => 64,
+          'not null' => TRUE,
+        ],
+        'origins_hash' => [
+          'type' => 'varchar_ascii',
+          'length' => 32,
+          'not null' => FALSE,
+        ],
+      ],
+      'primary key' => ['url_hash'],
+    ],
+  ];
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function reachability_uninstall(): void {
+  \Drupal::state()->delete(SyncState::LAST_SYNC);
+  \Drupal::keyValue(CheckpointState::COLLECTION)->deleteAll();
+}

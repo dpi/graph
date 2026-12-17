@@ -29,6 +29,7 @@ $finder = PhpCsFixer\Finder::create()
       // The modules use PHP Codesniffer.
       'GraphModule',
       'AuditFilesModule',
+      'ReachabilityModule',
   ])
   ->append([
       __DIR__ . '/.php-cs-fixer.dist.php',

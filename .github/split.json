@@ -56,5 +56,13 @@
                 "repo": "dpi/auditfiles-module"
             }
         }
+    },
+    "reachability": {
+        "branch": "1.x",
+        "packages": {
+            "src/ReachabilityModule": {
+                "repo": "dpi/reachability-module"
+            }
+        }
     }
 }

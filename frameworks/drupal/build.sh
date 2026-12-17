@@ -3,6 +3,7 @@
 #
 #   1. Installs Drupal with the minimal profile and a private file system (private/). Creates the buckets on RustFS,
 #      for Flysystem (fly://) and the S3 File System module (s3://). Applies the graph_dev recipe: the modules the later
+#      steps build on, the graph, auditfiles and reachability modules, and Default Admin (Gin, in core) as the admin
 #      theme. Creates the people the browser suite logs in as. These are the only steps not done in a browser.
 #   2. Configures the site through the admin UI with Playwright:
 #      - a CKEditor text format.

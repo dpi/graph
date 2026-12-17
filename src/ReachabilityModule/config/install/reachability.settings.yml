@@ -1,0 +1,11 @@
+graph: null
+sync-interval: 86400
+fetch-interval: 86400
+host-interval: 12
+fetch-concurrency: 20
+fetch-keep: 10
+fetch-max-age: 7776000
+run-command: false
+reports:
+  links: null
+  media: null

@@ -1,0 +1,59 @@
+reachability.settings:
+  type: config_object
+  label: 'Reachability settings'
+  mapping:
+    graph:
+      type: string
+      nullable: true
+      label: "The graph the URLs are read from, by id (the Graphs page); null for the default graph (graph.settings default-graph)"
+    sync-interval:
+      type: integer
+      label: "How often the reachability schedule sends a sync of the URLs, in seconds. 0 disables the schedule"
+      constraints:
+        Range:
+          min: 0
+    fetch-interval:
+      type: integer
+      label: "How often each URL is fetched, in seconds. 0 disables fetching"
+      constraints:
+        Range:
+          min: 0
+    host-interval:
+      type: integer
+      label: "How long to wait between two fetches from one host, in seconds"
+      constraints:
+        Range:
+          min: 1
+    fetch-concurrency:
+      type: integer
+      label: "How many fetches run at once, at most"
+      constraints:
+        Range:
+          min: 1
+    fetch-keep:
+      type: integer
+      label: "How many fetches of each URL are kept. 0 keeps every fetch"
+      constraints:
+        Range:
+          min: 0
+    fetch-max-age:
+      type: integer
+      label: "How long a fetch is kept, in seconds. 0 keeps a fetch until fetch-keep removes the fetch"
+      constraints:
+        Range:
+          min: 0
+    run-command:
+      type: boolean
+      label: "Whether the reachability:run command is available."
+    reports:
+      type: mapping
+      label: "Whether each report is enabled, by the report's key (ReachabilityReport): true for enabled, false for disabled, null for the module's default (enabled). A disabled report has no page, menu link or export. Built into the container"
+      mapping:
+        links:
+          type: boolean
+          nullable: true
+          label: 'Whether the Links report is enabled'
+        media:
+          type: boolean
+          nullable: true
+          label: 'Whether the Media report is enabled'

@@ -1,0 +1,19 @@
+{#
+/**
+ * @file
+ * The URLs of other sites that content links to, such as a link field or a link in text.
+ *
+ * Available variables:
+ * - table: the table of the URLs. Each row has the URL, the status of the last fetch, the host, the provider, the time of the last fetch, and the content that links to the URL.
+ * - pager: the pager of the URLs.
+ *
+ * @see \Drupal\reachability\Report\Pinto\LinksReport
+ */
+#}
+{% types {
+  table: 'array<string, mixed>',
+  pager: 'array<string, mixed>',
+} %}
+<p>{% trans %}The URLs of other sites that content links to, such as a link field or a link in text.{% endtrans %}</p>
+{{ table }}
+{{ pager }}
