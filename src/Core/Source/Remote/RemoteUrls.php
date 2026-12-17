@@ -47,17 +47,8 @@ final readonly class RemoteUrls
     public function providerResource(string $url): ?RemoteResource
     {
         $parsed = RemoteUrl::parse($url);
-        if (null === $parsed) {
-            return null;
-        }
-        foreach ($this->providers as $provider) {
-            $resource = $provider->resource($parsed);
-            if (null !== $resource) {
-                return $resource;
-            }
-        }
 
-        return null;
+        return null === $parsed ? null : $this->providerResourceOf($parsed);
     }
 
     /**
@@ -69,6 +60,24 @@ final readonly class RemoteUrls
     {
         $parsed = RemoteUrl::parse($url);
 
-        return null === $parsed ? null : ($this->providerResource($url) ?? $this->web->resource($parsed));
+        return null === $parsed ? null : ($this->providerResourceOf($parsed) ?? $this->web->resource($parsed));
+    }
+
+    /**
+     * Asks each provider in turn for the resource at a parsed URL.
+     *
+     * The URL is parsed once, by the caller, since parsing costs more than
+     * every provider together.
+     */
+    private function providerResourceOf(RemoteUrl $parsed): ?RemoteResource
+    {
+        foreach ($this->providers as $provider) {
+            $resource = $provider->resource($parsed);
+            if (null !== $resource) {
+                return $resource;
+            }
+        }
+
+        return null;
     }
 }
