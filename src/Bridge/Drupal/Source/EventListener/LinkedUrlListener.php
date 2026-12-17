@@ -12,10 +12,8 @@ declare(strict_types=1);
 namespace Dpi\Graph\Bridge\Drupal\Source\EventListener;
 
 use Dpi\Graph\Bridge\Drupal as Bridge;
-
-use function Safe\parse_url;
-
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+use Uri\WhatWg\Url;
 
 /**
  * Links entities to the pages of the site that formatted text links to.
@@ -67,8 +65,8 @@ final class LinkedUrlListener
                     continue;
                 }
                 $url = $this->urls->parse($link);
-                $path = null === $url ? null : parse_url($url->url, \PHP_URL_PATH);
-                if (null === $url || (is_string($path) && null !== $this->fileUrls->uri($path))) {
+                $path = null === $url ? null : Url::parse($url->url)?->getPath();
+                if (null === $url || (null !== $path && null !== $this->fileUrls->uri($path))) {
                     continue;
                 }
                 $node = $url->node();
