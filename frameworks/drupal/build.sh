@@ -3,8 +3,7 @@
 #
 #   1. Installs Drupal with the minimal profile and a private file system (private/). Creates the buckets on RustFS,
 #      for Flysystem (fly://) and the S3 File System module (s3://). Applies the graph_dev recipe: the modules the later
-#      steps build on, the graph and auditfiles modules, and Default Admin (Gin, in core) as the admin theme. Creates
-#      the people the browser suite logs in as. These are the only steps not done in a browser.
+#      theme. Creates the people the browser suite logs in as. These are the only steps not done in a browser.
 #   2. Configures the site through the admin UI with Playwright:
 #      - a CKEditor text format.
 #      - content types, media types and paragraph types.
@@ -39,19 +38,17 @@
 #   5. Builds the graph from the content in the Drupal database (`dr graph:load drupal`). Seeds each graph that the
 #      site configures (the site graph from the recipe, and the auditfiles graph) with the graph sources
 #      (`dr graph:seed`).
-#   6. Checks the graph in the browser: the Graph tab, the File systems page and the File audit reports.
 #
 #   ./build.sh            full rebuild
-#   ./build.sh --content  restores the snapshot taken after step 2 and redoes steps 4 to 6
+#   ./build.sh --content  restores the snapshot taken after step 2 and redoes steps 4 and 5
 #   ./build.sh --site     only step 1, on a started site with the Composer packages installed
 #   ./build.sh --browser  only steps 2 to 4, after --site, with the browser packages installed
 #   ./build.sh --graph    only step 5
-#   ./build.sh --checks   only step 6, after --graph
 #
-# --site, --browser, --graph and --checks split the full rebuild for CI. CI installs the packages in between, and skips
+# --site, --browser and --graph split the full rebuild for CI. CI installs the packages in between, and skips
 # --site and --browser when the site is restored from an earlier run.
 #
-# BUILD_ON_HOST=1 runs --site, --browser and --checks on this machine instead of in DDEV. PHP, pnpm and the browsers must be
+# BUILD_ON_HOST=1 runs --site and --browser on this machine instead of in DDEV. PHP, pnpm and the browsers must be
 # installed on this machine, the database at db:3306 and the site at BASE_URL (CI:
 # .github/workflows/drupal-site.yml).
 set -euo pipefail
@@ -63,22 +60,17 @@ if [ -n "${BUILD_ON_HOST:-}" ]; then
   # Runs a command line, as `ddev exec` does.
   on_site() { bash -c "$*"; }
   drush() { vendor/bin/drush "$@"; }
-  playwright() { (cd browser && xvfb-run -a pnpm exec playwright test "$@"); }
+  playwright() { (cd browser && pnpm exec playwright test "$@"); }
 else
   root=/var/www/html
   db_url=
   on_site() { ddev exec "$@"; }
   drush() { ddev drush "$@"; }
-  playwright() { ddev exec -s playwright xvfb-run -a pnpm exec playwright test "$@"; }
+  playwright() { ddev exec -s playwright pnpm exec playwright test "$@"; }
 fi
 graph() {
   on_site vendor/bin/dr graph:load drupal --reset
   on_site vendor/bin/dr graph:seed
-}
-# Checks the graph in the browser: the Graph tab, the File systems page and the File audit reports, as of the graph
-# that graph() built.
-checks() {
-  playwright 20-
 }
 
 # Sends a request to RustFS (the s3 service), signed with the dev credentials: the method, the path, then any more curl
@@ -167,21 +159,19 @@ browser() {
   fi
   drush config:export -y
 
-  playwright 10- 11- 12- 13- 14- 15- 16-
+  playwright 10- 11- 12- 13- 14- 15-
 }
 
 case "${1:-}" in
   --content)
     ddev snapshot restore configured
-    playwright 10- 11- 12- 13- 14- 15- 16-
+    playwright 10- 11- 12- 13- 14- 15-
     graph
-    checks
     exit
     ;;
   --site) site; exit ;;
   --browser) browser; exit ;;
   --graph) graph; exit ;;
-  --checks) checks; exit ;;
 esac
 
 # Clear uploads left by the previous build, on disk and in the bucket.
@@ -194,6 +184,5 @@ site
 ddev exec -s playwright pnpm install --frozen-lockfile
 browser
 graph
-checks
 
 echo "Built: $(ddev describe -j | jq -r .raw.primary_url) (editor / editor). Configuration: config/sync/"

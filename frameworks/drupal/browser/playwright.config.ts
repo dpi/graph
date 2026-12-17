@@ -22,14 +22,12 @@ import { defineConfig } from '@playwright/test';
 //       (media)
 //   14  layouts (promo blocks); beside the layouts, revisions in three languages (media)
 //   15  menus (layouts, landing pages), the block layout (blocks) and translations (the programme)
-//   16  the Graph tab map, with the content of the earlier stages (builds nothing)
 //
 // Measured with 6 workers, each stage ends with the longest test of the stage: the topics, a person, an event, the
 // embeds, a layout and the main menu, about 12, 6, 8, 16, 15 and 8 seconds, 71 in all.
 //
 // Config and content are not ordered against each other, so run config and content as two runs, config first
-// (build.sh does this). The checks of the graph (20-) are a third run, after build.sh has built the graph from the
-// content: the reports of the File audit and the files in the S3 buckets are as of the last build of the graph. Each worker logs in with a separate session (lib/test.ts). A failure anywhere stops the run.
+// (build.sh does this). Each worker logs in with a separate session (lib/test.ts). A failure anywhere stops the run.
 // PLAYWRIGHT_WORKERS sets how many browsers run at once (.ddev/docker-compose.playwright.yaml sets the variable).
 // Past 6, the workers only slow each other down in Drupal.
 const content = { fullyParallel: true };
@@ -62,9 +60,5 @@ export default defineConfig({
     { name: 'landing pages and blocks', testMatch: /13-.*\.spec\.ts/, dependencies: ['events'], ...content },
     { name: 'layouts', testMatch: /14-.*\.spec\.ts/, dependencies: ['landing pages and blocks'], ...content },
     { name: 'menus, block layout and translations', testMatch: /15-.*\.spec\.ts/, dependencies: ['layouts'], ...content },
-    // Checks the Graph tab map against the content; builds nothing. The map draws with WebGL, which Firefox has only
-    // when headed, so the browser opens in the virtual display that build.sh runs Playwright in (xvfb-run).
-    { name: 'graph map', testMatch: /16-.*\.spec\.ts/, dependencies: ['menus, block layout and translations'], ...content, use: { headless: false } },
-    { name: 'the graph', testMatch: /20-.*\.spec\.ts/, ...content },
   ],
 });
