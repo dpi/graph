@@ -105,8 +105,8 @@ final class GraphStatusTest extends KernelTestBase {
       self::assertStringContainsString('hx-get="' . Url::fromRoute('graph.status.refresh')->toString() . '"', $table[0]);
       self::assertStringContainsString('hx-trigger="every 5s"', $table[0]);
       self::assertStringContainsString('hx-swap="outerHTML ignoreTitle:true"', $table[0]);
-      // The pulses keep time with the clock, so a replaced table's pulse continues.
-      self::assertMatchesRegularExpression('~style="--graph-status-phase: -\d{1,4}ms"~', $table[0]);
+      // A Content Security Policy without 'unsafe-inline' allows the table.
+      self::assertStringNotContainsString('style=', $table[0]);
       self::assertStringContainsString('hx-select="#' . GraphStatusController::STATUS . '"', $table[0]);
       self::assertStringContainsString('hx-target="this"', $table[0]);
     }
