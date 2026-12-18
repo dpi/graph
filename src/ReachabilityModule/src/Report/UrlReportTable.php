@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\reachability\Report;
 
 use Drupal\Component\Utility\Html;
+use Drupal\Core\Datetime\DateFormatterInterface;
 use Drupal\Core\Link;
 use Drupal\Core\Pager\PagerManagerInterface;
 use Drupal\Core\Render\Markup;
@@ -44,8 +45,9 @@ final readonly class UrlReportTable {
   /**
    * Builds the header of a report table.
    *
-   * The URL, status, host, provider and time of the last fetch are sortable, by the `order` and `sort` of the URL query
-   * (TableSort). The default order is by URL.
+   * The URL, status, provider and time of the last fetch are sortable, by the `order` and `sort` of the URL query
+   * (TableSort). The default order is by URL. Only the Media report has the provider, as each link is of a web page.
+   * The host is in the export, not the table.
    *
    * The last column is the History button, with a header only screen readers read.
    *
@@ -55,8 +57,7 @@ final readonly class UrlReportTable {
     return [
       ['data' => new TranslatableMarkup('URL'), 'field' => 'url', 'sort' => TableSort::ASC],
       ['data' => new TranslatableMarkup('Status'), 'field' => 'status'],
-      ['data' => new TranslatableMarkup('Host'), 'field' => 'host'],
-      ['data' => new TranslatableMarkup('Provider'), 'field' => 'provider'],
+      ...($report === ReachabilityReport::Media ? [['data' => new TranslatableMarkup('Provider'), 'field' => 'provider']] : []),
       ['data' => new TranslatableMarkup('Last fetched'), 'field' => 'fetched'],
       ['data' => $report->originsLabel()],
       ['data' => ['#markup' => new TranslatableMarkup('History'), '#prefix' => Markup::create('<span class="visually-hidden">'), '#suffix' => Markup::create('</span>')]],
@@ -162,7 +163,41 @@ final readonly class UrlReportTable {
   }
 
   /**
-   * Builds a cell of short text, such as a host.
+   * Builds the cell of the time of the last fetch: how long ago, then the date and time. Empty for a URL never fetched.
+   *
+   * @phpstan-return array{data: array<string, mixed>}
+   */
+  public static function fetched(UrlEntry $entry, DateFormatterInterface $dateFormatter, \DateTimeImmutable $now): array {
+    return ['data' => $entry->fetched === NULL ? [] : self::time($dateFormatter, $entry->fetched, $now)];
+  }
+
+  /**
+   * Builds a time as how long ago or until, then the date and time.
+   *
+   * @phpstan-return array<string, mixed>
+   */
+  public static function time(DateFormatterInterface $dateFormatter, int $timestamp, \DateTimeImmutable $now): array {
+    $diff = $dateFormatter->formatInterval(\abs($timestamp - $now->getTimestamp()));
+    $relative = $timestamp > $now->getTimestamp()
+      ? new TranslatableMarkup('in @time', ['@time' => $diff])
+      : new TranslatableMarkup('@time ago', ['@time' => $diff]);
+
+    return [
+      'relative' => ['#plain_text' => $relative, '#suffix' => ' '],
+      'date' => [
+        '#type' => 'html_tag',
+        '#tag' => 'time',
+        '#value' => Html::escape($dateFormatter->format($timestamp, 'short')),
+        '#attributes' => [
+          'datetime' => $dateFormatter->format($timestamp, 'custom', \DATE_ATOM),
+          'class' => ['reachability-date'],
+        ],
+      ],
+    ];
+  }
+
+  /**
+   * Builds a cell of short text, such as a provider.
    *
    * @phpstan-return array{data: array<string, mixed>}
    */

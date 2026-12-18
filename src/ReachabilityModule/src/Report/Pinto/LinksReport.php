@@ -45,12 +45,15 @@ final class LinksReport implements Reports\ReportPageInterface, RefinableCacheab
    *   The page of URLs, in URL order.
    * @param \Drupal\Core\Datetime\DateFormatterInterface $dateFormatter
    *   Formats when each URL was last fetched.
+   * @param \DateTimeImmutable $now
+   *   The time of the request, for how long ago each URL was last fetched.
    * @param bool $filtered
    *   Whether a filter selects the URLs, for the text of an empty table.
    */
   public function __construct(
     \Closure $entries,
     DateFormatterInterface $dateFormatter,
+    \DateTimeImmutable $now,
     bool $filtered = FALSE,
   ) {
     $rows = [];
@@ -58,9 +61,7 @@ final class LinksReport implements Reports\ReportPageInterface, RefinableCacheab
       $rows[] = [
         Reports\UrlReportTable::url($entry),
         Reports\UrlReportTable::status($entry),
-        Reports\UrlReportTable::text($entry->host),
-        Reports\UrlReportTable::text($entry->provider),
-        Reports\UrlReportTable::text($entry->fetched === NULL ? '' : $dateFormatter->format($entry->fetched, 'short')),
+        Reports\UrlReportTable::fetched($entry, $dateFormatter, $now),
         Reports\UrlReportTable::origins($entry->origins),
         Reports\UrlReportTable::history(Reports\ReachabilityReport::Links, $entry),
       ];
