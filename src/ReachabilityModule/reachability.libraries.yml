@@ -1,0 +1,8 @@
+tab-status:
+  css:
+    component:
+      css/reachability-tab-status.css: {}
+  license:
+    name: GPL-2.0-or-later
+    url: https://www.drupal.org/licensing/faq
+    gpl-compatible: true

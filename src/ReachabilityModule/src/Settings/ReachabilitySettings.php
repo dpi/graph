@@ -122,6 +122,15 @@ final readonly class ReachabilitySettings {
   }
 
   /**
+   * Gets how the label of a Reachability tab shows the status of the last fetch of the URL.
+   */
+  public function tabStatus(): ReachabilityTabStatus {
+    $value = $this->config()->get('tab-status');
+
+    return ReachabilityTabStatus::tryFrom(\is_string($value) ? $value : '') ?? ReachabilityTabStatus::Icon;
+  }
+
+  /**
    * Reads a setting that is an integer of zero or more, else $default.
    *
    * @phpstan-param int<0, max> $default

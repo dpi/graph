@@ -6,6 +6,9 @@ namespace Drupal\Tests\reachability\Kernel;
 
 use Dpi\Graph\AdapterGraphStore;
 use Dpi\Graph\GraphStoreInterface;
+use Dpi\Graph\Id\NodeId;
+use Dpi\Graph\Node\NodeInterface as GraphNodeInterface;
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Form\FormState;
@@ -16,6 +19,7 @@ use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\graph\Entity\Graph;
 use Drupal\graph\Sync\GraphUpdates;
+use Drupal\graph\Ui\ParamConverter\GraphNodeConverter;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\media\Entity\Media;
 use Drupal\media\MediaInterface;
@@ -32,10 +36,14 @@ use Drupal\reachability\Fetch\FetchResult;
 use Drupal\reachability\Form\ReachabilitySettingsForm;
 use Drupal\reachability\Form\ReportFilterForm;
 use Drupal\reachability\Hook\ReportLinks;
+use Drupal\reachability\Hook\TabStatus;
 use Drupal\reachability\Plugin\Menu\LocalAction\ExportLocalAction;
+use Drupal\reachability\Plugin\Menu\LocalTask\ReachabilityLocalTask;
 use Drupal\reachability\Report as Reports;
 use Drupal\reachability\Routing\HistoryRoutes;
 use Drupal\reachability\Routing\ReportRoutes;
+use Drupal\reachability\Settings\ReachabilitySettings;
+use Drupal\reachability\Settings\ReachabilityTabStatus;
 use Drupal\reachability\Sync\UrlSync;
 use Drupal\reachability\Sync\UrlSyncResult;
 use Drupal\reachability\Url\GraphUrls;
@@ -95,6 +103,8 @@ use function Safe\unlink;
 #[Attributes\CoversClass(Reports\Controller\MediaHistoryController::class)]
 #[Attributes\CoversClass(Reports\Controller\GraphNodeHistoryController::class)]
 #[Attributes\CoversClass(ReportLinks::class)]
+#[Attributes\CoversClass(ReachabilityLocalTask::class)]
+#[Attributes\CoversClass(TabStatus::class)]
 #[Attributes\CoversClass(ReportsSubscriber::class)]
 #[Attributes\CoversClass(ReachabilitySettingsForm::class)]
 #[Attributes\Group('reachability')]
@@ -516,6 +526,73 @@ final class ReportsTest extends KernelTestBase {
   }
 
   /**
+   * Tests the status of the last fetch of the URL in the label of each Reachability tab.
+   *
+   * The label shows an icon of the class of the status, the status as text, or nothing, as the settings choose. The
+   * status of a graph node is the latest fetch of the reports the user can access.
+   */
+  public function testTabStatus(): void {
+    $this->page('Talks', [self::VIDEO, self::PAGE]);
+    $video = $this->video('Keynote', self::VIDEO);
+    $this->sync();
+    $hash = TrackedUrl::hash(self::VIDEO);
+    $fetches = $this->container->get(Fetches::class);
+    $fetches->record($hash, FetchKind::Media, FetchResult::response(404), \DateTimeImmutable::createFromTimestamp(1767225600), 10);
+    $fetches->record($hash, FetchKind::Link, FetchResult::response(200), \DateTimeImmutable::createFromTimestamp(1767229200), 10);
+    $graphUrls = $this->container->get(GraphUrls::class);
+    $node = $graphUrls->resolve(self::VIDEO)[1] ?? NULL;
+    $page = $graphUrls->resolve(self::PAGE)[1] ?? NULL;
+    self::assertNotNull($node);
+    self::assertNotNull($page);
+    self::assertSame(ReachabilityTabStatus::Icon, $this->container->get(ReachabilitySettings::class)->tabStatus());
+
+    $this->setUpCurrentUser([], ['access reachability media report']);
+    $tab = $this->tab(HistoryRoutes::MEDIA, ['media' => $video]);
+    self::assertSame('Reachability <span class="reachability-tab-status reachability-tab-status--warning" title="Last fetch: 404"><span class="visually-hidden">Last fetch: 404</span></span>', (string) $tab->getTitle());
+    self::assertSame(0, $tab->getCacheMaxAge());
+    self::assertContains('config:reachability.settings', $tab->getCacheTags());
+    // The graph node shows the media fetch, the only report the user can access.
+    self::assertStringContainsString('reachability-tab-status--warning', (string) $this->tab(HistoryRoutes::GRAPH_NODE, ['subject' => $this->loadNode($node)])->getTitle());
+
+    // With both reports, the graph node shows the latest fetch: the link.
+    $this->setUpCurrentUser([], ['access reachability media report', 'access reachability links report']);
+    self::assertStringContainsString('reachability-tab-status--success', (string) $this->tab(HistoryRoutes::GRAPH_NODE, ['subject' => $this->loadNode($node)])->getTitle());
+    // A URL not fetched yet.
+    self::assertStringContainsString('reachability-tab-status--neutral" title="Last fetch: Not fetched"', (string) $this->tab(HistoryRoutes::GRAPH_NODE, ['subject' => $this->loadNode($page)])->getTitle());
+    // A page without a URL has no status.
+    $plain = $this->tab(HistoryRoutes::GRAPH_NODE, []);
+    self::assertSame('Reachability', (string) $plain->getTitle());
+    self::assertNotSame(0, $plain->getCacheMaxAge());
+
+    $this->config('reachability.settings')->set('tab-status', ReachabilityTabStatus::Text->value)->save();
+    self::assertSame('Reachability (404)', (string) $this->tab(HistoryRoutes::MEDIA, ['media' => $video])->getTitle());
+    self::assertSame('Reachability (Not fetched)', (string) $this->tab(HistoryRoutes::GRAPH_NODE, ['subject' => $this->loadNode($page)])->getTitle());
+
+    $this->config('reachability.settings')->set('tab-status', ReachabilityTabStatus::Off->value)->save();
+    $off = $this->tab(HistoryRoutes::MEDIA, ['media' => $video]);
+    self::assertSame('Reachability', (string) $off->getTitle());
+    self::assertNotSame(0, $off->getCacheMaxAge());
+    $this->assertConfigSchemaByName('reachability.settings');
+
+    // Each Reachability tab is a ReachabilityLocalTask.
+    $tasks = $this->container->get('plugin.manager.menu.local_task');
+    self::assertInstanceOf(ReachabilityLocalTask::class, $tasks->createInstance('reachability.history:' . HistoryRoutes::MEDIA));
+    self::assertInstanceOf(ReachabilityLocalTask::class, $tasks->createInstance('reachability.history:' . HistoryRoutes::GRAPH_NODE));
+
+    // The styles of the icon are attached to the Reachability tabs only when the settings show an icon.
+    $hook = new TabStatus($this->container->get(ReachabilitySettings::class));
+    $id = 'reachability.history:' . HistoryRoutes::MEDIA;
+    $data = self::tabs($id);
+    $cacheability = new CacheableMetadata();
+    $hook->menuLocalTasksAlter($data, HistoryRoutes::MEDIA, $cacheability);
+    self::assertArrayNotHasKey('#attached', $data['tabs'][0][$id] ?? []);
+    self::assertContains('config:reachability.settings', $cacheability->getCacheTags());
+    $this->config('reachability.settings')->set('tab-status', ReachabilityTabStatus::Icon->value)->save();
+    $hook->menuLocalTasksAlter($data, HistoryRoutes::MEDIA, $cacheability);
+    self::assertSame(['reachability/tab-status'], $data['tabs'][0][$id]['#attached']['library'] ?? NULL);
+  }
+
+  /**
    * Tests reading the enabled reports from the settings.
    *
    * NULL is the default, which is enabled. TRUE and FALSE choose.
@@ -598,6 +675,46 @@ final class ReportsTest extends KernelTestBase {
     self::assertSame($routed, $this->container->get('plugin.manager.menu.link')->hasDefinition(ReportRoutes::OVERVIEW));
 
     return $routed;
+  }
+
+  /**
+   * Creates a Reachability tab on a page of the route, with the route parameters.
+   *
+   * @phpstan-param array<string, mixed> $parameters
+   */
+  private function tab(string $route, array $parameters): ReachabilityLocalTask {
+    return new ReachabilityLocalTask(
+      [],
+      'reachability.history:' . $route,
+      ['title' => 'Reachability', 'route_name' => $route],
+      new RouteMatch($route, $this->container->get('router.route_provider')->getRouteByName($route), $parameters),
+      $this->container->get(Reports\UrlHistories::class),
+      $this->container->get(Reports\EnabledReports::class),
+      $this->container->get('current_user'),
+      $this->container->get(ReachabilitySettings::class),
+    );
+  }
+
+  /**
+   * Loads a graph node, as the route of a graph node page converts the node id.
+   */
+  private function loadNode(NodeId $id): GraphNodeInterface {
+    $converter = $this->container->get(GraphNodeConverter::class);
+    self::assertInstanceOf(GraphNodeConverter::class, $converter);
+    $node = $converter->convert($id->value, [], 'subject', []);
+    self::assertNotNull($node);
+
+    return $node;
+  }
+
+  /**
+   * Builds the tabs of a page with one tab, as hook_menu_local_tasks_alter() gets them.
+   *
+   * @return array{tabs: array<int, array<string, array{'#attached'?: array{library?: list<string>}}>>}
+   *   The tabs, keyed by level and plugin id.
+   */
+  private static function tabs(string $id): array {
+    return ['tabs' => [0 => [$id => []]]];
   }
 
   /**

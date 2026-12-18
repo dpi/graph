@@ -9,6 +9,7 @@ use Drupal\Core\DependencyInjection\AutowiredInstanceTrait;
 use Drupal\Core\Plugin\Discovery\ContainerDeriverInterface;
 use Drupal\Core\Routing\RouteProviderInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\reachability\Plugin\Menu\LocalTask\ReachabilityLocalTask;
 use Drupal\reachability\Routing\HistoryRoutes;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -40,6 +41,7 @@ final class HistoryLocalTasks extends DeriverBase implements ContainerDeriverInt
       $this->derivatives[HistoryRoutes::MEDIA] = [
         'title' => new TranslatableMarkup('Reachability'),
         'route_name' => HistoryRoutes::MEDIA,
+        'class' => ReachabilityLocalTask::class,
         'base_route' => 'entity.media.canonical',
         // After 'Graph' tab of the graph module (weight 50).
         'weight' => 55,
@@ -55,6 +57,7 @@ final class HistoryLocalTasks extends DeriverBase implements ContainerDeriverInt
       $this->derivatives[HistoryRoutes::GRAPH_NODE] = [
         'title' => new TranslatableMarkup('Reachability'),
         'route_name' => HistoryRoutes::GRAPH_NODE,
+        'class' => ReachabilityLocalTask::class,
         'base_route' => 'graph.node',
         'weight' => 5,
       ] + $base_plugin_definition;

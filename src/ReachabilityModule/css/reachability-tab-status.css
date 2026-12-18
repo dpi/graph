@@ -1,0 +1,38 @@
+/* The status of the last fetch of a URL in the label of a Reachability tab: an icon of Lucide (icons/lucide), drawn in
+ * the colour of the class of the status through the icon as a mask. A tick for a success, an arrow for a redirect, an
+ * alert for a client error, a cross for a server error or no response, and a dashed circle for a URL not fetched. */
+.reachability-tab-status {
+  --reachability-tab-status-color: rgb(128 128 128);
+
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-inline-start: 0.25em;
+  background: var(--reachability-tab-status-color);
+  mask: center / contain no-repeat url(../icons/lucide/circle-dashed.svg);
+  vertical-align: -0.125em;
+}
+
+.reachability-tab-status--success {
+  --reachability-tab-status-color: rgb(34 160 75);
+
+  mask-image: url(../icons/lucide/circle-check.svg);
+}
+
+.reachability-tab-status--info {
+  --reachability-tab-status-color: rgb(40 120 220);
+
+  mask-image: url(../icons/lucide/circle-arrow-right.svg);
+}
+
+.reachability-tab-status--warning {
+  --reachability-tab-status-color: rgb(230 150 0);
+
+  mask-image: url(../icons/lucide/circle-alert.svg);
+}
+
+.reachability-tab-status--error {
+  --reachability-tab-status-color: rgb(215 50 50);
+
+  mask-image: url(../icons/lucide/circle-x.svg);
+}

@@ -90,8 +90,10 @@ final class SettingsFormTest extends KernelTestBase {
     self::assertSame('Forever', (string) $form['fetches']['fetch-max-age']['#options'][0]);
     self::assertSame('3 months', (string) $form['fetches']['fetch-max-age']['#options'][7776000]);
     self::assertFalse($form['run-command']['#default_value']);
+    self::assertSame('icon', $form['tab-status']['#default_value']);
+    self::assertSame(['icon', 'text', 'off'], \array_keys($form['tab-status']['#options']));
 
-    $this->submit(['graph' => 'site', 'sync-interval' => '3600', 'fetch-interval' => '21600', 'host-interval' => '30', 'fetch-concurrency' => '5', 'fetch-keep' => '5', 'fetch-max-age' => '0', 'run-command' => '1']);
+    $this->submit(['graph' => 'site', 'sync-interval' => '3600', 'fetch-interval' => '21600', 'host-interval' => '30', 'fetch-concurrency' => '5', 'fetch-keep' => '5', 'fetch-max-age' => '0', 'run-command' => '1', 'tab-status' => 'off']);
     $config = $this->config('reachability.settings');
     self::assertSame('site', $config->get('graph'));
     self::assertSame(3600, $config->get('sync-interval'));
@@ -101,6 +103,7 @@ final class SettingsFormTest extends KernelTestBase {
     self::assertSame(5, $config->get('fetch-keep'));
     self::assertSame(0, $config->get('fetch-max-age'));
     self::assertTrue($config->get('run-command'));
+    self::assertSame('off', $config->get('tab-status'));
 
     $this->submit(['graph' => '', 'sync-interval' => '0']);
     self::assertNull($this->config('reachability.settings')->get('graph'));
