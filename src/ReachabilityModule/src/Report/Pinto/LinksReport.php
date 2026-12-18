@@ -14,11 +14,6 @@ use Pinto\Attribute\ObjectType\Slots;
 use Pinto\Slots\Slot;
 
 /**
- * The Links page (reachability_links).
- *
- * The page lists the URLs of other sites that content links to. The table has each URL, the status of the last fetch,
- * the host, the provider, the time of the last fetch, and the content that links to the URL, then the pager.
- *
  * @internal
  */
 #[Css('reachability-report.css')]
@@ -67,11 +62,13 @@ final class LinksReport implements Reports\ReportPageInterface, RefinableCacheab
         Reports\UrlReportTable::text($entry->provider),
         Reports\UrlReportTable::text($entry->fetched === NULL ? '' : $dateFormatter->format($entry->fetched, 'short')),
         Reports\UrlReportTable::origins($entry->origins),
+        Reports\UrlReportTable::history(Reports\ReachabilityReport::Links, $entry),
       ];
     }
     $this->table = [
       '#type' => 'table',
       '#attributes' => ['class' => ['reachability-report']],
+      '#attached' => ['library' => [Reports\UrlReportTable::DIALOG_LIBRARY]],
       '#header' => Reports\UrlReportTable::header(Reports\ReachabilityReport::Links),
       '#rows' => $rows,
       '#empty' => $filtered ? $this->t('No URL matches the filter.') : $this->t('No content links to a URL of another site.'),

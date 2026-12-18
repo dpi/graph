@@ -9,3 +9,6 @@ reachability.media:
   route_name: reachability.media
   base_route: reachability.links
   weight: 1
+
+reachability.history:
+  deriver: Drupal\reachability\Plugin\Derivative\HistoryLocalTasks

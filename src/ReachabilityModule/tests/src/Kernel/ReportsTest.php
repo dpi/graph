@@ -11,6 +11,7 @@ use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\Lock\DatabaseLockBackend;
 use Drupal\Core\Routing\RouteMatch;
+use Drupal\Core\Url;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\graph\Entity\Graph;
@@ -33,6 +34,7 @@ use Drupal\reachability\Form\ReportFilterForm;
 use Drupal\reachability\Hook\ReportLinks;
 use Drupal\reachability\Plugin\Menu\LocalAction\ExportLocalAction;
 use Drupal\reachability\Report as Reports;
+use Drupal\reachability\Routing\HistoryRoutes;
 use Drupal\reachability\Routing\ReportRoutes;
 use Drupal\reachability\Sync\UrlSync;
 use Drupal\reachability\Sync\UrlSyncResult;
@@ -85,6 +87,13 @@ use function Safe\unlink;
 #[Attributes\CoversClass(ReportFilterForm::class)]
 #[Attributes\CoversClass(ReportsPass::class)]
 #[Attributes\CoversClass(ReportRoutes::class)]
+#[Attributes\CoversClass(HistoryRoutes::class)]
+#[Attributes\CoversClass(Reports\UrlHistories::class)]
+#[Attributes\CoversClass(Reports\UrlHistoryView::class)]
+#[Attributes\CoversClass(Reports\Pinto\UrlHistoryBlock::class)]
+#[Attributes\CoversClass(Reports\Controller\UrlHistoryController::class)]
+#[Attributes\CoversClass(Reports\Controller\MediaHistoryController::class)]
+#[Attributes\CoversClass(Reports\Controller\GraphNodeHistoryController::class)]
 #[Attributes\CoversClass(ReportLinks::class)]
 #[Attributes\CoversClass(ReportsSubscriber::class)]
 #[Attributes\CoversClass(ReachabilitySettingsForm::class)]
@@ -399,6 +408,111 @@ final class ReportsTest extends KernelTestBase {
   }
 
   /**
+   * Tests the History page of a URL, the Reachability tab of a media item and of a graph node.
+   *
+   * The video is both a link and remote media. The History page of each report shows the fetches of the report use only.
+   * The graph node tab shows each report the user can access.
+   */
+  public function testHistoryPage(): void {
+    $this->page('Talks', [self::VIDEO, self::PAGE]);
+    $video = $this->video('Keynote', self::VIDEO);
+    $this->sync();
+    $hash = TrackedUrl::hash(self::VIDEO);
+    $fetches = $this->container->get(Fetches::class);
+    $fetches->record($hash, FetchKind::Link, FetchResult::response(200), \DateTimeImmutable::createFromTimestamp(1767225600), 10);
+    $fetches->record($hash, FetchKind::Media, FetchResult::response(404), \DateTimeImmutable::createFromTimestamp(1767225600), 10);
+    $fetches->record($hash, FetchKind::Link, FetchResult::response(500), \DateTimeImmutable::createFromTimestamp(1767229200), 10);
+
+    $this->setUpCurrentUser([], ['access reachability links report']);
+    // Each row of the report opens the History page of the URL in a modal.
+    $report = (string) $this->request('/admin/reports/reachability/links')->getContent();
+    self::assertStringContainsString('/admin/reports/reachability/links/history/' . $hash, $report);
+    self::assertStringContainsString('data-dialog-type="modal"', $report);
+
+    $response = $this->request('/admin/reports/reachability/links/history/' . $hash);
+    self::assertSame(200, $response->getStatusCode());
+    $content = (string) $response->getContent();
+    self::assertStringContainsString('id="reachability-history-links"', $content);
+    self::assertStringContainsString('data-hx-trigger="every 5s"', $content);
+    self::assertStringContainsString('data-hx-select="#reachability-history-links"', $content);
+    self::assertStringContainsString('reachability-spinner', $content);
+    // The summary names the URL, so the page title does not, and a page of one report has no legend title.
+    self::assertStringContainsString('<title>History | ', $content);
+    self::assertStringNotContainsString('Summary', $content);
+    self::assertStringContainsString('reachability-status--success', $content);
+    self::assertStringNotContainsString('reachability-status--warning', $content);
+    // A recorded fetch does not start a fetch: the URL is still due.
+    self::assertStringContainsString('Due now', $content);
+    self::assertStringContainsString('data-hx-preserve', $content);
+    self::assertStringContainsString('tabindex="-1"', $content);
+    // The fetches are the latest first, and sort by a column with the header link of the column, in place.
+    self::assertLessThan(\strpos($content, 'reachability-history-links-1767225600'), \strpos($content, 'reachability-history-links-1767229200'));
+    self::assertStringContainsString('aria-sort="descending"', $content);
+    self::assertStringContainsString('order=status&amp;sort=asc', $content);
+    self::assertStringContainsString('data-hx-target="#reachability-history-links"', $content);
+    $sorted = (string) $this->request('/admin/reports/reachability/links/history/' . $hash . '?order=status&sort=asc')->getContent();
+    self::assertLessThan(\strpos($sorted, 'reachability-history-links-1767229200'), \strpos($sorted, 'reachability-history-links-1767225600'));
+    self::assertStringContainsString('aria-sort="ascending"', $sorted);
+    // The refresh keeps the order.
+    self::assertMatchesRegularExpression('#data-hx-get="[^"]*order=status&amp;sort=asc"#', $sorted);
+    // The page takes the focus only in a dialog.
+    self::assertStringNotContainsString('autofocus', $content);
+    $dialog = (string) $this->request('/admin/reports/reachability/links/history/' . $hash . '?_wrapper_format=drupal_modal')->getContent();
+    self::assertStringContainsString('autofocus', $dialog);
+    self::assertSame(403, $this->request('/admin/reports/reachability/media/history/' . $hash)->getStatusCode());
+    // A URL of another report, or no URL, is not found.
+    self::assertSame(404, $this->request('/admin/reports/reachability/links/history/' . \str_repeat('0', 64))->getStatusCode());
+
+    $this->setUpCurrentUser([], ['access reachability media report', 'view media']);
+    $content = (string) $this->request('/admin/reports/reachability/media/history/' . $hash)->getContent();
+    self::assertStringContainsString('reachability-status--warning', $content);
+    self::assertStringNotContainsString('reachability-status--success', $content);
+    self::assertSame(404, $this->request('/admin/reports/reachability/media/history/' . TrackedUrl::hash(self::PAGE))->getStatusCode());
+
+    // The media tab shows the oEmbed fetches.
+    $tab = $this->request('/media/' . $video->id() . '/reachability');
+    self::assertSame(200, $tab->getStatusCode());
+    $content = (string) $tab->getContent();
+    self::assertStringContainsString('id="reachability-history-media"', $content);
+    self::assertStringContainsString('reachability-status--warning', $content);
+    // The media item has a Reachability operation, to the tab.
+    $operations = $this->container->get('entity_type.manager')->getListBuilder('media')->getOperations($video);
+    $operation = $operations['reachability']['url'] ?? NULL;
+    self::assertInstanceOf(Url::class, $operation);
+    self::assertSame('/media/' . $video->id() . '/reachability', $operation->toString());
+
+    // The next fetch is one fetch interval after the last fetch started, and never when fetches are disabled.
+    $database = $this->container->get('database');
+    self::assertInstanceOf(Connection::class, $database);
+    $database->update(Fetches::STATE_TABLE)->fields(['started' => \time()])->execute();
+    self::assertStringContainsString('in 1 day', (string) $this->request('/media/' . $video->id() . '/reachability')->getContent());
+    $this->config('reachability.settings')->set('fetch-interval', 0)->save();
+    self::assertStringContainsString('Never, fetches disabled', (string) $this->request('/media/' . $video->id() . '/reachability')->getContent());
+
+    // The graph node tab shows the report the user can access, or each report with a heading.
+    $node = $this->container->get(GraphUrls::class)->resolve(self::VIDEO)[1] ?? NULL;
+    self::assertNotNull($node);
+    $content = (string) $this->request('/admin/graph/' . $node->value . '/reachability')->getContent();
+    self::assertStringContainsString('id="reachability-history-media"', $content);
+    self::assertStringNotContainsString('id="reachability-history-links"', $content);
+    $this->setUpCurrentUser([], ['access reachability media report', 'access reachability links report']);
+    $content = (string) $this->request('/admin/graph/' . $node->value . '/reachability')->getContent();
+    self::assertStringContainsString('id="reachability-history-media"', $content);
+    self::assertStringContainsString('id="reachability-history-links"', $content);
+    // Each section has the report label as the legend of the summary.
+    self::assertMatchesRegularExpression('#<legend[^>]*>\s*<span[^>]*>Links</span>#', $content);
+    self::assertMatchesRegularExpression('#<legend[^>]*>\s*<span[^>]*>Media</span>#', $content);
+    $this->setUpCurrentUser([], ['access reachability links report']);
+    self::assertSame(403, $this->request('/media/' . $video->id() . '/reachability')->getStatusCode());
+    self::assertArrayNotHasKey('reachability', $this->container->get('entity_type.manager')->getListBuilder('media')->getOperations($video));
+
+    $tasks = $this->container->get('plugin.manager.menu.local_task');
+    self::assertTrue($tasks->hasDefinition('reachability.history:' . HistoryRoutes::MEDIA));
+    self::assertSame(55, $tasks->getDefinition('reachability.history:' . HistoryRoutes::MEDIA)['weight'] ?? NULL);
+    self::assertTrue($tasks->hasDefinition('reachability.history:' . HistoryRoutes::GRAPH_NODE));
+  }
+
+  /**
    * Tests reading the enabled reports from the settings.
    *
    * NULL is the default, which is enabled. TRUE and FALSE choose.
@@ -463,6 +577,7 @@ final class ReportsTest extends KernelTestBase {
     $routes = $this->container->get('router.route_provider');
     self::assertSame($registered, $routes->getRoutesByNames([$report->route()]) !== [], $report->value . ': routed');
     self::assertSame($registered, $routes->getRoutesByNames([$report->route() . Export\ExportRoutes::ROUTE_SUFFIX]) !== [], $report->value . ': exported');
+    self::assertSame($registered, $routes->getRoutesByNames([HistoryRoutes::route($report)]) !== [], $report->value . ': fetches');
     self::assertSame($registered, $this->container->get('plugin.manager.menu.link')->hasDefinition($report->route()), $report->value . ': linked');
     self::assertSame($registered, $this->container->get('plugin.manager.menu.local_task')->hasDefinition($report->route()), $report->value . ': tabbed');
     self::assertSame($registered, $this->container->get(Reports\EnabledReports::class)->has($report), $report->value . ': enabled');
@@ -495,10 +610,7 @@ final class ReportsTest extends KernelTestBase {
   /**
    * Creates a page with links.
    *
-   * @param string $title
-   *   The title.
-   * @param list<string> $links
-   *   The links.
+   * @phpstan-param list<string> $links
    */
   private function page(string $title, array $links): NodeInterface {
     $page = Node::create(['type' => 'page', 'title' => $title, 'field_link' => \array_map(static fn(string $uri): array => ['uri' => $uri], $links)]);

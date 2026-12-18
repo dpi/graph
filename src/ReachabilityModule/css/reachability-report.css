@@ -55,3 +55,76 @@
 .reachability-status--info { --reachability-status-color: 40 120 220; }
 .reachability-status--warning { --reachability-status-color: 230 150 0; }
 .reachability-status--error { --reachability-status-color: 215 50 50; }
+
+/**
+ * Lays out the history of a URL compactly: the summary as a grid of labels over values, then the table.
+ *
+ * A refresh replaces the summary and the table, so neither takes the size of the values: the summary has a fixed
+ * number of columns, each value one line high, and each table column a fixed width. Figures are each as wide as any
+ * other (tabular-nums), so "5 sec ago" and "15 sec ago" do not move what follows. Narrow screens scroll the table
+ * rather than squeeze the columns.
+ */
+.reachability-history { font-variant-numeric: tabular-nums; overflow-x: auto; }
+/* The history takes the focus only from a script (tabindex -1), so the focus is not shown. The admin theme shows the
+   focus of every element in a page or a dialog, so the selector is more specific than the theme selector. */
+:is(.page-wrapper, .ui-dialog) .reachability-history:focus { outline: none; box-shadow: none; }
+/* The admin theme sets the space above the summary. */
+.reachability-history > fieldset { margin-block-end: .5rem; }
+/* The URL and the status are the first row, the URL two columns wide, and the times are the second row. The spinner is
+   a fourth column of a fixed width, two rows high. The items of the list are items of the grid (display: contents). */
+.reachability-history__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 1rem; gap: .5rem 1.5rem; }
+.reachability-history__summary { display: contents; }
+.reachability-history__wide { grid-column: span 2; }
+@media (max-width: 40rem) {
+  .reachability-history__grid { grid-template-columns: minmax(0, 1fr) 1rem; }
+  .reachability-history__summary > div { grid-column: 1; }
+}
+.reachability-history__summary dt { margin: 0; font-size: .8125em; font-weight: bold; opacity: .75; }
+.reachability-history__summary dd { min-block-size: 1.5em; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.5; }
+.reachability-history__date { font-size: .875em; opacity: .75; }
+.reachability-history__date::before { content: "· "; }
+/* The admin theme makes each row tall: a fetch row is one line. */
+.reachability-history__table { width: 100%; min-width: 36rem; table-layout: fixed; margin-block: 0; }
+.reachability-history__table td { height: auto; padding-block: .375rem; overflow-wrap: anywhere; }
+.reachability-history__table th:not(.sortable-heading) { height: auto; padding-block: .375rem; }
+.reachability-history__fetched { width: 22rem; }
+.reachability-history__table .reachability-history__nowrap { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+.reachability-history__status { width: 9rem; }
+
+/**
+ * Shows a circle spinner beside the summary while htmx refreshes the history. The spinner is in a column of its own, of
+ * a fixed width, so the spinner never moves the summary. htmx adds .htmx-request to the element that sends the request.
+ *
+ * htmx keeps the spinner element when the response replaces the history (hx-preserve), so the spinner fades in when
+ * the request starts and fades out when the new fetches are in. The spinner turns all the time, so the fade never
+ * shows the turn starting or stopping.
+ */
+.reachability-spinner {
+  box-sizing: border-box;
+  grid-column: -2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  inline-size: 1rem;
+  block-size: 1rem;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity .4s ease-out;
+  animation: reachability-spin .9s linear infinite;
+  pointer-events: none;
+}
+.reachability-history.htmx-request .reachability-spinner { opacity: .6; transition: opacity .2s ease-in; }
+@keyframes reachability-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .reachability-spinner { animation-duration: 2.5s; }
+}
+@media (max-width: 40rem) {
+  .reachability-spinner { grid-row: 1; }
+}
+
+/* The History button of each row of a report table. While the modal loads, the button is dimmed in place of the throbber
+   Drupal adds beside the link, as the throbber would widen the cell and move the row. */
+.reachability-report td.reachability-history-link .button { margin: 0; transition: opacity .2s; }
+.reachability-report td.reachability-history-link .ajax-progress { display: none; }
+.reachability-report td.reachability-history-link:has(.ajax-progress) .button { opacity: .5; cursor: progress; }

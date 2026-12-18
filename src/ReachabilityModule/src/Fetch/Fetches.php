@@ -245,6 +245,25 @@ final readonly class Fetches {
   }
 
   /**
+   * Reads the fetch state of a URL of one kind.
+   *
+   * @return \Drupal\reachability\Fetch\FetchState|null
+   *   The state, or NULL when the URL has no fetch state of the kind.
+   *
+   * @phpstan-impure
+   */
+  public function state(string $hash, FetchKind $kind): ?FetchState {
+    $row = $this->database->select(self::STATE_TABLE, 's')
+      ->fields('s', ['host', 'started', 'claimed', 'last_fetched', 'last_status'])
+      ->condition('url_hash', $hash)
+      ->condition('kind', $kind->value)
+      ->execute()
+      ?->fetchAssoc();
+
+    return \is_array($row) ? FetchState::fromRow($row) : NULL;
+  }
+
+  /**
    * Records a fetch of a URL, and removes the oldest fetches of the URL of the kind past a number.
    *
    * The time and status of the fetch are also the last fetch of the fetch state, in STATE_TABLE, so a report reads one
@@ -291,8 +310,7 @@ final readonly class Fetches {
   /**
    * Removes the fetches made before a time.
    *
-   * @return int<0, max>
-   *   The number of fetches removed.
+   * @phpstan-return int<0, max>
    */
   public function removeBefore(\DateTimeInterface $before): int {
     return \max(0, (int) $this->database->delete(self::TABLE)->condition('fetched', $before->getTimestamp(), '<')->execute());

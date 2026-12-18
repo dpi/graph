@@ -57,10 +57,16 @@ services:
   Drupal\reachability\Report\UrlReport: ~
   Drupal\reachability\Report\UrlReportTable: ~
   Drupal\reachability\Routing\ReportRoutes: ~
+  Drupal\reachability\Routing\HistoryRoutes: ~
+  Drupal\reachability\Report\UrlHistories: ~
+  Drupal\reachability\Report\UrlHistoryView: ~
   Drupal\reachability\Report\Controller\LinksController:
     public: true
   Drupal\reachability\Report\Controller\MediaController:
     public: true
+  Drupal\reachability\Report\Controller\UrlHistoryController: ~
+  Drupal\reachability\Report\Controller\MediaHistoryController: ~
+  Drupal\reachability\Report\Controller\GraphNodeHistoryController: ~
 
   # sm registers the message handlers in src/Messenger (#[AsMessageHandler]), and sm_scheduler the schedules
   # (#[AsSchedule]).

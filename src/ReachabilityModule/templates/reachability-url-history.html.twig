@@ -1,0 +1,22 @@
+{#
+/**
+ * @file
+ * The history of one URL of a report: a summary of the URL, then the table of the fetches kept.
+ *
+ * Available variables:
+ * - attributes: the attributes of the element htmx refreshes: the id, and the htmx attributes.
+ * - summary: the summary of the URL, a fieldset of labels over values, beside the spinner.
+ * - table: the table of the fetches, sorted by the time or the status of each fetch.
+ *
+ * @see \Drupal\reachability\Report\Pinto\UrlHistoryBlock
+ */
+#}
+{% types {
+  attributes: '\\Drupal\\Core\\Template\\Attribute',
+  summary: 'array<string, mixed>',
+  table: 'array<string, mixed>',
+} %}
+<div{{ attributes }}>
+  {{ summary }}
+  {{ table }}
+</div>

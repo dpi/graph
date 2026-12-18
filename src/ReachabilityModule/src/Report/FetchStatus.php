@@ -42,6 +42,20 @@ enum FetchStatus: string {
   }
 
   /**
+   * Gets a fetch status as text: the HTTP status code, "No response" or "Not fetched".
+   *
+   * @param int|null $status
+   *   The HTTP status code, 0 for no response, or NULL for a URL never fetched.
+   */
+  public static function text(?int $status): string|\Stringable {
+    return match ($status) {
+      NULL => new TranslatableMarkup('Not fetched'),
+      0 => new TranslatableMarkup('No response'),
+      default => (string) $status,
+    };
+  }
+
+  /**
    * Gets the label of the class, as the status filter offers the class.
    */
   public function label(): TranslatableMarkup {
