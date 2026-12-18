@@ -10,9 +10,7 @@ use Drupal\Core\Url;
 use Drupal\reachability\Report as Reports;
 
 /**
- * Filters the URLs of a report by host, text, and the status of the last fetch.
- *
- * The status filter offers each class of status (FetchStatus), then each HTTP status code the URLs of the report have.
+ * Filters the URLs of a report.
  *
  * @internal
  */
@@ -45,6 +43,16 @@ final class ReportFilterForm extends FormBase {
       '#default_value' => $filter->host,
       '#size' => 30,
     ];
+    if ($report === Reports\ReachabilityReport::Media) {
+      $form[Reports\UrlFilter::PROVIDER] = [
+        '#type' => 'select',
+        '#title' => $this->t('Provider'),
+        '#options' => $this->providers($report, $filter),
+        '#empty_option' => $this->t('- Any -'),
+        '#empty_value' => '',
+        '#default_value' => $filter->provider ?? '',
+      ];
+    }
     $form[Reports\UrlFilter::SEARCH] = [
       '#type' => 'textfield',
       '#title' => $this->t('URL contains'),
@@ -75,7 +83,7 @@ final class ReportFilterForm extends FormBase {
     }
     // The filter is in the URL query.
     $form['#cache'] = [
-      'contexts' => ['url.query_args:' . Reports\UrlFilter::HOST, 'url.query_args:' . Reports\UrlFilter::SEARCH, 'url.query_args:' . Reports\UrlFilter::STATUS],
+      'contexts' => \array_map(static fn(string $key): string => 'url.query_args:' . $key, Reports\UrlFilter::KEYS),
       // A fetch adds status codes without invalidating a cache tag.
       'max-age' => 0,
     ];
@@ -90,10 +98,12 @@ final class ReportFilterForm extends FormBase {
     $host = $form_state->getValue(Reports\UrlFilter::HOST);
     $search = $form_state->getValue(Reports\UrlFilter::SEARCH);
     $status = $form_state->getValue(Reports\UrlFilter::STATUS);
+    $provider = $form_state->getValue(Reports\UrlFilter::PROVIDER);
     $form_state->setRedirectUrl($this->page(new Reports\UrlFilter(
       host: \is_string($host) ? $host : NULL,
       search: \is_string($search) ? $search : NULL,
       status: \is_scalar($status) ? (string) $status : NULL,
+      provider: \is_string($provider) ? $provider : NULL,
     )));
   }
 
@@ -113,7 +123,9 @@ final class ReportFilterForm extends FormBase {
    */
   private function page(Reports\UrlFilter $filter): Url {
     $query = $this->getRequest()->query->all();
-    unset($query[Reports\UrlFilter::HOST], $query[Reports\UrlFilter::SEARCH], $query[Reports\UrlFilter::STATUS], $query['page']);
+    foreach ([...Reports\UrlFilter::KEYS, 'page'] as $key) {
+      unset($query[$key]);
+    }
 
     return Url::fromRouteMatch($this->getRouteMatch())->setOption('query', $query + $filter->query());
   }
@@ -144,6 +156,25 @@ final class ReportFilterForm extends FormBase {
     }
 
     return $options;
+  }
+
+  /**
+   * Builds the options of the provider filter: each provider of the report.
+   *
+   * The provider of the filter is offered too, so the filter shows the provider after the URLs of the provider change.
+   *
+   * @return array<string, string>
+   *   The options, keyed by URL query value.
+   */
+  private function providers(Reports\ReachabilityReport $report, Reports\UrlFilter $filter): array {
+    $providers = $this->urls->providers($report);
+    if ($filter->provider !== NULL) {
+      $providers[] = $filter->provider;
+    }
+    $providers = $providers |> \array_unique(...) |> \array_values(...);
+    \sort($providers);
+
+    return \array_combine($providers, $providers);
   }
 
   /**
