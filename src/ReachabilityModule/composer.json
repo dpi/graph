@@ -9,11 +9,12 @@
         "drupal/core": "^11.4 || ^12",
         "drupal/graph": "^1.0",
         "drupal/pinto": ">=0.6",
-        "drupal/sm": "^1.0",
+        "drupal/sm": "^1.0.0-rc2",
         "drupal/sm_scheduler": "^1.0",
-        "mpratt/embera": "^2.0",
+        "mpratt/embera": "^2.0.4",
         "symfony/cache-contracts": "^3.5",
-        "symfony/polyfill-php86": "^1.44"
+        "symfony/polyfill-php86": "^1.44",
+        "symfony/scheduler": "^7.4.21 || ^8.1.9"
     },
     "require-dev": {
         "composer/installers": "^2.1",
