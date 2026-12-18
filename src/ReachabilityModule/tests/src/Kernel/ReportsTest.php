@@ -382,9 +382,12 @@ final class ReportsTest extends KernelTestBase {
     self::assertStringContainsString('reachability-status reachability-status--neutral', $content);
     self::assertStringContainsString('name="status"', $content);
     self::assertStringContainsString('4xx Client error', $content);
-    // Each sortable column links to the page sorted by the column.
-    foreach (['Status', 'Host', 'Provider', 'Last fetched'] as $column) {
+    // Each sortable column links to the page sorted by the column. The Links report has no Host or Provider column.
+    foreach (['Status', 'Last fetched'] as $column) {
       self::assertStringContainsString('order=' . \rawurlencode($column), \str_replace('+', '%20', $content));
+    }
+    foreach (['Host', 'Provider'] as $column) {
+      self::assertStringNotContainsString('order=' . \rawurlencode($column), \str_replace('+', '%20', $content));
     }
     // Sorted by URL descending, the URL column links to the ascending order.
     $sorted = (string) $this->request('/admin/reports/reachability/links?order=URL&sort=desc')->getContent();

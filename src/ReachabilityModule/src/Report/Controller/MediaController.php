@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\reachability\Report\Controller;
 
+use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Datetime\DateFormatterInterface;
 use Drupal\reachability\Report as Reports;
 
@@ -21,6 +22,7 @@ final class MediaController extends ReportControllerBase {
   public function __construct(
     private readonly Reports\UrlReportTable $table,
     private readonly DateFormatterInterface $dateFormatter,
+    private readonly TimeInterface $time,
   ) {
   }
 
@@ -28,6 +30,7 @@ final class MediaController extends ReportControllerBase {
     return new Reports\Pinto\MediaReport(
       entries: fn(): iterable => $this->table->entries(self::REPORT, $filter),
       dateFormatter: $this->dateFormatter,
+      now: \DateTimeImmutable::createFromTimestamp($this->time->getCurrentTime()),
       filtered: !$filter->isEmpty(),
     );
   }

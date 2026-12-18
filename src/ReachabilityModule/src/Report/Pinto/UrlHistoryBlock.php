@@ -79,7 +79,7 @@ final class UrlHistoryBlock {
     Reports\HistoryOrder $order = Reports\HistoryOrder::Fetched,
     \SortDirection $direction = \SortDirection::Descending,
   ): self {
-    $time = static fn(int $timestamp): array => self::time($dateFormatter, $timestamp, $now);
+    $time = static fn(int $timestamp): array => Reports\UrlReportTable::time($dateFormatter, $timestamp, $now);
     $state = $history->state;
     $lastFetched = $state?->lastFetched;
 
@@ -203,42 +203,7 @@ final class UrlHistoryBlock {
       return ['#plain_text' => new TranslatableMarkup('Due now')];
     }
 
-    return self::time($dateFormatter, $next->getTimestamp(), $now);
-  }
-
-  /**
-   * @phpstan-return array<string, mixed>
-   */
-  private static function time(DateFormatterInterface $dateFormatter, int $timestamp, \DateTimeImmutable $now): array {
-    return [
-      'relative' => ['#plain_text' => self::relative($dateFormatter, $timestamp, $now), '#suffix' => ' '],
-      'date' => self::date($dateFormatter, $timestamp),
-    ];
-  }
-
-  private static function relative(DateFormatterInterface $dateFormatter, int $timestamp, \DateTimeImmutable $now): TranslatableMarkup {
-    $diff = $dateFormatter->formatInterval(\abs($timestamp - $now->getTimestamp()));
-
-    return $timestamp > $now->getTimestamp()
-      ? new TranslatableMarkup('in @time', ['@time' => $diff])
-      : new TranslatableMarkup('@time ago', ['@time' => $diff]);
-  }
-
-  /**
-   * Builds the date and time of a time, as a time element.
-   *
-   * @phpstan-return array<string, mixed>
-   */
-  private static function date(DateFormatterInterface $dateFormatter, int $timestamp): array {
-    return [
-      '#type' => 'html_tag',
-      '#tag' => 'time',
-      '#value' => Html::escape($dateFormatter->format($timestamp, 'short')),
-      '#attributes' => [
-        'datetime' => $dateFormatter->format($timestamp, 'custom', \DATE_ATOM),
-        'class' => ['reachability-history__date'],
-      ],
-    ];
+    return Reports\UrlReportTable::time($dateFormatter, $next->getTimestamp(), $now);
   }
 
   /**

@@ -9,7 +9,7 @@
 /**
  * Styles the report tables, so each row is one line.
  *
- * A header does not wrap. A cell of a short value, such as a host or a date, does not wrap, and is as wide as the value.
+ * A header does not wrap. A cell of a short value, such as a provider or a date, does not wrap, and is as wide as the value.
  * A clipped cell (.reachability-clip), such as a URL or the origins of a URL, shares the width left over, and the text that does not
  * fit ends with an ellipsis. The max-width lets the cell be narrower than the text.
  */
@@ -81,8 +81,9 @@
 }
 .reachability-history__summary dt { margin: 0; font-size: .8125em; font-weight: bold; opacity: .75; }
 .reachability-history__summary dd { min-block-size: 1.5em; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.5; }
-.reachability-history__date { font-size: .875em; opacity: .75; }
-.reachability-history__date::before { content: "· "; }
+/* The date and time after how long ago, in the history and in a report table. */
+.reachability-date { font-size: .875em; opacity: .75; }
+.reachability-date::before { content: "· "; }
 /* The admin theme makes each row tall: a fetch row is one line. */
 .reachability-history__table { width: 100%; min-width: 36rem; table-layout: fixed; margin-block: 0; }
 .reachability-history__table td { height: auto; padding-block: .375rem; overflow-wrap: anywhere; }
