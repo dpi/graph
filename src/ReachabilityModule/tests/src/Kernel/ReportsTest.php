@@ -508,7 +508,9 @@ final class ReportsTest extends KernelTestBase {
 
     $tasks = $this->container->get('plugin.manager.menu.local_task');
     self::assertTrue($tasks->hasDefinition('reachability.history:' . HistoryRoutes::MEDIA));
-    self::assertSame(55, $tasks->getDefinition('reachability.history:' . HistoryRoutes::MEDIA)['weight'] ?? NULL);
+    $definition = $tasks->getDefinition('reachability.history:' . HistoryRoutes::MEDIA);
+    self::assertIsArray($definition);
+    self::assertSame(55, $definition['weight'] ?? NULL);
     self::assertTrue($tasks->hasDefinition('reachability.history:' . HistoryRoutes::GRAPH_NODE));
   }
 

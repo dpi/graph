@@ -215,6 +215,7 @@ final class UrlHistoryBlock {
       'date' => self::date($dateFormatter, $timestamp),
     ];
   }
+
   private static function relative(DateFormatterInterface $dateFormatter, int $timestamp, \DateTimeImmutable $now): TranslatableMarkup {
     $diff = $dateFormatter->formatInterval(\abs($timestamp - $now->getTimestamp()));
 
