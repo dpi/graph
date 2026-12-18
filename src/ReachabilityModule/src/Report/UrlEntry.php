@@ -17,7 +17,7 @@ final readonly class UrlEntry {
    * @param string $url
    *   The canonical URL.
    * @param string $host
-   *   The host of the URL, lower case and without `www.`.
+   *   The host of the URL, lower case.
    * @param string $provider
    *   The remote provider, such as `youtube`, or `web` for any other page.
    * @param int $created

@@ -22,7 +22,7 @@ use Dpi\Graph\Support;
  *
  * The link is the uri of a link field or an `href` in text, such as
  * `https://www.example.com/foo#abc`. The normalised node the link leads to is a
- * RemoteNode, such as `https://example.com/foo`. The id is
+ * RemoteNode, such as `https://www.example.com/foo`. The id is
  * `drupal:verbatim-link:hash`, with the hash of the link, so every entity that
  * writes a link the same way shares one node.
  *

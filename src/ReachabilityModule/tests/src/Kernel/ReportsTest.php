@@ -255,7 +255,7 @@ final class ReportsTest extends KernelTestBase {
     $links = $report->entries(Reports\ReachabilityReport::Links, new Reports\UrlFilter());
     self::assertSame(2, $links->total);
     self::assertSame([self::PAGE, self::VIDEO], \array_column($links->entries, 'url'));
-    self::assertSame(['example.com', 'youtube.com'], \array_column($links->entries, 'host'));
+    self::assertSame(['example.com', 'www.youtube.com'], \array_column($links->entries, 'host'));
     self::assertSame(['web', 'youtube'], \array_column($links->entries, 'provider'));
 
     $media = $report->entries(Reports\ReachabilityReport::Media, new Reports\UrlFilter());
@@ -270,8 +270,9 @@ final class ReportsTest extends KernelTestBase {
     self::assertSame(['Talks'], \array_column($origins, 'label'));
     self::assertSame($page->toUrl()->toString(), $origins[0]->url?->toString());
 
-    // The host ignores case and `www.`. The search is part of the URL.
+    // The host ignores case, but not `www.`, which can be another site. The search is part of the URL.
     self::assertSame([self::VIDEO], \array_column($report->entries(Reports\ReachabilityReport::Links, new Reports\UrlFilter(host: 'WWW.YouTube.com'))->entries, 'url'));
+    self::assertSame([], $report->entries(Reports\ReachabilityReport::Links, new Reports\UrlFilter(host: 'youtube.com'))->entries);
     self::assertSame([self::PAGE], \array_column($report->entries(Reports\ReachabilityReport::Links, new Reports\UrlFilter(search: 'example'))->entries, 'url'));
     self::assertSame([], $report->entries(Reports\ReachabilityReport::Media, new Reports\UrlFilter(host: 'example.com'))->entries);
     // A page of URLs counts every URL that matches.
@@ -329,11 +330,11 @@ final class ReportsTest extends KernelTestBase {
     self::assertSame([200], $report->statuses(Reports\ReachabilityReport::Links));
 
     // The export has every URL that matches, with a row per URL.
-    $table = $report->export(Reports\ReachabilityReport::Media, new Reports\UrlFilter(host: 'youtube.com'));
+    $table = $report->export(Reports\ReachabilityReport::Media, new Reports\UrlFilter(host: 'www.youtube.com'));
     self::assertSame(['URL', 'Status', 'Host', 'Provider', 'Last fetched', 'Media item'], $table->header());
     $rows = \iterator_to_array($table->rows(), FALSE);
     self::assertCount(1, $rows);
-    self::assertSame([self::VIDEO, 404, 'youtube.com', 'youtube', \date(\DATE_ATOM, 1767225600), 'Keynote'], \array_slice($rows[0], 0, 6));
+    self::assertSame([self::VIDEO, 404, 'www.youtube.com', 'youtube', \date(\DATE_ATOM, 1767225600), 'Keynote'], \array_slice($rows[0], 0, 6));
     self::assertSame('No response', \iterator_to_array($report->export(Reports\ReachabilityReport::Media, new Reports\UrlFilter(host: 'vimeo.com'))->rows(), FALSE)[0][1]);
     self::assertSame('Linked from', $report->export(Reports\ReachabilityReport::Links, new Reports\UrlFilter())->header()[5]);
 
@@ -403,7 +404,7 @@ final class ReportsTest extends KernelTestBase {
     ob_start();
     $export->sendContent();
     $csv = ob_get_clean();
-    self::assertStringContainsString(self::VIDEO . ",\"Not fetched\",youtube.com,youtube,,Keynote\n", $csv);
+    self::assertStringContainsString(self::VIDEO . ",\"Not fetched\",www.youtube.com,youtube,,Keynote\n", $csv);
     self::assertStringNotContainsString(self::PAGE, $csv);
   }
 

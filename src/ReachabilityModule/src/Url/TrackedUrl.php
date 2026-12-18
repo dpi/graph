@@ -12,7 +12,7 @@ use Uri\WhatWg\Url;
  * A URL of another site, as tracked in the URL table (TrackedUrls).
  *
  * - `url`: the canonical URL of a remote resource (RemoteResource).
- * - `host`: the host, lower case and without `www.`.
+ * - `host`: the host, lower case, `www.` kept.
  * - `provider`: `youtube`, `vimeo`, or `web` for any other page.
  * - `hash`: the SHA-256 of the URL as hex, which identifies the URL in the table.
  * - `origins`: the ids of the source nodes the URL came from (Origins).
@@ -70,7 +70,6 @@ final readonly class TrackedUrl {
       return NULL;
     }
     $host = \rtrim($host, '.');
-    $host = \str_starts_with($host, 'www.') ? \substr($host, 4) : $host;
     if ($host === '') {
       return NULL;
     }

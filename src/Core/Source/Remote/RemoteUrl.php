@@ -17,10 +17,9 @@ use Uri\WhatWg\Url;
  * An http or https URL split into parts, like a browser parses a URL (the
  * WHATWG URL Standard), for a provider (RemoteProviderInterface).
  *
- * The parts are the host (lower case, without a leading `www.`), the path
- * segments, and the query pairs, in order. The fragment is removed. A URL
- * without a scheme (`//youtu.be/…`, common in `<iframe src>`) is treated as
- * https.
+ * The parts are the host (lower case, `www.` kept), the path segments, and the
+ * query pairs, in order. The fragment is removed. A URL without a scheme
+ * (`//youtu.be/…`, common in `<iframe src>`) is treated as https.
  */
 final readonly class RemoteUrl
 {
@@ -57,9 +56,6 @@ final readonly class RemoteUrl
             return null;
         }
         $host = rtrim($parsed->getUnicodeHost() ?? '', '.');
-        if (str_starts_with($host, 'www.')) {
-            $host = substr($host, 4);
-        }
         if ('' === $host) {
             return null;
         }

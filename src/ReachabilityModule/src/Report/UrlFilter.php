@@ -27,7 +27,7 @@ final readonly class UrlFilter {
   public const STATUS = 'status';
 
   /**
-   * The host, lower case and without `www.`, or NULL for every host.
+   * The host, lower case, or NULL for every host.
    */
   public ?string $host;
 
@@ -49,7 +49,6 @@ final readonly class UrlFilter {
     ?string $status = NULL,
   ) {
     $host = \strtolower(\trim($host ?? ''));
-    $host = \str_starts_with($host, 'www.') ? \substr($host, 4) : $host;
     $search = \trim($search ?? '');
     $this->host = $host === '' ? NULL : $host;
     $this->search = $search === '' ? NULL : $search;
