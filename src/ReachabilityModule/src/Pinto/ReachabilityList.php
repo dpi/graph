@@ -29,6 +29,9 @@ enum ReachabilityList: string implements ObjectListInterface {
   #[Definition(ReportPinto\MediaReport::class)]
   case Media = 'reachability_media';
 
+  #[Definition(ReportPinto\UrlHistoryBlock::class)]
+  case UrlHistory = 'reachability_url_history';
+
   public function templateDirectory(): string {
     return '@reachability/templates';
   }

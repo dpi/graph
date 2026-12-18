@@ -211,6 +211,7 @@ final readonly class UrlReport {
         graph: $this->graph($this->graphUrls->resolve($url)[1] ?? NULL),
         fetched: \is_numeric($fetched) ? (int) $fetched : NULL,
         status: \is_numeric($status) ? (int) $status : NULL,
+        hash: self::text($row['url_hash'] ?? NULL),
       );
     }
 

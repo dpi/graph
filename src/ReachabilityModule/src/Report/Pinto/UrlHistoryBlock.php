@@ -1,0 +1,290 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\reachability\Report\Pinto;
+
+use Drupal\Component\Utility\Html;
+use Drupal\Core\Datetime\DateFormatterInterface;
+use Drupal\Core\Htmx\Htmx;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\Template\Attribute;
+use Drupal\Core\Url;
+use Drupal\pinto\Object\DrupalInvokableSlotsTrait;
+use Drupal\reachability\Report as Reports;
+use Pinto\Attribute\Asset\Css;
+use Pinto\Attribute\ObjectType\Slots;
+
+/**
+ * @internal
+ */
+#[Css('reachability-report.css')]
+#[Slots(method: 'create', bindPromotedProperties: TRUE)]
+final class UrlHistoryBlock {
+
+  use DrupalInvokableSlotsTrait;
+
+  /**
+   * How often the page is refreshed, in seconds.
+   */
+  public const REFRESH = 5;
+
+  /**
+   * @param \Drupal\Core\Template\Attribute $attributes
+   *   The attributes of the element that is refreshed: the id, and the htmx attributes.
+   * @param array<string, mixed> $summary
+   *   The summary of the URL, a fieldset of labels over values.
+   * @param array<string, mixed> $table
+   *   The table of the fetches.
+   */
+  private function __construct(
+    public readonly Attribute $attributes,
+    public readonly array $summary,
+    public readonly array $table,
+  ) {
+  }
+
+  /**
+   * Creates the history of a URL.
+   *
+   * @param \Drupal\reachability\Report\UrlHistory $history
+   *   The URL, the fetch state and the fetches.
+   * @param \Drupal\Core\Url $page
+   *   The page htmx gets again to refresh the history, without a URL query.
+   * @param \Drupal\Core\Datetime\DateFormatterInterface $dateFormatter
+   *   Formats the times.
+   * @param \DateTimeImmutable $now
+   *   The time of the request.
+   * @param int<0, max> $interval
+   *   The fetch interval, in seconds, or 0 when fetching is disabled.
+   * @param \Drupal\Core\StringTranslation\TranslatableMarkup|null $heading
+   *   The legend of the summary, such as the report label when a page shows the URL of several reports, or NULL for
+   *   no legend.
+   * @param bool $autofocus
+   *   Whether the history takes the focus when the page opens, as in a dialog. A dialog otherwise focuses the URL, the
+   *   first link.
+   * @param \Drupal\reachability\Report\HistoryOrder $order
+   *   The column the fetches sort by.
+   * @param \SortDirection $direction
+   *   The direction the fetches sort in.
+   */
+  public static function create(
+    Reports\UrlHistory $history,
+    Url $page,
+    DateFormatterInterface $dateFormatter,
+    \DateTimeImmutable $now,
+    int $interval,
+    ?TranslatableMarkup $heading = NULL,
+    bool $autofocus = FALSE,
+    Reports\HistoryOrder $order = Reports\HistoryOrder::Fetched,
+    \SortDirection $direction = \SortDirection::Descending,
+  ): self {
+    $time = static fn(int $timestamp): array => self::time($dateFormatter, $timestamp, $now);
+    $state = $history->state;
+    $lastFetched = $state?->lastFetched;
+
+    $summary = [
+      ['label' => new TranslatableMarkup('URL'), 'value' => ['#type' => 'link', '#title' => $history->url, '#url' => Url::fromUri($history->url, ['attributes' => ['rel' => 'noreferrer', 'target' => '_blank', 'title' => $history->url]])]],
+      ['label' => new TranslatableMarkup('Status'), 'value' => Reports\UrlReportTable::statusBadge($state?->lastStatus)],
+      ['label' => new TranslatableMarkup('Last fetched'), 'value' => $lastFetched === NULL ? ['#plain_text' => new TranslatableMarkup('Never')] : $time($lastFetched)],
+      ['label' => new TranslatableMarkup('Next fetch (est.)'), 'value' => self::next($history, $dateFormatter, $now, $interval)],
+      ['label' => new TranslatableMarkup('Tracked since'), 'value' => $time($history->created)],
+    ];
+
+    $id = 'reachability-history-' . $history->report->value;
+
+    $items = [];
+    foreach ($summary as $key => $item) {
+      $items[] = [
+        '#type' => 'html_tag',
+        '#tag' => 'div',
+        '#attributes' => ['id' => $id . '-' . $key, 'class' => $key === 0 ? ['reachability-history__wide'] : []],
+        'label' => ['#type' => 'html_tag', '#tag' => 'dt', '#value' => Html::escape((string) $item['label'])],
+        'value' => ['#type' => 'html_tag', '#tag' => 'dd', 'value' => $item['value']],
+      ];
+    }
+    $summaryFieldset = [
+      '#type' => 'fieldset',
+      // Without a heading, the fieldset has no legend. The summary names the URL, so the page title does not.
+      '#title' => $heading,
+      'grid' => [
+        '#type' => 'html_tag',
+        '#tag' => 'div',
+        '#attributes' => ['class' => ['reachability-history__grid']],
+        'items' => ['#type' => 'html_tag', '#tag' => 'dl', '#attributes' => ['class' => ['reachability-history__summary']]] + $items,
+        'spinner' => [
+          '#type' => 'html_tag',
+          '#tag' => 'span',
+          '#value' => '',
+          '#attributes' => [
+            'id' => $id . '-spinner',
+            'class' => ['reachability-spinner'],
+            'data-hx-preserve' => TRUE,
+            'aria-hidden' => 'true',
+          ],
+        ],
+      ],
+    ];
+
+    $rows = [];
+    foreach ($order->sort($history->fetches, $direction) as $fetch) {
+      $fetched = $fetch['fetched']->getTimestamp();
+      $rows[] = [
+        'data' => [
+          ['data' => Reports\UrlReportTable::statusBadge($fetch['status']), 'class' => ['reachability-history__nowrap']],
+          ['data' => $time($fetched), 'class' => ['reachability-history__nowrap']],
+          ['data' => ['#plain_text' => $fetch['error'] ?? '']],
+        ],
+        // The row of a fetch keeps the id across refreshes, as the summary items do.
+        'id' => $id . '-' . $fetch['fetched']->getTimestamp(),
+      ];
+    }
+    $table = [
+      '#type' => 'table',
+      '#attributes' => ['class' => ['reachability-history__table']],
+      // Each column has a fixed width (reachability-report.css), so refreshes don't cause layout shift.
+      '#header' => [
+        self::sortHeader(Reports\HistoryOrder::Status, $order, $direction, $page, $id),
+        self::sortHeader(Reports\HistoryOrder::Fetched, $order, $direction, $page, $id),
+        ['data' => new TranslatableMarkup('Error'), 'class' => ['reachability-history__error']],
+      ],
+      '#attached' => ['library' => ['core/drupal.tablesort']],
+      '#rows' => $rows,
+      '#empty' => $lastFetched === NULL ? new TranslatableMarkup('The URL was not fetched yet.') : new TranslatableMarkup('No fetch of the URL is kept.'),
+    ];
+
+    $htmx = (new Htmx())
+      // The refresh keeps the order of the table.
+      ->get(self::withQuery($page, $order->query($direction)))
+      ->trigger('every ' . self::REFRESH . 's')
+      // The response is the main content of the page, and the element of the same id replaces the element.
+      ->onlyMainContent()
+      ->select('#' . $id)
+      ->swap('outerHTML');
+
+    // A dialog focuses the element with autofocus when the dialog opens, else the first tabbable element. After a
+    // refresh, htmx focuses the element of the same id. Core's dialog behavior focuses the first focusable element of
+    // a dialog when the focus is outside the dialog content. The element is focusable but not tabbable, so the element
+    // takes the focus each time, not the URL.
+    $attributes = $htmx->getAttributes()->setAttribute('id', $id)->setAttribute('tabindex', '-1')->addClass('reachability-history');
+    if ($autofocus) {
+      $attributes->setAttribute('autofocus', 'autofocus');
+    }
+
+    return new self(
+      attributes: $attributes,
+      summary: $summaryFieldset,
+      table: $table,
+    );
+  }
+
+  /**
+   * Builds the estimate of the next fetch: never, now, or a time.
+   *
+   * The next fetch is due one fetch interval after the last fetch started, once the host is free, at the next dispatch
+   * while a worker runs. A claimed fetch is being sent or fetched.
+   *
+   * @phpstan-param int<0, max> $interval
+   * @phpstan-return array<string, mixed>
+   */
+  private static function next(Reports\UrlHistory $history, DateFormatterInterface $dateFormatter, \DateTimeImmutable $now, int $interval): array {
+    $state = $history->state;
+    if ($interval === 0) {
+      return ['#plain_text' => new TranslatableMarkup('Never, fetches disabled')];
+    }
+    if ($state === NULL) {
+      return ['#plain_text' => new TranslatableMarkup('After the next sync')];
+    }
+    if ($state->isClaimed($now)) {
+      return ['#plain_text' => new TranslatableMarkup('In progress')];
+    }
+    $next = $state->next($interval, $history->hostFree);
+    if ($next <= $now) {
+      return ['#plain_text' => new TranslatableMarkup('Due now')];
+    }
+
+    return self::time($dateFormatter, $next->getTimestamp(), $now);
+  }
+
+  /**
+   * @phpstan-return array<string, mixed>
+   */
+  private static function time(DateFormatterInterface $dateFormatter, int $timestamp, \DateTimeImmutable $now): array {
+    return [
+      'relative' => ['#plain_text' => self::relative($dateFormatter, $timestamp, $now), '#suffix' => ' '],
+      'date' => self::date($dateFormatter, $timestamp),
+    ];
+  }
+
+  private static function relative(DateFormatterInterface $dateFormatter, int $timestamp, \DateTimeImmutable $now): TranslatableMarkup {
+    $diff = $dateFormatter->formatInterval(\abs($timestamp - $now->getTimestamp()));
+
+    return $timestamp > $now->getTimestamp()
+      ? new TranslatableMarkup('in @time', ['@time' => $diff])
+      : new TranslatableMarkup('@time ago', ['@time' => $diff]);
+  }
+
+  /**
+   * Builds the date and time of a time, as a time element.
+   *
+   * @phpstan-return array<string, mixed>
+   */
+  private static function date(DateFormatterInterface $dateFormatter, int $timestamp): array {
+    return [
+      '#type' => 'html_tag',
+      '#tag' => 'time',
+      '#value' => Html::escape($dateFormatter->format($timestamp, 'short')),
+      '#attributes' => [
+        'datetime' => $dateFormatter->format($timestamp, 'custom', \DATE_ATOM),
+        'class' => ['reachability-history__date'],
+      ],
+    ];
+  }
+
+  /**
+   * Builds the header of a column the fetches sort by: a link that sorts by the column, and the sort indicator.
+   *
+   * The link is the page sorted by the column, and htmx replaces the history with the history of the link, so the link
+   * sorts in place, also in a dialog. The link of the column sorted by sorts the other way. The link keeps an id across
+   * refreshes, so htmx keeps the focus on the link.
+   *
+   * @phpstan-return array<string, mixed>
+   */
+  private static function sortHeader(Reports\HistoryOrder $column, Reports\HistoryOrder $order, \SortDirection $direction, Url $page, string $id): array {
+    $active = $column === $order;
+    $next = match (TRUE) {
+      !$active => $column->firstDirection(),
+      $direction === \SortDirection::Ascending => \SortDirection::Descending,
+      default => \SortDirection::Ascending,
+    };
+    $url = self::withQuery($page, $column->query($next));
+    $htmx = (new Htmx())
+      ->get($url)
+      ->onlyMainContent()
+      ->select('#' . $id)
+      ->target('#' . $id)
+      ->swap('outerHTML');
+
+    return [
+      'data' => [
+        '#type' => 'link',
+        '#title' => [
+          'label' => ['#plain_text' => $column->label()],
+          'indicator' => $active ? ['#theme' => 'tablesort_indicator', '#style' => $direction === \SortDirection::Ascending ? 'asc' : 'desc'] : [],
+        ],
+        '#url' => $url,
+        '#attributes' => $htmx->getAttributes()->setAttribute('id', $id . '-sort-' . $column->value)->toArray(),
+      ],
+      'class' => \array_values(\array_filter(['sortable-heading', 'reachability-history__' . $column->value, $active ? 'is-active' : NULL])),
+      'aria-sort' => $active ? ($direction === \SortDirection::Ascending ? 'ascending' : 'descending') : 'none',
+    ];
+  }
+
+  /**
+   * @phpstan-param array<string, string> $query
+   */
+  private static function withQuery(Url $url, array $query): Url {
+    return (clone $url)->setOption('query', $query);
+  }
+
+}

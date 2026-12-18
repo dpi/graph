@@ -12,6 +12,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
 use Drupal\Core\Utility\TableSort;
 use Drupal\graph\Ui\Pinto\GraphTabNodeLink;
+use Drupal\reachability\Routing\HistoryRoutes;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
@@ -22,6 +23,11 @@ use Symfony\Component\HttpFoundation\RequestStack;
  * @internal
  */
 final readonly class UrlReportTable {
+
+  /**
+   * The library that opens the History button of each row in a modal.
+   */
+  public const DIALOG_LIBRARY = 'core/drupal.dialog.ajax';
 
   /**
    * How many URLs a report's page lists.
@@ -41,7 +47,9 @@ final readonly class UrlReportTable {
    * The URL, status, host, provider and time of the last fetch are sortable, by the `order` and `sort` of the URL query
    * (TableSort). The default order is by URL.
    *
-   * @phpstan-return list<array{data: \Drupal\Core\StringTranslation\TranslatableMarkup, field?: string, sort?: string}>
+   * The last column is the History button, with a header only screen readers read.
+   *
+   * @phpstan-return list<array{data: \Drupal\Core\StringTranslation\TranslatableMarkup|array<string, mixed>, field?: string, sort?: string}>
    */
   public static function header(ReachabilityReport $report): array {
     return [
@@ -51,7 +59,30 @@ final readonly class UrlReportTable {
       ['data' => new TranslatableMarkup('Provider'), 'field' => 'provider'],
       ['data' => new TranslatableMarkup('Last fetched'), 'field' => 'fetched'],
       ['data' => $report->originsLabel()],
+      ['data' => ['#markup' => new TranslatableMarkup('History'), '#prefix' => Markup::create('<span class="visually-hidden">'), '#suffix' => Markup::create('</span>')]],
     ];
+  }
+
+  /**
+   * Builds the cell of the History button, which opens the history of the URL of a report in a modal.
+   *
+   * The table needs the core/drupal.dialog.ajax library (DIALOG_LIBRARY).
+   *
+   * @phpstan-return array{data: array<string, mixed>, class: list<string>}
+   */
+  public static function history(ReachabilityReport $report, UrlEntry $entry): array {
+    $link = $entry->hash === NULL || $entry->hash === '' ? [] : [
+      '#type' => 'link',
+      '#title' => new TranslatableMarkup('History'),
+      '#url' => Url::fromRoute(HistoryRoutes::route($report), ['hash' => $entry->hash]),
+      '#attributes' => [
+        'class' => ['use-ajax', 'button', 'button--small'],
+        'data-dialog-type' => 'modal',
+        'data-dialog-options' => \json_encode(['width' => '80%'], \JSON_THROW_ON_ERROR),
+      ],
+    ];
+
+    return ['data' => $link, 'class' => ['reachability-history-link']];
   }
 
   /**
@@ -110,14 +141,24 @@ final readonly class UrlReportTable {
    * @phpstan-return array{data: array<string, mixed>}
    */
   public static function status(UrlEntry $entry): array {
-    $status = [
+    return ['data' => self::statusBadge($entry->status)];
+  }
+
+  /**
+   * Builds the status of a fetch as text, on a background of the colour of the status.
+   *
+   * @param int|null $status
+   *   The HTTP status code, 0 for no response, or NULL for a URL never fetched.
+   *
+   * @phpstan-return array<string, mixed>
+   */
+  public static function statusBadge(?int $status): array {
+    return [
       '#type' => 'html_tag',
       '#tag' => 'span',
-      '#value' => Html::escape((string) $entry->statusText()),
-      '#attributes' => ['class' => ['reachability-status', 'reachability-status--' . $entry->statusClass()->tone()]],
+      '#value' => Html::escape((string) FetchStatus::text($status)),
+      '#attributes' => ['class' => ['reachability-status', 'reachability-status--' . FetchStatus::of($status)->tone()]],
     ];
-
-    return ['data' => $status];
   }
 
   /**

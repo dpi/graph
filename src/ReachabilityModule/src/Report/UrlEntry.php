@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\reachability\Report;
 
-use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
 
 /**
@@ -32,6 +31,8 @@ final readonly class UrlEntry {
    * @param int|null $status
    *   The HTTP status code of the last fetch, 0 when the last fetch had no response, or NULL when the URL was never
    *   fetched.
+   * @param string|null $hash
+   *   The hash of the URL, the key of the URL table, or NULL when not read.
    */
   public function __construct(
     public string $url,
@@ -42,6 +43,7 @@ final readonly class UrlEntry {
     public ?Url $graph,
     public ?int $fetched = NULL,
     public ?int $status = NULL,
+    public ?string $hash = NULL,
   ) {
   }
 
@@ -56,11 +58,7 @@ final readonly class UrlEntry {
    * Gets the status of the last fetch as text: the HTTP status code, "No response" or "Not fetched".
    */
   public function statusText(): string|\Stringable {
-    return match ($this->status) {
-      NULL => new TranslatableMarkup('Not fetched'),
-      0 => new TranslatableMarkup('No response'),
-      default => (string) $this->status,
-    };
+    return FetchStatus::text($this->status);
   }
 
 }
