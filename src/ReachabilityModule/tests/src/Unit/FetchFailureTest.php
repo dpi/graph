@@ -6,10 +6,7 @@ namespace Drupal\Tests\reachability\Unit;
 
 use Drupal\reachability\Fetch\Fetcher\FetchFailure;
 use GuzzleHttp\Exception\ConnectException;
-use GuzzleHttp\Exception\ConnectTimeoutException;
 use GuzzleHttp\Exception\InvalidArgumentException;
-use GuzzleHttp\Exception\NetworkException;
-use GuzzleHttp\Exception\NetworkTimeoutException;
 use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Exception\TooManyRedirectsException;
 use GuzzleHttp\Psr7\Request;
@@ -35,13 +32,26 @@ final class FetchFailureTest extends TestCase {
 
   public function testByClass(): void {
     $request = self::request();
-    self::assertSame('The connection to the host timed out.', FetchFailure::describe(new ConnectTimeoutException('cURL error 28: Connection timed out', $request), 28));
-    self::assertSame('The response timed out.', FetchFailure::describe(new NetworkTimeoutException('cURL error 28: Operation timed out', $request), 28));
     self::assertSame('Too many redirects: more than 10.', FetchFailure::describe(new TooManyRedirectsException('Will not follow more than 10 redirects', $request, new Response(301))));
-    self::assertSame('The connection closed before the response was complete.', FetchFailure::describe(new NetworkException('Empty reply from server', $request)));
     self::assertSame('The URL is not valid.', FetchFailure::describe(new InvalidArgumentException('Unable to parse URI')));
     self::assertSame('The request failed.', FetchFailure::describe(new RequestException('The scheme \'ftp\' is not supported.', $request)));
     self::assertSame('The request failed.', FetchFailure::describe(new \RuntimeException('Broken')));
+  }
+
+  /**
+   * Tests the exceptions of Guzzle 8, which Guzzle 7 does not have.
+   *
+   * The classes are named as strings, so the test loads, and is analysed, with Guzzle 7.
+   */
+  #[Attributes\TestWith(['GuzzleHttp\\Exception\\ConnectTimeoutException', 28, 'The connection to the host timed out.'])]
+  #[Attributes\TestWith(['GuzzleHttp\\Exception\\NetworkTimeoutException', 28, 'The response timed out.'])]
+  #[Attributes\TestWith(['GuzzleHttp\\Exception\\NetworkException', NULL, 'The connection closed before the response was complete.'])]
+  public function testGuzzle8Class(string $class, ?int $curlError, string $error): void {
+    if (!\is_a($class, \Throwable::class, TRUE)) {
+      self::markTestSkipped(\sprintf('Guzzle 7 has no %s.', $class));
+    }
+    $e = (new \ReflectionClass($class))->newInstance('A message of the handler', self::request());
+    self::assertSame($error, FetchFailure::describe($e, $curlError));
   }
 
   private static function request(): Request {

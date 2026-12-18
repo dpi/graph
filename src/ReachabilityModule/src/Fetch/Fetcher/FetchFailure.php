@@ -5,11 +5,6 @@ declare(strict_types=1);
 namespace Drupal\reachability\Fetch\Fetcher;
 
 use GuzzleHttp\Exception\ConnectException;
-use GuzzleHttp\Exception\ConnectTimeoutException;
-use GuzzleHttp\Exception\NetworkException;
-use GuzzleHttp\Exception\NetworkTimeoutException;
-use GuzzleHttp\Exception\ResponseTimeoutException;
-use GuzzleHttp\Exception\ResponseTransferException;
 use GuzzleHttp\Exception\TooManyRedirectsException;
 
 /**
@@ -26,6 +21,22 @@ final class FetchFailure {
   private const string CLOSED = 'The connection closed before the response was complete.';
 
   private const string INVALID_URL = 'The URL is not valid.';
+
+  /**
+   * The exceptions of Guzzle 8 that Guzzle 7 does not have.
+   *
+   * They are named as strings, so the class loads, and is analysed, with Guzzle 7. Guzzle 7 throws a ConnectException
+   * or a RequestException in their place, and the cURL error tells why.
+   */
+  private const string CONNECT_TIMEOUT = 'GuzzleHttp\\Exception\\ConnectTimeoutException';
+
+  private const string NETWORK_TIMEOUT = 'GuzzleHttp\\Exception\\NetworkTimeoutException';
+
+  private const string RESPONSE_TIMEOUT = 'GuzzleHttp\\Exception\\ResponseTimeoutException';
+
+  private const string NETWORK = 'GuzzleHttp\\Exception\\NetworkException';
+
+  private const string RESPONSE_TRANSFER = 'GuzzleHttp\\Exception\\ResponseTransferException';
 
   /**
    * Why there was no response, by the number of the cURL error.
@@ -86,14 +97,21 @@ final class FetchFailure {
   public static function describe(\Throwable $e, ?int $curlError = NULL): string {
     return match (TRUE) {
       $e instanceof TooManyRedirectsException => \sprintf('Too many redirects: more than %d.', FetchRequest::MAX_REDIRECTS),
-      $e instanceof ConnectTimeoutException => 'The connection to the host timed out.',
-      $e instanceof NetworkTimeoutException, $e instanceof ResponseTimeoutException => 'The response timed out.',
+      self::is($e, self::CONNECT_TIMEOUT) => 'The connection to the host timed out.',
+      self::is($e, self::NETWORK_TIMEOUT), self::is($e, self::RESPONSE_TIMEOUT) => 'The response timed out.',
       $curlError !== NULL && isset(self::CURL_ERRORS[$curlError]) => self::CURL_ERRORS[$curlError],
       $e instanceof ConnectException => 'The connection to the host failed.',
-      $e instanceof NetworkException, $e instanceof ResponseTransferException => self::CLOSED,
+      self::is($e, self::NETWORK), self::is($e, self::RESPONSE_TRANSFER) => self::CLOSED,
       $e instanceof \InvalidArgumentException => self::INVALID_URL,
       default => 'The request failed.',
     };
+  }
+
+  /**
+   * Checks whether an exception is of a class, which may not exist.
+   */
+  private static function is(\Throwable $e, string $class): bool {
+    return $e instanceof $class;
   }
 
 }

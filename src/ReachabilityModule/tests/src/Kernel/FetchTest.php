@@ -36,12 +36,16 @@ use Drupal\reachability\Url\TrackedUrls;
 use Drupal\Tests\reachability\Log\RecordingLogger;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Promise\PromiseInterface;
 use GuzzleHttp\Psr7\Response;
+use GuzzleHttp\RequestOptions;
 use GuzzleHttp\TransferStats;
 use PHPUnit\Framework\Attributes;
 use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamInterface;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -120,7 +124,7 @@ final class FetchTest extends KernelTestBase {
     $this->installSchema('reachability', [TrackedUrls::TABLE, TrackedUrls::ORIGIN_TABLE, TrackedUrls::SEEN_TABLE, Fetches::TABLE, Fetches::STATE_TABLE, FetchHosts::TABLE]);
     $this->installConfig(['reachability']);
     $this->responses = new MockHandler();
-    $this->container->set('http_client', new Client(['handler' => HandlerStack::create($this->responses)]));
+    $this->container->set('http_client', new Client(['handler' => HandlerStack::create(self::onHeadersAfterResponse($this->responses))]));
     $this->start = $this->now = \time();
     $time = $this->createStub(TimeInterface::class);
     $time->method('getCurrentTime')->willReturnCallback(fn(): int => $this->now);
@@ -709,6 +713,35 @@ final class FetchTest extends KernelTestBase {
     $onStats(new TransferStats($request, NULL, 0, $error));
 
     return new ConnectException($message, $request);
+  }
+
+  /**
+   * Wraps a mock handler, so `on_headers` is called with the response once a queued callable has run.
+   *
+   * Guzzle 7's MockHandler calls `on_headers` with the queued value, before a queued callable runs. Guzzle 8's calls it
+   * with the response, as this handler does.
+   */
+  private static function onHeadersAfterResponse(MockHandler $mock): \Closure {
+    return static function (RequestInterface $request, array $options) use ($mock): PromiseInterface {
+      $onHeaders = $options[RequestOptions::ON_HEADERS] ?? NULL;
+      unset($options[RequestOptions::ON_HEADERS]);
+      $promise = $mock($request, $options);
+      if (!\is_callable($onHeaders)) {
+        return $promise;
+      }
+      return $promise->then(static function (mixed $response) use ($onHeaders): mixed {
+        if ($response instanceof ResponseInterface) {
+          try {
+            $onHeaders($response);
+          }
+          catch (\Throwable $e) {
+            // The constructors of the exceptions of Guzzle 7 and 8 differ, so the exception is the test's own.
+            throw new class('An error was encountered during the on_headers event', 0, $e) extends \RuntimeException implements GuzzleException {};
+          }
+        }
+        return $response;
+      });
+    };
   }
 
   /**
