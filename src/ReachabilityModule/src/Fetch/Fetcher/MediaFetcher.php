@@ -8,7 +8,6 @@ use Drupal\reachability\Fetch\FetchResult;
 use Embera\Embera;
 use Embera\Http\OembedClient;
 use Embera\ProviderCollection\DefaultProviderCollection;
-use GuzzleHttp\Exception\GuzzleException;
 
 /**
  * Fetches the oEmbed response of a remote media URL, with Embera, and gets the HTTP status of the response.
@@ -54,8 +53,8 @@ final readonly class MediaFetcher {
     catch (OembedStatusException $e) {
       return FetchResult::response($e->status);
     }
-    catch (GuzzleException | \InvalidArgumentException $e) {
-      return FetchResult::failed($e->getMessage());
+    catch (FetchFailedException | \InvalidArgumentException $e) {
+      return FetchResult::threw($e);
     }
 
     return isset($response['type'])

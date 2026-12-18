@@ -66,7 +66,7 @@ final readonly class FetchRunner {
     catch (\Throwable $e) {
       $ended = $this->now();
       $this->hosts->freeAt($startedFetch->host, $ended->add($hostInterval));
-      $this->fetches->record($startedFetch->hash, $kind, FetchResult::failed($e->getMessage()), $ended, $this->settings->fetchKeep());
+      $this->fetches->record($startedFetch->hash, $kind, FetchResult::threw($e), $ended, $this->settings->fetchKeep());
       $logger->error($prefix . 'The fetch threw @class: @message', ['@class' => $e::class, '@message' => $e->getMessage(), 'exception' => $e]);
       throw $e;
     }
@@ -75,7 +75,7 @@ final readonly class FetchRunner {
     $this->hosts->freeAt($startedFetch->host, $free);
     $this->fetches->record($startedFetch->hash, $kind, $result, $ended, $this->settings->fetchKeep());
     match (TRUE) {
-      $result->error !== NULL => $logger->warning($prefix . 'No response, so the host waits until @free: @error', ['@error' => $result->error, '@free' => $free->format(\DATE_ATOM)]),
+      $result->error !== NULL => $logger->warning($prefix . 'No response, so the host waits until @free: @error', ['@error' => $result->detail === NULL ? $result->error : $result->error . ' ' . $result->detail, '@free' => $free->format(\DATE_ATOM)]),
       $result->holdsHost() => $logger->warning($prefix . 'HTTP @status: the host asks to slow down, and waits until @free.', ['@status' => $result->status, '@free' => $free->format(\DATE_ATOM)]),
       default => $logger->debug($prefix . 'HTTP @status.', ['@status' => $result->status]),
     };

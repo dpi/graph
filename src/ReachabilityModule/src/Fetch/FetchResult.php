@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\reachability\Fetch;
 
+use Drupal\reachability\Fetch\Fetcher\FetchFailedException;
+use Drupal\reachability\Fetch\Fetcher\FetchFailure;
+
 /**
  * The outcome of one fetch of a URL: the HTTP status, or why there was no response.
  *
@@ -21,10 +24,13 @@ final readonly class FetchResult {
    *   The HTTP status code of the response, after redirects, or 0 when there was no response.
    * @param string|null $error
    *   Why there was no response, such as a timeout, or NULL for a response.
+   * @param string|null $detail
+   *   The message of the HTTP client, for the log only, or NULL.
    */
   private function __construct(
     public int $status,
     public ?string $error = NULL,
+    public ?string $detail = NULL,
   ) {
   }
 
@@ -39,12 +45,31 @@ final readonly class FetchResult {
 
   /**
    * Creates the result of a fetch without a response.
+   *
+   * @param string $error
+   *   Why there was no response, as a short sentence for the reports.
+   * @param string|null $detail
+   *   The message of the HTTP client, for the log only, or NULL.
    */
-  public static function failed(string $error): self {
+  public static function failed(string $error, ?string $detail = NULL): self {
     return new self(
       status: 0,
       error: \mb_substr($error, 0, 255),
+      detail: $detail,
     );
+  }
+
+  /**
+   * Creates the result of a fetch that threw: why there was no response, and the message of the exception for the log.
+   *
+   * The message of FetchFailedException is why, and its previous exception is of the HTTP client.
+   */
+  public static function threw(\Throwable $e): self {
+    if ($e instanceof FetchFailedException) {
+      return self::failed($e->getMessage(), $e->getPrevious()?->getMessage());
+    }
+
+    return self::failed(FetchFailure::describe($e), $e->getMessage());
   }
 
   /**

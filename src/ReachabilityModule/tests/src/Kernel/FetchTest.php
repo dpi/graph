@@ -11,6 +11,8 @@ use Drupal\Core\Logger\LoggerChannelFactoryInterface;
 use Drupal\Core\Logger\RfcLogLevel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\reachability\Fetch\ClaimedFetch;
+use Drupal\reachability\Fetch\Fetcher\FetchFailedException;
+use Drupal\reachability\Fetch\Fetcher\FetchFailure;
 use Drupal\reachability\Fetch\Fetcher\FetchRequest;
 use Drupal\reachability\Fetch\Fetcher\LinkFetcher;
 use Drupal\reachability\Fetch\Fetcher\MediaFetcher;
@@ -37,8 +39,10 @@ use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Response;
+use GuzzleHttp\TransferStats;
 use PHPUnit\Framework\Attributes;
 use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\StreamInterface;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -63,6 +67,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
 #[Attributes\CoversClass(StartedFetch::class)]
 #[Attributes\CoversClass(LinkFetcher::class)]
 #[Attributes\CoversClass(FetchRequest::class)]
+#[Attributes\CoversClass(FetchFailure::class)]
+#[Attributes\CoversClass(FetchFailedException::class)]
 #[Attributes\CoversClass(ReachabilitySettings::class)]
 #[Attributes\Group('reachability')]
 #[Attributes\RunTestsInSeparateProcesses]
@@ -293,16 +299,16 @@ final class FetchTest extends KernelTestBase {
     $first = $this->addUrl('https://example.com/a');
     $second = $this->addUrl('https://example.com/b');
     // The fetch times out after 30 seconds.
-    $this->responses->append(function (RequestInterface $request): ConnectException {
+    $this->responses->append(function (RequestInterface $request, array $options): ConnectException {
       $this->now += 30;
-      return new ConnectException('Timed out', $request);
+      return self::curlError($request, $options, 28, 'Timed out');
     });
 
     [$message] = $this->dispatch();
     $this->fetch($message);
     $history = $this->service(Fetches::class)->history($message->hash, FetchKind::Link);
     self::assertSame(0, $history[0]['status']);
-    self::assertSame('Timed out', $history[0]['error']);
+    self::assertSame('The connection or the response timed out.', $history[0]['error']);
     self::assertEquals($this->at(86400), $this->service(Fetches::class)->due($message->hash, FetchKind::Link, self::FETCH_INTERVAL));
     self::assertEquals($this->at(30 + self::HOST_INTERVAL), $this->service(FetchHosts::class)->free('example.com'));
 
@@ -345,9 +351,9 @@ final class FetchTest extends KernelTestBase {
     $slow = $this->addUrl('https://slow.example/');
     $down = $this->addUrl('https://down.example/');
     // The fetches run in the order of the dispatch, so each response is by host.
-    $answer = static fn(RequestInterface $request): Response|ConnectException => match ($request->getUri()->getHost()) {
+    $answer = static fn(RequestInterface $request, array $options): Response|ConnectException => match ($request->getUri()->getHost()) {
       'slow.example' => new Response(429),
-      'down.example' => new ConnectException('Could not resolve host', $request),
+      'down.example' => self::curlError($request, $options, 6, 'Could not resolve host'),
       default => new Response(200),
     };
     $this->responses->append($answer, $answer, $answer);
@@ -362,7 +368,7 @@ final class FetchTest extends KernelTestBase {
     self::assertArrayNotHasKey($ok, $records);
     $free = $this->at(self::HOST_INTERVAL)->format(\DATE_ATOM);
     self::assertSame([RfcLogLevel::WARNING, 'https://slow.example/: HTTP 429: the host asks to slow down, and waits until ' . $free . '.'], $records[$slow]);
-    self::assertSame([RfcLogLevel::WARNING, 'https://down.example/: No response, so the host waits until ' . $free . ': Could not resolve host'], $records[$down]);
+    self::assertSame([RfcLogLevel::WARNING, 'https://down.example/: No response, so the host waits until ' . $free . ': The host name does not resolve. Could not resolve host'], $records[$down]);
   }
 
   /**
@@ -385,7 +391,7 @@ final class FetchTest extends KernelTestBase {
     }
     $history = $this->service(Fetches::class)->history($hash, FetchKind::Link);
     self::assertSame(0, $history[0]['status']);
-    self::assertSame('Broken', $history[0]['error']);
+    self::assertSame('The request failed.', $history[0]['error']);
     self::assertEquals($this->at(86400), $this->service(Fetches::class)->due($hash, FetchKind::Link, self::FETCH_INTERVAL));
     self::assertEquals($this->at(10 + self::HOST_INTERVAL), $this->service(FetchHosts::class)->free('example.com'));
 
@@ -600,6 +606,22 @@ final class FetchTest extends KernelTestBase {
   }
 
   /**
+   * Tests that a link fetch follows redirects and ends the transfer at the headers of the last response.
+   */
+  public function testLinkHeadersOnly(): void {
+    $fetcher = $this->service(LinkFetcher::class);
+    $body = $this->createMock(StreamInterface::class);
+    $body->expects(self::never())->method('read');
+    $body->expects(self::never())->method('getContents');
+    $this->responses->append(new Response(301, ['Location' => 'https://example.com/b']), new Response(404, [], $body));
+    self::assertEquals(FetchResult::response(404), $fetcher->fetch('https://example.com/a'));
+    self::assertCount(0, $this->responses);
+
+    $this->responses->append(static fn(RequestInterface $request, array $options): ConnectException => self::curlError($request, $options, 60, 'SSL certificate problem'));
+    self::assertEquals(FetchResult::failed('The secure connection failed, such as a certificate that is not valid.', 'SSL certificate problem'), $fetcher->fetch('https://example.com/a'));
+  }
+
+  /**
    * Tests the outcome of a media fetch: an oEmbed object, a status other than 2xx, a response that is not oEmbed, no
    * response, and a URL without an oEmbed provider.
    */
@@ -615,8 +637,8 @@ final class FetchTest extends KernelTestBase {
     self::assertTrue($fetcher->fetch($video)->holdsHost());
     $this->responses->append(new Response(200, [], '<html>Not JSON</html>'));
     self::assertEquals(FetchResult::failed('The oEmbed response is not an oEmbed object.'), $fetcher->fetch($video));
-    $this->responses->append(static fn(RequestInterface $request): ConnectException => new ConnectException('Could not resolve host', $request));
-    self::assertEquals(FetchResult::failed('Could not resolve host'), $fetcher->fetch('https://vimeo.com/76979871'));
+    $this->responses->append(static fn(RequestInterface $request, array $options): ConnectException => self::curlError($request, $options, 6, 'Could not resolve host'));
+    self::assertEquals(FetchResult::failed('The host name does not resolve.', 'Could not resolve host'), $fetcher->fetch('https://vimeo.com/76979871'));
     // No request is made for a URL without a provider.
     self::assertEquals(FetchResult::failed('No oEmbed provider matches the URL.'), $fetcher->fetch('https://media.example.org/video/1'));
     self::assertCount(0, $this->responses);
@@ -676,10 +698,23 @@ final class FetchTest extends KernelTestBase {
   }
 
   /**
+   * Builds a connection that failed with a cURL error: the error goes to the stats of the transfer, as the cURL handler
+   * gives it.
+   *
+   * @phpstan-param array<string, mixed> $options
+   */
+  private static function curlError(RequestInterface $request, array $options, int $error, string $message): ConnectException {
+    $onStats = $options['on_stats'];
+    self::assertIsCallable($onStats);
+    $onStats(new TransferStats($request, NULL, 0, $error));
+
+    return new ConnectException($message, $request);
+  }
+
+  /**
    * Builds a response of the HTTP client that records the URI of the request.
    *
-   * @return \Closure(\Psr\Http\Message\RequestInterface): \GuzzleHttp\Psr7\Response
-   *   The response, for the mock handler.
+   * @phpstan-return \Closure(\Psr\Http\Message\RequestInterface): \GuzzleHttp\Psr7\Response
    */
   private function answer(int $status, string $body = ''): \Closure {
     return function (RequestInterface $request) use ($status, $body): Response {
@@ -689,10 +724,7 @@ final class FetchTest extends KernelTestBase {
   }
 
   /**
-   * Adds a URL to the URL table, a link by default.
-   *
-   * @return string
-   *   The hash of the URL.
+   * Adds a URL to the URL table, a link by default, and gets the hash of the URL.
    */
   private function addUrl(string $url, bool $link = TRUE, bool $media = FALSE): string {
     $resource = (new RemoteUrls())->resource($url);
@@ -763,13 +795,10 @@ final class FetchTest extends KernelTestBase {
   }
 
   /**
-   * Gets a service by class.
+   * Gets a service by class, which is the service id.
    *
-   * @param class-string<T> $class
-   *   The class, which is the service id.
-   *
-   * @return T
-   *   The service.
+   * @phpstan-param class-string<T> $class
+   * @phpstan-return T
    *
    * @template T of object
    */
