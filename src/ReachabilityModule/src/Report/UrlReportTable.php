@@ -60,8 +60,17 @@ final readonly class UrlReportTable {
       ...($report === ReachabilityReport::Media ? [['data' => new TranslatableMarkup('Provider'), 'field' => 'provider']] : []),
       ['data' => new TranslatableMarkup('Last fetched'), 'field' => 'fetched'],
       ['data' => $report->originsLabel()],
-      ['data' => ['#markup' => new TranslatableMarkup('History'), '#prefix' => Markup::create('<span class="visually-hidden">'), '#suffix' => Markup::create('</span>')]],
+      self::historyHeader(),
     ];
+  }
+
+  /**
+   * Builds the header of the column of the History button, which only screen readers read.
+   *
+   * @phpstan-return array{data: array<string, mixed>}
+   */
+  public static function historyHeader(): array {
+    return ['data' => ['#markup' => new TranslatableMarkup('History'), '#prefix' => Markup::create('<span class="visually-hidden">'), '#suffix' => Markup::create('</span>')]];
   }
 
   /**

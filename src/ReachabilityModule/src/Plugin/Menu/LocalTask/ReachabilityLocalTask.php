@@ -10,16 +10,23 @@ use Drupal\Component\Render\FormattableMarkup;
 use Drupal\Component\Render\MarkupInterface;
 use Drupal\Component\Utility\Html;
 use Drupal\Core\Cache\Cache;
+use Drupal\Core\Config\Entity\ConfigEntityInterface;
 use Drupal\Core\DependencyInjection\AutowiredInstanceTrait;
+use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Menu\LocalTaskDefault;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Render\Markup;
 use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\Core\Url;
+use Drupal\graph\Settings\GraphPresets;
+use Drupal\graph\Ui\Routing\GraphRoutes;
 use Drupal\media\MediaInterface;
-use Drupal\reachability\Fetch\FetchState;
+use Drupal\reachability\Hook\EntityTabs;
 use Drupal\reachability\Report as Reports;
+use Drupal\reachability\Routing\EntityNodeConverter;
+use Drupal\reachability\Routing\HistoryRoutes;
 use Drupal\reachability\Settings\ReachabilitySettings;
 use Drupal\reachability\Settings\ReachabilityTabStatus;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -27,7 +34,10 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Shows the Reachability tab of a media item or a graph node, with the status of the last fetch of the URL in the label.
+ * Shows a Reachability tab, with the status of the last fetch in the label.
+ *
+ * The tab of a media item or a graph node shows the status of the last fetch of the URL. The tab of an entity shows the
+ * worst status of the last fetches of the URLs the entity uses (EntityUrls).
  *
  * @internal
  */
@@ -38,9 +48,13 @@ final class ReachabilityLocalTask extends LocalTaskDefault implements ContainerF
   use StringTranslationTrait;
 
   /**
-   * The fetch state of the latest fetch of the URL, once read: FALSE before it is read.
+   * The status the label shows, once read: FALSE before it is read, NULL for no status.
+   *
+   * The status is in an array, as a status of NULL is a URL not fetched yet.
+   *
+   * @var array{int|null}|false|null
    */
-  protected FetchState|false|null $state = FALSE;
+  protected array|false|null $status = FALSE;
 
   /**
    * @phpstan-param array<string, mixed> $configuration
@@ -57,6 +71,8 @@ final class ReachabilityLocalTask extends LocalTaskDefault implements ContainerF
     #[Autowire(service: 'current_user')]
     protected readonly AccountInterface $currentUser,
     protected readonly ReachabilitySettings $settings,
+    protected readonly Reports\EntityUrls $entityUrls,
+    protected readonly GraphPresets $presets,
   ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
   }
@@ -73,19 +89,23 @@ final class ReachabilityLocalTask extends LocalTaskDefault implements ContainerF
   public function getTitle(?Request $request = NULL): string|MarkupInterface {
     $title = parent::getTitle($request);
     $style = $this->settings->tabStatus();
-    $state = $style === ReachabilityTabStatus::Off ? NULL : $this->state();
-    if ($state === NULL) {
+    $status = $style === ReachabilityTabStatus::Off ? NULL : $this->status();
+    if ($status === NULL) {
       return $title;
     }
 
-    $status = Reports\FetchStatus::text($state->lastStatus);
+    [$code] = $status;
+    $text = Reports\FetchStatus::text($code);
     if ($style === ReachabilityTabStatus::Text) {
-      return (string) $this->t('@title (@status)', ['@title' => $title, '@status' => $status]);
+      return (string) $this->t('@title (@status)', ['@title' => $title, '@status' => $text]);
     }
 
+    $label = $this->entityType() === NULL
+      ? $this->t('Last fetch: @status', ['@status' => $text])
+      : $this->t('Worst last fetch: @status', ['@status' => $text]);
     $icon = new FormattableMarkup(
       '<span class="reachability-tab-status reachability-tab-status--@tone" title="@label"><span class="visually-hidden">@label</span></span>',
-      ['@tone' => Reports\FetchStatus::of($state->lastStatus)->tone(), '@label' => $this->t('Last fetch: @status', ['@status' => $status])],
+      ['@tone' => Reports\FetchStatus::of($code)->tone(), '@label' => $label],
     );
 
     return Markup::create(Html::escape($title) . ' ' . $icon);
@@ -102,35 +122,102 @@ final class ReachabilityLocalTask extends LocalTaskDefault implements ContainerF
   }
 
   public function getCacheMaxAge(): int {
-    // Each fetch can change the status.
-    return $this->settings->tabStatus() !== ReachabilityTabStatus::Off && $this->state() !== NULL ? 0 : parent::getCacheMaxAge();
+    if ($this->settings->tabStatus() === ReachabilityTabStatus::Off) {
+      return parent::getCacheMaxAge();
+    }
+
+    // Each fetch can change the status, and a sync or a change of content the URLs of an entity.
+    return $this->entityType() !== NULL || $this->status() !== NULL ? 0 : parent::getCacheMaxAge();
   }
 
   /**
-   * Gets the fetch state of the latest fetch of the URL of the page, of the reports the user can access.
+   * Gets the status the label shows, of the reports the user can access.
+   *
+   * @return array{int|null}|null
+   *   The status, or NULL for no status.
    */
-  private function state(): ?FetchState {
-    if ($this->state !== FALSE) {
-      return $this->state;
+  private function status(): ?array {
+    if ($this->status !== FALSE) {
+      return $this->status;
+    }
+
+    $type = $this->entityType();
+    $entity = $type === NULL ? NULL : $this->routeMatch->getParameter($type);
+    if ($entity instanceof ContentEntityInterface || $entity instanceof ConfigEntityInterface) {
+      return $this->status = $this->entityStatus($entity);
     }
 
     $subject = $this->routeMatch->getParameter('subject');
     $media = $this->routeMatch->getParameter('media');
     [$hash, $reports] = match (TRUE) {
+      $type !== NULL => [NULL, NULL],
       $subject instanceof NodeInterface => [$subject instanceof RemoteNode ? $this->histories->hash($subject->resource->url) : NULL, NULL],
       $media instanceof MediaInterface => [$this->mediaHash($media), [Reports\ReachabilityReport::Media]],
       default => [NULL, NULL],
     };
     if ($hash === NULL) {
-      return $this->state = NULL;
+      return $this->status = NULL;
     }
 
-    $reports = \array_values(\array_filter(
-      $reports ?? $this->histories->reports($hash),
+    $state = $this->histories->latest($hash, $this->accessible($reports ?? $this->histories->reports($hash)));
+
+    return $this->status = $state === NULL ? NULL : [$state->lastStatus];
+  }
+
+  /**
+   * Gets the worst status of the last fetches of the URLs an entity uses, or NULL when no URL is tracked.
+   *
+   * @return array{int|null}|null
+   *   The status, or NULL for no status.
+   */
+  private function entityStatus(ContentEntityInterface|ConfigEntityInterface $entity): ?array {
+    $reports = $this->accessible(Reports\ReachabilityReport::cases());
+    if ($reports === [] || !$this->entityTab($entity)->access($this->currentUser)) {
+      return NULL;
+    }
+
+    $node = EntityNodeConverter::node($entity);
+    $worst = NULL;
+    foreach ($this->entityUrls->for($node, $this->presets->for($node), $reports) as $url) {
+      $status = $url->entry->status;
+      if ($url->tracked && ($worst === NULL || Reports\FetchStatus::of($status)->severity() > Reports\FetchStatus::of($worst[0])->severity())) {
+        $worst = [$status];
+      }
+    }
+
+    return $worst;
+  }
+
+  /**
+   * Gets the URL of the Reachability tab of an entity, with the parameters of the Graph route of the entity.
+   */
+  private function entityTab(ContentEntityInterface|ConfigEntityInterface $entity): Url {
+    return Url::fromRoute(HistoryRoutes::entityRoute($entity->getEntityTypeId()), GraphRoutes::entityUrl($entity)->getRouteParameters());
+  }
+
+  /**
+   * Gets the reports that are enabled and that the user can access.
+   *
+   * @param list<\Drupal\reachability\Report\ReachabilityReport> $reports
+   *   The reports.
+   *
+   * @return list<\Drupal\reachability\Report\ReachabilityReport>
+   *   The reports, in the same order.
+   */
+  private function accessible(array $reports): array {
+    return \array_values(\array_filter(
+      $reports,
       fn(Reports\ReachabilityReport $report): bool => $this->enabled->has($report) && $this->currentUser->hasPermission($report->permission()),
     ));
+  }
 
-    return $this->state = $this->histories->latest($hash, $reports);
+  /**
+   * Gets the entity type of the tab of an entity, or NULL for another tab.
+   */
+  private function entityType(): ?string {
+    $id = $this->getPluginId();
+
+    return \str_starts_with($id, EntityTabs::ID_PREFIX) ? \substr($id, \strlen(EntityTabs::ID_PREFIX)) : NULL;
   }
 
   /**

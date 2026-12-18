@@ -32,6 +32,9 @@ enum ReachabilityList: string implements ObjectListInterface {
   #[Definition(ReportPinto\UrlHistoryBlock::class)]
   case UrlHistory = 'reachability_url_history';
 
+  #[Definition(ReportPinto\EntityReachability::class)]
+  case Entity = 'reachability_entity';
+
   public function templateDirectory(): string {
     return '@reachability/templates';
   }

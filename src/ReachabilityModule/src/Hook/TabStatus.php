@@ -17,9 +17,9 @@ use Drupal\reachability\Settings\ReachabilityTabStatus;
 final readonly class TabStatus {
 
   /**
-   * The start of the id of each Reachability tab.
+   * The start of the id of each Reachability tab: of a media item or a graph node, then of an entity.
    */
-  private const ID_PREFIX = 'reachability.history:';
+  private const ID_PREFIXES = ['reachability.history:', EntityTabs::ID_PREFIX];
 
   public function __construct(
     private ReachabilitySettings $settings,
@@ -44,7 +44,7 @@ final readonly class TabStatus {
     }
     foreach ($data['tabs'] as $level => $tabs) {
       foreach (\array_keys($tabs) as $id) {
-        if (\str_starts_with($id, self::ID_PREFIX)) {
+        if (\array_any(self::ID_PREFIXES, static fn(string $prefix): bool => \str_starts_with($id, $prefix))) {
           $data['tabs'][$level][$id]['#attached']['library'][] = 'reachability/tab-status';
         }
       }

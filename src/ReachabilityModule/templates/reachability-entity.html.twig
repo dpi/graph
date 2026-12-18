@@ -1,0 +1,16 @@
+{#
+/**
+ * @file
+ * The URLs of other sites that an entity uses, as the Uses table of the entity's Graph tab lists them.
+ *
+ * Available variables:
+ * - table: the table of the URLs.
+ *
+ * @see \Drupal\reachability\Report\Pinto\EntityReachability
+ */
+#}
+{% types {
+  table: 'array<string, mixed>',
+} %}
+<p>{% trans %}The URLs of other sites that this uses, with the last fetch of each.{% endtrans %}</p>
+{{ table }}
