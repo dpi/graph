@@ -146,7 +146,7 @@ final class CollectRevisionEvent extends Event
      *
      * A link to another site may be written differently from the normalised
      * node URL. For example, `https://www.example.com/foo#abc` for
-     * `https://example.com/foo`. Then the link is also a node as written (a
+     * `https://www.example.com/foo`. Then the link is also a node as written (a
      * VerbatimLinkNode). The verbatim node has an edge from this entity, and an
      * edge on to the normalised node (`relation` Relation::NORMALISED). For
      * now, links to this site have no verbatim node.

@@ -342,7 +342,7 @@ final readonly class TrackedUrls {
    * Reads the URLs of a host, in URL order.
    *
    * @param string $host
-   *   The host, lower case and without `www.`, such as `example.com`.
+   *   The host, lower case, such as `example.com` or `www.example.com`.
    *
    * @return \Generator<\Drupal\reachability\Url\TrackedUrl>
    *   The URLs of the host, without origins (TrackedUrl::fromRow()).

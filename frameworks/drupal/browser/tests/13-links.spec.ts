@@ -52,10 +52,10 @@ test('Link pages by their URLs, aliases and redirects', async ({ page }) => {
       // Another site's page.
       { link: 'https://www.computerhistory.org/babbage/', text: 'The Difference Engine' },
       // The same page written other ways, each a verbatim link node leading to the one remote node
-      // (https://computerhistory.org/babbage); the last written as that URL, so no verbatim link node.
-      { link: 'https://computerhistory.org/babbage#engine', text: 'The engine' },
+      // (https://www.computerhistory.org/babbage); the last written as that URL, so no verbatim link node.
+      { link: 'https://www.computerhistory.org/babbage#engine', text: 'The engine' },
       { link: 'http://www.computerhistory.org/babbage/?utm_source=falkor', text: 'The Difference Engine, tracked' },
-      { link: 'https://computerhistory.org/babbage', text: 'The Difference Engine, as normalised' },
+      { link: 'https://www.computerhistory.org/babbage', text: 'The Difference Engine, as normalised' },
       // A video written three ways, one remote node (https://www.youtube.com/watch?v=dQw4w9WgXcQ).
       { link: 'https://youtu.be/dQw4w9WgXcQ?si=falkor', text: 'The talk, shared' },
       { link: 'https://m.youtube.com/watch?v=dQw4w9WgXcQ&t=42s', text: 'The talk, from 42 seconds' },
@@ -67,8 +67,8 @@ test('Link pages by their URLs, aliases and redirects', async ({ page }) => {
       { url: '<front>', text: 'Home' },
       { url: '<nolink>', text: 'More to come' },
       { url: 'https://www.computerhistory.org/', text: 'Computer History Museum' },
-      // The same site written another way: both are https://computerhistory.org/.
-      { url: 'https://computerhistory.org', text: 'Computer History Museum, again' },
+      // The same site written another way: both are https://www.computerhistory.org/.
+      { url: 'http://WWW.computerhistory.org', text: 'Computer History Museum, again' },
       { url: 'http://localhost/directions', text: 'Directions, locally' },
     ]);
   });

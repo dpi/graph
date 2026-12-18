@@ -110,8 +110,8 @@ final class RemoteUrlsTest extends TestCase
     public static function pages(): iterable
     {
         yield 'as written' => ['https://example.com/a/b', 'https://example.com/a/b'];
-        yield 'http, www, upper case host, trailing slash' => ['http://WWW.Example.com/a/b/', 'https://example.com/a/b'];
-        yield 'home' => ['https://www.example.com', 'https://example.com/'];
+        yield 'http, www, upper case host, trailing slash' => ['http://WWW.Example.com/a/b/', 'https://www.example.com/a/b'];
+        yield 'home' => ['https://www.example.com', 'https://www.example.com/'];
         yield 'default port, fragment' => ['https://example.com:443/a#top', 'https://example.com/a'];
         yield 'another port' => ['https://example.com:8443/a', 'https://example.com:8443/a'];
         yield 'tracking dropped, the rest sorted' => ['https://example.com/a?utm_source=x&b=2&fbclid=y&a=1&utm_medium=z&gclid=q', 'https://example.com/a?a=1&b=2'];
@@ -135,7 +135,8 @@ final class RemoteUrlsTest extends TestCase
     {
         $urls = new Source\Remote\RemoteUrls();
 
-        self::assertSame($urls->resource('https://example.com/a?b=1&utm_source=x')?->id, $urls->resource('http://www.example.com/a/?b=1')?->id);
+        self::assertSame($urls->resource('https://www.example.com/a?b=1&utm_source=x')?->id, $urls->resource('http://WWW.example.com/a/?b=1')?->id);
+        self::assertNotSame($urls->resource('https://example.com/a')?->id, $urls->resource('https://www.example.com/a')?->id, 'www. is another host');
         self::assertNotSame($urls->resource('https://example.com/a')?->id, $urls->resource('https://example.com/b')?->id);
         self::assertNull($urls->resource('/node/1'));
     }
@@ -187,7 +188,8 @@ final class RemoteUrlsTest extends TestCase
         yield 'host in upper case, path keeps its case' => ['https://EXAMPLE.ORG/Path', 'https://example.org/Path'];
         yield 'a trailing dot on the host' => ['https://example.org./x', 'https://example.org/x'];
         yield 'user info' => ['https://user:secret@example.org/x', 'https://example.org/x'];
-        yield 'www, once' => ['https://www.www.example.org/x', 'https://www.example.org/x'];
+        yield 'www is kept' => ['https://www.example.org/x', 'https://www.example.org/x'];
+        yield 'www twice is kept' => ['https://www.www.example.org/x', 'https://www.www.example.org/x'];
         yield 'another subdomain is kept' => ['https://www2.example.org/x', 'https://www2.example.org/x'];
         yield 'an IPv4 address' => ['https://192.0.2.10/x', 'https://192.0.2.10/x'];
         yield 'an IPv6 address and port' => ['https://[2001:db8::1]:8443/x', 'https://[2001:db8::1]:8443/x'];

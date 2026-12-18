@@ -12,7 +12,7 @@ namespace Drupal\reachability\Fetch;
 final readonly class StartedFetch {
 
   /**
-   * The host is lower case and without `www.`.
+   * The host is lower case.
    */
   private function __construct(
     public string $hash,

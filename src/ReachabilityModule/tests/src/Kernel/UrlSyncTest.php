@@ -131,12 +131,12 @@ final class UrlSyncTest extends KernelTestBase {
    * URL node and the file node, which are not remote nodes, and a URL that no content links to or embeds.
    */
   public function testSync(): void {
-    $this->addRemote('https://www.example.com/foo/?utm_source=news#top');
+    $this->addRemote('http://Example.com/foo/?utm_source=news#top');
     $this->addRemote('https://example.com/foo');
     $this->addRemote('https://docs.example.com/bar');
     $this->addRemote('https://youtu.be/dQw4w9WgXcQ?si=abc');
-    $this->addRemote('https://site.example/about');
-    $this->store->upsertNode(NodeId::of('drupal:url:abc'), NodeProps::of(['type' => 'url', 'url' => 'https://site.example/node/1']));
+    $this->addRemote('https://www.site.example/about');
+    $this->store->upsertNode(NodeId::of('drupal:url:abc'), NodeProps::of(['type' => 'url', 'url' => 'https://www.site.example/node/1']));
     $this->store->upsertNode(NodeId::of('file:public:abc'), NodeProps::of(['type' => 'file', 'uri' => 'public://a.png']));
     // A remote node that only the URL as written leads to has no use, so the URL is skipped.
     $resource = (new RemoteUrls())->resource('https://unused.example.net/');
@@ -151,7 +151,7 @@ final class UrlSyncTest extends KernelTestBase {
     self::assertSame([
       'https://docs.example.com/bar' => ['docs.example.com', 'web'],
       'https://example.com/foo' => ['example.com', 'web'],
-      'https://www.youtube.com/watch?v=dQw4w9WgXcQ' => ['youtube.com', 'youtube'],
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ' => ['www.youtube.com', 'youtube'],
     ], $this->rows());
     $created = $this->container->get('database')->select(TrackedUrls::TABLE, 'u')->fields('u', ['created'])->execute()?->fetchCol();
     self::assertSame(\array_fill(0, 3, (string) $this->container->get('datetime.time')->getCurrentTime()), \array_map(\strval(...), $created ?? []));
@@ -192,7 +192,7 @@ final class UrlSyncTest extends KernelTestBase {
    * removed, and removing a URL removes the origins of the URL.
    */
   public function testOrigins(): void {
-    $this->addRemote('https://www.example.com/foo#top', ['drupal:node:2', 'drupal:node:1']);
+    $this->addRemote('https://example.com/foo#top', ['drupal:node:2', 'drupal:node:1']);
     // A remote node of the same URL, as a graph seeded before a change of the normalisation can have.
     $this->store->upsertNode(NodeId::of('remote:web:older'), NodeProps::of([
       'resourceType' => RemoteNode::RESOURCE_TYPE,
@@ -258,7 +258,7 @@ final class UrlSyncTest extends KernelTestBase {
     for ($i = 0; $i < 1500; $i++) {
       $this->addRemote(\sprintf('https://example.net/%d', $i), ['drupal:node:other']);
     }
-    $this->addRemote('https://www.example.com/foo#top', ['drupal:node:2', 'drupal:node:1']);
+    $this->addRemote('https://example.com/foo#top', ['drupal:node:2', 'drupal:node:1']);
 
     $result = $this->sync();
     self::assertSame([1501, 0, 0, 0], [$result->added, $result->removed, $result->changed, $result->unchanged]);

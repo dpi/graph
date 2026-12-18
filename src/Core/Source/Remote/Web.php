@@ -14,9 +14,10 @@ namespace Dpi\Graph\Source\Remote;
 /**
  * Recognises any web page that no other provider, such as YouTube, recognises.
  *
- * The URL is converted to one standard form: https, lower-case host without
- * `www.`, no default port, no fragment, no trailing slash, and no tracking
- * parameters (`utm_*`, `fbclid`, `gclid`...).
+ * The URL is converted to one standard form: https, lower-case host (`www.`
+ * kept, as `www.example.com` and `example.com` can be different sites), no
+ * default port, no fragment, no trailing slash, and no tracking parameters
+ * (`utm_*`, `fbclid`, `gclid`...).
  *
  * The other parameters are sorted by key, and kept unchanged.
  *

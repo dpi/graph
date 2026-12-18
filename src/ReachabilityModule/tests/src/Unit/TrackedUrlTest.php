@@ -20,7 +20,7 @@ final class TrackedUrlTest extends TestCase {
   /**
    * Tests the URL, hash, host and provider of remote resources.
    *
-   * The host is lower case and without `www.`, and has no port.
+   * The host is lower case, keeps `www.`, and has no port.
    */
   #[Attributes\DataProvider('providerResource')]
   public function testFromResource(string $link, string $url, string $host, string $provider): void {
@@ -39,10 +39,10 @@ final class TrackedUrlTest extends TestCase {
    *   The link as written, the canonical URL, the host and the provider.
    */
   public static function providerResource(): iterable {
-    yield 'web' => ['http://WWW.Example.com/foo/?utm_source=x&b=2&a=1#top', 'https://example.com/foo?a=1&b=2', 'example.com', 'web'];
+    yield 'web' => ['http://WWW.Example.com/foo/?utm_source=x&b=2&a=1#top', 'https://www.example.com/foo?a=1&b=2', 'www.example.com', 'web'];
     yield 'web with a port' => ['https://sub.example.org:8443/bar', 'https://sub.example.org:8443/bar', 'sub.example.org', 'web'];
-    yield 'web with an IDN host' => ['https://www.Bücher.example/', 'https://bücher.example/', 'bücher.example', 'web'];
-    yield 'youtube' => ['https://youtu.be/dQw4w9WgXcQ?si=abc', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'youtube.com', 'youtube'];
+    yield 'web with an IDN host' => ['https://www.Bücher.example/', 'https://www.bücher.example/', 'www.bücher.example', 'web'];
+    yield 'youtube' => ['https://youtu.be/dQw4w9WgXcQ?si=abc', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'www.youtube.com', 'youtube'];
     yield 'vimeo' => ['https://player.vimeo.com/video/76979871', 'https://vimeo.com/76979871', 'vimeo.com', 'vimeo'];
   }
 

@@ -40,8 +40,7 @@ final class ReportFilterForm extends FormBase {
     $form[Reports\UrlFilter::HOST] = [
       '#type' => 'textfield',
       '#title' => $this->t('Host'),
-      // No description: a description makes the field taller than the fields and buttons beside it. A leading `www.`
-      // is ignored, so the placeholder has none.
+      // No description: a description makes the field taller than the fields and buttons beside it.
       '#placeholder' => 'youtube.com',
       '#default_value' => $filter->host,
       '#size' => 30,

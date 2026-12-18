@@ -113,7 +113,7 @@ final class RemoteMediaTest extends KernelTestBase {
       $remote[self::YOUTUBE],
     );
     self::assertSame('https://vimeo.com/76979871', $remote[self::VIMEO]['url']);
-    self::assertSame('https://dailymotion.com/video/x7tgad0?playlist=x6hynp', $remote[$web[0]]['url']);
+    self::assertSame('https://www.dailymotion.com/video/x7tgad0?playlist=x6hynp', $remote[$web[0]]['url']);
 
     $edges = $this->edges();
     $expected = ['default' => TRUE, 'field' => $this->sourceField, 'langcode' => '*', 'latest' => TRUE, 'references' => ['remote-media:' . $this->sourceField . ':*:default+latest'], 'relation' => Bridge\Source\Edge\Relation::REMOTE_MEDIA];
@@ -143,9 +143,9 @@ final class RemoteMediaTest extends KernelTestBase {
 
     $this->build(['media', 'node']);
 
-    $about = Source\Remote\RemoteNode::of((new Source\Remote\RemoteUrls())->resource('https://example.com/about') ?? throw new \LogicException())->id()->value;
+    $about = Source\Remote\RemoteNode::of((new Source\Remote\RemoteUrls())->resource('https://www.example.com/about') ?? throw new \LogicException())->id()->value;
     self::assertEqualsCanonicalizing([self::VIMEO, self::YOUTUBE, $about], \array_keys($this->remoteNodes()), 'Not the site itself');
-    self::assertSame('https://example.com/about', $this->remoteNodes()[$about]['url']);
+    self::assertSame('https://www.example.com/about', $this->remoteNodes()[$about]['url']);
     $edges = $this->edges();
     $expected = ['default' => TRUE, 'field' => 'body', 'langcode' => '*', 'latest' => TRUE, 'references' => ['link:body:*:default+latest'], 'relation' => Bridge\Source\Edge\Relation::LINK];
     self::assertSame($expected, $edges[self::nodeId($page) . ' > ' . $about] ?? NULL);

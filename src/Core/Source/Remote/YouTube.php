@@ -14,8 +14,8 @@ namespace Dpi\Graph\Source\Remote;
 /**
  * Recognises a YouTube video in every YouTube URL form: `youtu.be/ID`,
  * `youtube.com/watch?v=ID`, `/embed/ID`, `/shorts/ID`, `/live/ID`, `/v/ID` and
- * `/e/ID`, on `www.`, `m.` and `music.youtube.com`, and on
- * `youtube-nocookie.com`.
+ * `/e/ID`, on `youtube.com`, `www.`, `m.` and `music.youtube.com`, and on
+ * `youtube-nocookie.com` and `www.youtube-nocookie.com`.
  *
  * The rest of the URL (the time `t`, the share id `si`, the playlist `list`,
  * `feature`, `pp`...) is removed.
@@ -29,7 +29,7 @@ final class YouTube implements RemoteProviderInterface
 
     private const ID = '/^[A-Za-z0-9_-]{11}$/';
 
-    private const HOSTS = ['youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtube-nocookie.com'];
+    private const HOSTS = ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtube-nocookie.com', 'www.youtube-nocookie.com'];
 
     /**
      * The first path segments before the video id.

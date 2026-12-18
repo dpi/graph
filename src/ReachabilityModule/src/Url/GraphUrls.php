@@ -154,7 +154,7 @@ final readonly class GraphUrls {
    * Gets the hosts of the site's base URLs, written as a remote URL writes a host.
    *
    * @return array<string, true>
-   *   The hosts, lower case and without `www.`, as keys.
+   *   The hosts, lower case, as keys.
    */
   private function siteHosts(): array {
     $hosts = [];

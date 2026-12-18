@@ -741,7 +741,7 @@ final class SiteUrlsGraphTest extends KernelTestBase {
       'internal:/' => Bridge\Node\UrlNode::for(self::LOCAL)->value,
       'base:contact' => Bridge\Node\UrlNode::for(self::LOCAL . 'contact')->value,
       'https://example.com/old-about' => Bridge\Node\UrlNode::for(self::EXAMPLE . 'old-about')->value,
-      'https://www.elsewhere.com/page?utm_source=x' => $this->remote('https://elsewhere.com/page'),
+      'https://www.elsewhere.com/page?utm_source=x' => $this->remote('https://www.elsewhere.com/page'),
       'https://youtu.be/dQw4w9WgXcQ' => 'remote:youtube:dQw4w9WgXcQ',
       'route:<nolink>' => NULL,
       'mailto:someone@example.com' => NULL,
