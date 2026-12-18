@@ -146,7 +146,9 @@ final class UrlSyncTest extends KernelTestBase {
     $this->store->upsertNode(NodeId::of('drupal:verbatim-link:abc'), NodeProps::of(['type' => 'test']));
     $this->store->connect(NodeId::of('drupal:verbatim-link:abc'), $unused->id(), EdgeProps::of(['relation' => 'normalised']));
 
+    $before = $this->container->get('datetime.time')->getCurrentTime();
     $result = $this->sync();
+    $after = $this->container->get('datetime.time')->getCurrentTime();
     self::assertSame(['site', 3, 0, 0, 3], [$result->graph, $result->added, $result->removed, $result->unchanged, $result->total()]);
     self::assertSame([
       'https://docs.example.com/bar' => ['docs.example.com', 'web'],
@@ -154,7 +156,12 @@ final class UrlSyncTest extends KernelTestBase {
       'https://www.youtube.com/watch?v=dQw4w9WgXcQ' => ['www.youtube.com', 'youtube'],
     ], $this->rows());
     $created = $this->container->get('database')->select(TrackedUrls::TABLE, 'u')->fields('u', ['created'])->execute()?->fetchCol();
-    self::assertSame(\array_fill(0, 3, (string) $this->container->get('datetime.time')->getCurrentTime()), \array_map(\strval(...), $created ?? []));
+    // The sync can cross a second, so each time is between the times before and after the sync.
+    $created = \array_map(\intval(...), $created ?? []);
+    self::assertCount(3, $created);
+    self::assertCount(1, \array_unique($created), 'One time for every URL of a sync');
+    self::assertGreaterThanOrEqual($before, $created[0]);
+    self::assertLessThanOrEqual($after, $created[0]);
     self::assertSame(3, $this->service(TrackedUrls::class)->count());
 
     $byHost = \iterator_to_array($this->service(TrackedUrls::class)->byHost('example.com'), FALSE);
