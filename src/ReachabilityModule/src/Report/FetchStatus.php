@@ -84,6 +84,25 @@ enum FetchStatus: string {
   }
 
   /**
+   * Gets how bad the class is, to pick the worst status of several URLs: higher is worse.
+   *
+   * A server error or no response is worst, then a client error, a redirect or an informational status, a URL not
+   * fetched yet, and a success.
+   *
+   * @return int<0, 4>
+   *   The severity, from 0 for a success to 4 for a server error or no response.
+   */
+  public function severity(): int {
+    return match ($this->tone()) {
+      'error' => 4,
+      'warning' => 3,
+      'info' => 2,
+      'neutral' => 1,
+      default => 0,
+    };
+  }
+
+  /**
    * Gets the fill colour of the class in an export, as six hex digits: a light tint of the colour of the class (tone()).
    *
    * The colours are the fills of the Good, Neutral and Bad cell styles of spreadsheets, and a blue and a grey.

@@ -34,4 +34,15 @@ final class FetchStatusTest extends TestCase {
     self::assertNotSame('', $class->label()->getUntranslatedString());
   }
 
+  /**
+   * Tests the order of the classes from the worst: no response or a server error, then a client error, a redirect, not
+   * fetched, and a success.
+   */
+  public function testSeverity(): void {
+    $classes = FetchStatus::cases();
+    \usort($classes, static fn(FetchStatus $a, FetchStatus $b): int => $b->severity() <=> $a->severity());
+    $tones = \array_values(\array_unique(\array_map(static fn(FetchStatus $class): string => $class->tone(), $classes)));
+    self::assertSame(['error', 'warning', 'info', 'neutral', 'success'], $tones);
+  }
+
 }

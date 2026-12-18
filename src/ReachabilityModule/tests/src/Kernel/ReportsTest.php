@@ -18,6 +18,7 @@ use Drupal\Core\Url;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\graph\Entity\Graph;
+use Drupal\graph\Settings\GraphPresets;
 use Drupal\graph\Sync\GraphUpdates;
 use Drupal\graph\Ui\ParamConverter\GraphNodeConverter;
 use Drupal\KernelTests\KernelTestBase;
@@ -35,6 +36,7 @@ use Drupal\reachability\Fetch\FetchKind;
 use Drupal\reachability\Fetch\FetchResult;
 use Drupal\reachability\Form\ReachabilitySettingsForm;
 use Drupal\reachability\Form\ReportFilterForm;
+use Drupal\reachability\Hook\EntityTabs;
 use Drupal\reachability\Hook\ReportLinks;
 use Drupal\reachability\Hook\TabStatus;
 use Drupal\reachability\Plugin\Menu\LocalAction\ExportLocalAction;
@@ -102,6 +104,10 @@ use function Safe\unlink;
 #[Attributes\CoversClass(Reports\Controller\UrlHistoryController::class)]
 #[Attributes\CoversClass(Reports\Controller\MediaHistoryController::class)]
 #[Attributes\CoversClass(Reports\Controller\GraphNodeHistoryController::class)]
+#[Attributes\CoversClass(Reports\Controller\EntityReachabilityController::class)]
+#[Attributes\CoversClass(Reports\EntityUrls::class)]
+#[Attributes\CoversClass(Reports\Pinto\EntityReachability::class)]
+#[Attributes\CoversClass(EntityTabs::class)]
 #[Attributes\CoversClass(ReportLinks::class)]
 #[Attributes\CoversClass(ReachabilityLocalTask::class)]
 #[Attributes\CoversClass(TabStatus::class)]
@@ -596,9 +602,118 @@ final class ReportsTest extends KernelTestBase {
   }
 
   /**
+   * Tests the Reachability tab of an entity.
+   */
+  public function testEntityTab(): void {
+    FieldStorageConfig::create(['field_name' => 'field_media', 'entity_type' => 'node', 'type' => 'entity_reference', 'settings' => ['target_type' => 'media']])->save();
+    FieldConfig::create(['field_name' => 'field_media', 'entity_type' => 'node', 'bundle' => 'page', 'label' => 'Video'])->save();
+    $page = $this->page('Talks', [self::VIDEO, self::PAGE]);
+    $video = $this->video('Keynote', self::VIDEO);
+    $embeds = Node::create(['type' => 'page', 'title' => 'Embeds', 'field_media' => $video]);
+    $embeds->save();
+    $this->sync();
+    $hash = TrackedUrl::hash(self::VIDEO);
+    $fetches = $this->container->get(Fetches::class);
+    $fetches->record($hash, FetchKind::Link, FetchResult::response(200), \DateTimeImmutable::createFromTimestamp(1767225600), 10);
+    $fetches->record($hash, FetchKind::Media, FetchResult::response(404), \DateTimeImmutable::createFromTimestamp(1767225600), 10);
+
+    $this->setUpCurrentUser([], ['access content', 'access reachability links report']);
+    $response = $this->request('/node/' . $page->id() . '/reachability');
+    self::assertSame(200, $response->getStatusCode());
+    $content = (string) $response->getContent();
+    self::assertStringContainsString('<title>Reachability of Talks | ', $content);
+    self::assertStringNotContainsString('<th>Report</th>', $content);
+    self::assertStringContainsString('href="' . self::VIDEO . '"', $content);
+    self::assertStringContainsString('href="' . self::PAGE . '"', $content);
+    // The page links to the video, so the status is of the link fetch, not of the oEmbed fetch.
+    self::assertStringContainsString('reachability-status--success', $content);
+    self::assertStringNotContainsString('reachability-status--warning', $content);
+    self::assertStringContainsString('reachability-status--neutral', $content);
+    self::assertStringContainsString('/admin/reports/reachability/links/history/' . $hash, $content);
+    self::assertStringContainsString('/admin/reports/reachability/links/history/' . TrackedUrl::hash(self::PAGE), $content);
+    self::assertStringNotContainsString('/admin/reports/reachability/media/history/', $content);
+    // The path is the field of the link, as on the Graph tab.
+    self::assertStringContainsString('graph-path', $content);
+
+    // The page has a Reachability operation, to the tab.
+    $operations = $this->container->get('entity_type.manager')->getListBuilder('node')->getOperations($page);
+    $operation = $operations['reachability']['url'] ?? NULL;
+    self::assertInstanceOf(Url::class, $operation);
+    self::assertSame('/node/' . $page->id() . '/reachability', $operation->toString());
+
+    // The label of the tab shows the worst status of the last fetches: the page URL, not fetched yet, then a 404.
+    $tabId = EntityTabs::ID_PREFIX . 'node';
+    $tab = $this->tab('entity.node.canonical', ['node' => $page], $tabId);
+    self::assertSame('Reachability <span class="reachability-tab-status reachability-tab-status--neutral" title="Worst last fetch: Not fetched"><span class="visually-hidden">Worst last fetch: Not fetched</span></span>', (string) $tab->getTitle());
+    self::assertSame(0, $tab->getCacheMaxAge());
+    $fetches->record(TrackedUrl::hash(self::PAGE), FetchKind::Link, FetchResult::response(404), \DateTimeImmutable::createFromTimestamp(1767225600), 10);
+    self::assertStringContainsString('reachability-tab-status--warning" title="Worst last fetch: 404"', (string) $this->tab('entity.node.canonical', ['node' => $page], $tabId)->getTitle());
+    $this->config('reachability.settings')->set('tab-status', ReachabilityTabStatus::Text->value)->save();
+    self::assertSame('Reachability (404)', (string) $this->tab('entity.node.canonical', ['node' => $page], $tabId)->getTitle());
+    $this->config('reachability.settings')->set('tab-status', ReachabilityTabStatus::Icon->value)->save();
+
+    // A URL a sync has not found yet is not tracked, and has no history or status.
+    $later = $this->page('Later', ['https://example.com/new']);
+    $content = (string) $this->request('/node/' . $later->id() . '/reachability')->getContent();
+    self::assertStringContainsString('href="https://example.com/new"', $content);
+    self::assertStringContainsString('Not tracked yet', $content);
+    self::assertStringNotContainsString('/history/', $content);
+    self::assertSame('Reachability', (string) $this->tab('entity.node.canonical', ['node' => $later], $tabId)->getTitle());
+
+    // The styles of the icon are attached to the tab of an entity too.
+    $data = self::tabs($tabId);
+    $cacheability = new CacheableMetadata();
+    (new TabStatus($this->container->get(ReachabilitySettings::class)))->menuLocalTasksAlter($data, 'entity.node.canonical', $cacheability);
+    self::assertSame(['reachability/tab-status'], $data['tabs'][0][$tabId]['#attached']['library'] ?? NULL);
+
+    // The page uses no URL as remote media.
+    $this->setUpCurrentUser([], ['access content', 'view media', 'access reachability media report']);
+    $content = (string) $this->request('/node/' . $page->id() . '/reachability')->getContent();
+    self::assertStringContainsString('No links to other sites.', $content);
+
+    // A media item the page references is listed by the Uses search, which does not pass the media item, so the URL of
+    // the media item is one reference further: the oEmbed fetch, with the media item in the path.
+    $content = (string) $this->request('/node/' . $embeds->id() . '/reachability')->getContent();
+    self::assertStringContainsString('href="' . self::VIDEO . '"', $content);
+    self::assertStringContainsString('reachability-status--warning', $content);
+    self::assertStringContainsString('/admin/reports/reachability/media/history/' . $hash, $content);
+    self::assertStringContainsString('Keynote', $content);
+
+    // The tab needs the permission of a report, and view access to the entity.
+    $this->setUpCurrentUser([], ['access content']);
+    self::assertSame(403, $this->request('/node/' . $page->id() . '/reachability')->getStatusCode());
+    $this->setUpCurrentUser([], ['access reachability links report']);
+    self::assertSame(403, $this->request('/node/' . $page->id() . '/reachability')->getStatusCode());
+
+    // The tab is beside the Graph tab of a page, and a media item has the tab of the media item instead.
+    $routes = $this->container->get('router.route_provider');
+    self::assertSame('/node/{node}/reachability', $routes->getRouteByName(HistoryRoutes::entityRoute('node'))->getPath());
+    self::assertSame([], $routes->getRoutesByNames([HistoryRoutes::entityRoute('file')]));
+    self::assertSame(Reports\Controller\MediaHistoryController::class, $routes->getRouteByName(HistoryRoutes::MEDIA)->getDefault('_controller'));
+    $tasks = $this->container->get('plugin.manager.menu.local_task');
+    $definition = $tasks->getDefinition(EntityTabs::ID_PREFIX . 'node');
+    self::assertIsArray($definition);
+    self::assertSame(HistoryRoutes::entityRoute('node'), $definition['route_name'] ?? NULL);
+    self::assertSame('entity.node.canonical', $definition['base_route'] ?? NULL);
+    self::assertSame(55, $definition['weight'] ?? NULL);
+    self::assertFalse($tasks->hasDefinition(EntityTabs::ID_PREFIX . 'media'));
+    self::assertInstanceOf(ReachabilityLocalTask::class, $tasks->createInstance(EntityTabs::ID_PREFIX . 'node'));
+
+    // A config entity has the tab on the edit form, as the Graph tab is, for who can edit the entity.
+    self::assertSame('/admin/structure/types/manage/{node_type}/reachability', $routes->getRouteByName(HistoryRoutes::entityRoute('node_type'))->getPath());
+    $definition = $tasks->getDefinition(EntityTabs::ID_PREFIX . 'node_type');
+    self::assertIsArray($definition);
+    self::assertSame('entity.node_type.edit_form', $definition['base_route'] ?? NULL);
+    $this->setUpCurrentUser([], ['administer content types', 'access reachability links report']);
+    $response = $this->request('/admin/structure/types/manage/page/reachability');
+    self::assertSame(200, $response->getStatusCode());
+    self::assertStringContainsString('No links to other sites.', (string) $response->getContent());
+    $this->setUpCurrentUser([], ['access content', 'access reachability links report']);
+    self::assertSame(403, $this->request('/admin/structure/types/manage/page/reachability')->getStatusCode());
+  }
+
+  /**
    * Tests reading the enabled reports from the settings.
-   *
-   * NULL is the default, which is enabled. TRUE and FALSE choose.
    */
   public function testEnabledBySettings(): void {
     $this->assertConfigSchemaByName('reachability.settings');
@@ -685,16 +800,18 @@ final class ReportsTest extends KernelTestBase {
    *
    * @phpstan-param array<string, mixed> $parameters
    */
-  private function tab(string $route, array $parameters): ReachabilityLocalTask {
+  private function tab(string $route, array $parameters, ?string $pluginId = NULL): ReachabilityLocalTask {
     return new ReachabilityLocalTask(
       [],
-      'reachability.history:' . $route,
+      $pluginId ?? 'reachability.history:' . $route,
       ['title' => 'Reachability', 'route_name' => $route],
       new RouteMatch($route, $this->container->get('router.route_provider')->getRouteByName($route), $parameters),
       $this->container->get(Reports\UrlHistories::class),
       $this->container->get(Reports\EnabledReports::class),
       $this->container->get('current_user'),
       $this->container->get(ReachabilitySettings::class),
+      $this->container->get(Reports\EntityUrls::class),
+      $this->container->get(GraphPresets::class),
     );
   }
 

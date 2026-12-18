@@ -58,6 +58,9 @@ services:
   Drupal\reachability\Report\UrlReportTable: ~
   Drupal\reachability\Routing\ReportRoutes: ~
   Drupal\reachability\Routing\HistoryRoutes: ~
+  Drupal\reachability\Routing\EntityNodeConverter:
+    tags:
+      - { name: paramconverter }
   Drupal\reachability\Report\UrlHistories: ~
   Drupal\reachability\Report\UrlHistoryView: ~
   Drupal\reachability\Report\Controller\LinksController:
@@ -67,6 +70,8 @@ services:
   Drupal\reachability\Report\Controller\UrlHistoryController: ~
   Drupal\reachability\Report\Controller\MediaHistoryController: ~
   Drupal\reachability\Report\Controller\GraphNodeHistoryController: ~
+  Drupal\reachability\Report\EntityUrls: ~
+  Drupal\reachability\Report\Controller\EntityReachabilityController: ~
 
   # sm registers the message handlers in src/Messenger (#[AsMessageHandler]), and sm_scheduler the schedules
   # (#[AsSchedule]).
