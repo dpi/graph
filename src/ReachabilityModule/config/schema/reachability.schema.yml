@@ -45,6 +45,16 @@ reachability.settings:
     run-command:
       type: boolean
       label: "Whether the reachability:run command is available."
+    tab-status:
+      type: string
+      label: "How the label of a Reachability tab shows the status of the last fetch of the URL: off, text or icon"
+      constraints:
+        # \Drupal\reachability\Settings\ReachabilityTabStatus
+        Choice:
+          choices:
+            - 'off'
+            - text
+            - icon
     reports:
       type: mapping
       label: "Whether each report is enabled, by the report's key (ReachabilityReport): true for enabled, false for disabled, null for the module's default (enabled). A disabled report has no page, menu link or export. Built into the container"

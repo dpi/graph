@@ -6,6 +6,7 @@ fetch-concurrency: 20
 fetch-keep: 10
 fetch-max-age: 7776000
 run-command: false
+tab-status: icon
 reports:
   links: null
   media: null

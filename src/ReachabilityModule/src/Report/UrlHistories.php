@@ -7,6 +7,7 @@ namespace Drupal\reachability\Report;
 use Drupal\Core\Database\Connection;
 use Drupal\reachability\Fetch\Fetches;
 use Drupal\reachability\Fetch\FetchHosts;
+use Drupal\reachability\Fetch\FetchState;
 use Drupal\reachability\Url\GraphUrls;
 use Drupal\reachability\Url\TrackedUrls;
 
@@ -70,6 +71,31 @@ final readonly class UrlHistories {
       ?->fetchAssoc();
 
     return \is_array($row) ? \array_values(\array_filter(ReachabilityReport::cases(), static fn(ReachabilityReport $report): bool => (bool) ($row[$report->column()] ?? FALSE))) : [];
+  }
+
+  /**
+   * Gets the fetch state of the latest fetch of a URL, of the uses of some reports.
+   *
+   * A state of a fetch that ended later comes first, and a state without a fetch last.
+   *
+   * @param string $hash
+   *   The hash of the URL.
+   * @param list<\Drupal\reachability\Report\ReachabilityReport> $reports
+   *   The reports, whose uses are read.
+   *
+   * @return \Drupal\reachability\Fetch\FetchState|null
+   *   The state, or NULL when the URL has no fetch state of the uses.
+   */
+  public function latest(string $hash, array $reports): ?FetchState {
+    $latest = NULL;
+    foreach ($reports as $report) {
+      $state = $this->fetches->state($hash, $report->kind());
+      if ($state !== NULL && ($latest === NULL || ($state->lastFetched ?? -1) > ($latest->lastFetched ?? -1))) {
+        $latest = $state;
+      }
+    }
+
+    return $latest;
   }
 
   /**

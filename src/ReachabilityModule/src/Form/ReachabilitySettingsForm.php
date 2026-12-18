@@ -12,12 +12,10 @@ use Drupal\Core\Form\ConfigTarget;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\graph\Entity\Graph;
 use Drupal\reachability\Report\ReachabilityReport;
+use Drupal\reachability\Settings\ReachabilityTabStatus;
 
 /**
- * The reachability settings: the checked graph, the sync, the fetches, the run command and the reports.
- *
- * The sync interval, the fetch interval and the maximum age of a fetch are chosen from a few intervals. An interval
- * set otherwise, such as in the config, is offered too.
+ * The reachability settings.
  *
  * @internal
  */
@@ -157,6 +155,18 @@ final class ReachabilitySettingsForm extends ConfigFormBase {
         ),
       ];
     }
+
+    $form['tab-status'] = [
+      '#type' => 'radios',
+      '#title' => $this->t('Status in the Reachability tab'),
+      '#description' => $this->t('How the label of the Reachability tab of a media item or a graph node shows the status of the last fetch of the URL.'),
+      '#options' => [
+        ReachabilityTabStatus::Icon->value => $this->t('Icon'),
+        ReachabilityTabStatus::Text->value => $this->t('Text'),
+        ReachabilityTabStatus::Off->value => $this->t('Off'),
+      ],
+      '#config_target' => 'reachability.settings:tab-status',
+    ];
 
     return parent::buildForm($form, $form_state);
   }
