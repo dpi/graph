@@ -58,7 +58,7 @@ final class ExportLocalAction extends LocalActionDefault {
   }
 
   public function getCacheContexts(): array {
-    return [...parent::getCacheContexts(), 'url.query_args:' . UrlFilter::HOST, 'url.query_args:' . UrlFilter::SEARCH, 'url.query_args:' . UrlFilter::STATUS];
+    return [...parent::getCacheContexts(), ...\array_map(static fn(string $key): string => 'url.query_args:' . $key, UrlFilter::KEYS)];
   }
 
 }

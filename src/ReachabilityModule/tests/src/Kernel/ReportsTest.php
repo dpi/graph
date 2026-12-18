@@ -291,6 +291,11 @@ final class ReportsTest extends KernelTestBase {
     self::assertSame([], $report->entries(Reports\ReachabilityReport::Links, new Reports\UrlFilter(host: 'youtube.com'))->entries);
     self::assertSame([self::PAGE], \array_column($report->entries(Reports\ReachabilityReport::Links, new Reports\UrlFilter(search: 'example'))->entries, 'url'));
     self::assertSame([], $report->entries(Reports\ReachabilityReport::Media, new Reports\UrlFilter(host: 'example.com'))->entries);
+    // The provider ignores case. The providers of a report are each once, in order.
+    self::assertSame([self::VIDEO], \array_column($report->entries(Reports\ReachabilityReport::Media, new Reports\UrlFilter(provider: 'YouTube'))->entries, 'url'));
+    self::assertSame([self::PAGE], \array_column($report->entries(Reports\ReachabilityReport::Links, new Reports\UrlFilter(provider: 'web'))->entries, 'url'));
+    self::assertSame(['vimeo', 'youtube'], $report->providers(Reports\ReachabilityReport::Media));
+    self::assertSame(['provider' => 'vimeo'], Reports\UrlFilter::fromQuery(['provider' => ' Vimeo '])->query());
     // A page of URLs counts every URL that matches.
     $paged = $report->entries(Reports\ReachabilityReport::Media, new Reports\UrlFilter(), 1, 1);
     self::assertSame([2, [self::VIDEO]], [$paged->total, \array_column($paged->entries, 'url')]);
@@ -405,6 +410,8 @@ final class ReportsTest extends KernelTestBase {
     // The filter is in the URL query, and the export has the filter of the page.
     $filtered = (string) $this->request('/admin/reports/reachability/links?host=elsewhere.org')->getContent();
     self::assertStringContainsString('No URL matches the filter.', $filtered);
+    // Only the Media report filters by provider.
+    self::assertStringNotContainsString('name="provider"', $filtered);
 
     // The Export action has the filter of the page.
     $this->container->get('request_stack')->push(Request::create('/admin/reports/reachability/links', parameters: ['host' => 'elsewhere.org', 'page' => '2']));
@@ -417,6 +424,12 @@ final class ReportsTest extends KernelTestBase {
     $this->setUpCurrentUser([], ['access reachability media report']);
     self::assertSame(403, $this->request('/admin/reports/reachability/links')->getStatusCode());
     self::assertSame(403, $this->request('/admin/reports/reachability/links/export/csv')->getStatusCode());
+    // The Media report filters by the providers of its URLs.
+    $media = (string) $this->request('/admin/reports/reachability/media?provider=youtube')->getContent();
+    self::assertStringContainsString('name="provider"', $media);
+    self::assertStringContainsString('<option value="youtube" selected="selected">youtube</option>', $media);
+    self::assertStringNotContainsString('No URL matches the filter.', $media);
+    self::assertStringContainsString('No URL matches the filter.', (string) $this->request('/admin/reports/reachability/media?provider=vimeo')->getContent());
     $export = $this->request('/admin/reports/reachability/media/export/csv');
     self::assertSame(200, $export->getStatusCode());
     self::assertStringStartsWith('text/csv', (string) $export->headers->get('Content-Type'));

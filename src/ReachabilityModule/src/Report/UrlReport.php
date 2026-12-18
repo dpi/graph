@@ -144,6 +144,20 @@ final readonly class UrlReport {
   }
 
   /**
+   * Gets the providers of the URLs of a report, for the provider filter.
+   *
+   * @return list<string>
+   *   The providers, each once, in order.
+   */
+  public function providers(ReachabilityReport $report): array {
+    $providers = $this->database->select(TrackedUrls::TABLE, 'u')->condition('u.' . $report->column(), 1)->fields('u', ['provider'])->distinct()->orderBy('u.provider')->execute()?->fetchCol() ?? [];
+
+    return \array_filter($providers, \is_scalar(...))
+      |> \array_values(...)
+      |> (static fn(array $providers): array => \array_map(\strval(...), $providers));
+  }
+
+  /**
    * Builds the query of the URLs of a report that match a filter, without fields.
    *
    * The URL table is `u`, and the fetch state of each URL of the report's use, for the last fetch, is `s`.
@@ -165,6 +179,9 @@ final readonly class UrlReport {
     }
     if ($filter->host !== NULL) {
       $query->condition('u.host', $filter->host);
+    }
+    if ($filter->provider !== NULL) {
+      $query->condition('u.provider', $filter->provider);
     }
     if ($filter->search !== NULL) {
       $query->condition('u.url', '%' . $this->database->escapeLike($filter->search) . '%', 'LIKE');
