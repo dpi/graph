@@ -56,7 +56,11 @@ composer:
       if [[ $DEPENDENCIES == "lowest" ]]; then
         composer update --prefer-lowest --with-all-dependencies $COMPOSER_EXTRA
         # The update also downgrades composer-patches, which then leaves the downgraded packages unpatched.
-        composer reinstall $(php -r 'echo implode(" ", array_keys(json_decode(file_get_contents("patches/composer.patches.json"), TRUE)["patches"]));')
+        # The patches file may name no package once the core patch is removed.
+        PATCHED=$(php -r 'echo implode(" ", array_keys(json_decode(file_get_contents("patches/composer.patches.json"), TRUE)["patches"]));')
+        if [[ -n $PATCHED ]]; then
+          composer reinstall $PATCHED
+        fi
         INSTALLED_DRUPAL_VERSION=$(php -r "include 'vendor/autoload.php'; echo \Drupal::VERSION;")
         sed -i "s/^INSTALLED_DRUPAL_VERSION=.*/INSTALLED_DRUPAL_VERSION=$INSTALLED_DRUPAL_VERSION/" build.env
       fi
