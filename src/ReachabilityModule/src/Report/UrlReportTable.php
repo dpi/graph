@@ -16,6 +16,7 @@ use Drupal\Core\Url;
 use Drupal\Core\Utility\TableSort;
 use Drupal\graph\Ui\Pinto\GraphTabNodeLink;
 use Drupal\reachability\Report\Controller\UsedByController;
+use Drupal\reachability\Report\Pinto\UrlHistoryBlock;
 use Drupal\reachability\Routing\HistoryRoutes;
 use Symfony\Component\HttpFoundation\RequestStack;
 
@@ -43,6 +44,16 @@ final readonly class UrlReportTable {
    */
   private const PANEL_LOAD_EVENT = 'reachability-panel-load';
 
+  /**
+   * The panel of what uses a URL, opened by the count.
+   */
+  private const USED_BY_PANEL = 'used-by';
+
+  /**
+   * The panel of the history of a URL, opened by the time of the last fetch.
+   */
+  private const HISTORY_PANEL = 'history';
+
   public function __construct(
     private PagerManagerInterface $pagerManager,
     private UrlReport $urls,
@@ -54,22 +65,18 @@ final readonly class UrlReportTable {
    * Builds the header of a report table.
    *
    * The URL, status, provider and time of the last fetch are sortable, by the `order` and `sort` of the URL query
-   * (TableSort). The default order is by URL. Only the Media report has the provider, as each link is of a web page.
-   * The host is in the export, not the table.
-   *
-   * The last column is the History button, with a header only screen readers read.
+   * (TableSort). The default order is by URL. The status of the last fetch is first. Only the Media report has the media
+   * items and the provider, after the URL, as each link is of a web page. The host is in the export, not the table.
    *
    * @phpstan-return list<array{data: \Drupal\Core\StringTranslation\TranslatableMarkup|array<string, mixed>, field?: string, sort?: string}>
    */
   public static function header(ReachabilityReport $report): array {
     return [
-      ['data' => new TranslatableMarkup('URL'), 'field' => 'url', 'sort' => TableSort::ASC],
       ['data' => new TranslatableMarkup('Status'), 'field' => 'status'],
-      ...($report === ReachabilityReport::Media ? [['data' => new TranslatableMarkup('Provider'), 'field' => 'provider']] : []),
+      ['data' => new TranslatableMarkup('URL'), 'field' => 'url', 'sort' => TableSort::ASC],
+      ...($report === ReachabilityReport::Media ? [['data' => $report->originsLabel()], ['data' => new TranslatableMarkup('Provider'), 'field' => 'provider']] : []),
       ['data' => new TranslatableMarkup('Last fetched'), 'field' => 'fetched'],
-      ...($report === ReachabilityReport::Media ? [['data' => $report->originsLabel()]] : []),
       ['data' => $report->countLabel()],
-      self::historyHeader(),
     ];
   }
 
@@ -162,62 +169,79 @@ final readonly class UrlReportTable {
   public static function count(ReachabilityReport $report, UrlEntry $entry, ?int $count = NULL): array {
     $count ??= \count($entry->origins);
 
+    return self::toggle(
+      panelId: self::panelId(self::USED_BY_PANEL, $entry),
+      content: ['#plain_text' => (string) $count],
+      label: new TranslatableMarkup('@label: @count', ['@label' => $report->countLabel(), '@count' => $count]),
+    );
+  }
+
+  /**
+   * Builds the cell of the time of the last fetch of a URL, a button that opens the panel of the history of the URL.
+   *
+   * The button is how long ago, with the date and time as its tooltip, or Never for a URL never fetched. The panel opens
+   * as the panel of the count does (count()). A URL without a hash has the time alone, as fetched() builds it.
+   *
+   * @phpstan-return array{data: array<string, mixed>, class?: list<string>}
+   */
+  public static function lastFetched(UrlEntry $entry, DateFormatterInterface $dateFormatter, \DateTimeImmutable $now): array {
+    if ($entry->hash === NULL || $entry->hash === '') {
+      return self::fetched($entry, $dateFormatter, $now);
+    }
+
+    return self::toggle(
+      panelId: self::panelId(self::HISTORY_PANEL, $entry),
+      content: $entry->fetched === NULL ? ['#plain_text' => new TranslatableMarkup('Never')] : self::ago($dateFormatter, $entry->fetched, $now),
+    );
+  }
+
+  /**
+   * Builds the cell of a button that opens a panel, with an arrow that points down while the panel is pinned.
+   *
+   * $label is the accessible name of the button, when the content alone does not name it.
+   *
+   * @phpstan-param array<string, mixed> $content
+   * @phpstan-return array{data: array<string, mixed>, class: list<string>}
+   */
+  private static function toggle(string $panelId, array $content, ?TranslatableMarkup $label = NULL): array {
+    $attributes = [
+      'type' => 'button',
+      'class' => ['reachability-panel-toggle'],
+      'aria-expanded' => 'false',
+      'aria-controls' => $panelId,
+      'data-reachability-panel-toggle' => TRUE,
+    ];
+    if ($label !== NULL) {
+      $attributes['aria-label'] = (string) $label;
+    }
+
     return [
       'data' => [
         '#type' => 'html_tag',
         '#tag' => 'button',
-        '#attributes' => [
-          'type' => 'button',
-          'class' => ['reachability-panel-toggle'],
-          'aria-expanded' => 'false',
-          'aria-controls' => self::panelId($entry),
-          'aria-label' => (string) new TranslatableMarkup('@label: @count', ['@label' => $report->countLabel(), '@count' => $count]),
-          'data-reachability-panel-toggle' => TRUE,
-        ],
-        'count' => ['#plain_text' => (string) $count],
+        '#attributes' => $attributes,
+        'content' => $content,
         'arrow' => ['#markup' => Markup::create('<span class="reachability-panel-toggle__arrow" aria-hidden="true"></span>')],
       ],
-      'class' => ['reachability-count'],
+      'class' => ['reachability-toggle-cell'],
     ];
   }
 
   /**
-   * Builds the row of the panel of a URL, after the row of the URL, as wide as the table.
+   * Builds the row of the panels of a URL, after the row of the URL, as wide as the table.
    *
-   * The panel loads what uses the remote node of the URL, or in the Media report what uses its media items, as the Used
-   * by table of the Graph tab, the first time it opens (UsedByController). Without a graph page, the panel lists the origins of the URL: each has the graph link,
-   * then the label, linked to the page of the origin.
+   * The row has the history panel, opened by the time of the last fetch, then the Used by panel, opened by the count.
+   * Both are in one cell, so a panel shown on hover is always over a pinned panel (reachability-report.js).
    *
    * @phpstan-return array{data: list<array<string, mixed>>, class: list<string>, no_striping: true}
    */
-  public static function panel(ReachabilityReport $report, UrlEntry $entry): array {
-    $hash = (string) $entry->hash;
-    if ($entry->graph !== NULL && $hash !== '') {
-      $attributes = (new Htmx())
-        ->get(Url::fromRoute(HistoryRoutes::usedByRoute($report), ['hash' => $hash]))
-        ->trigger(self::PANEL_LOAD_EVENT . ' once')
-        ->onlyMainContent()
-        ->select('#' . UsedByController::id($hash))
-        ->swap('innerHTML')
-        ->getAttributes();
-      $content = [
-        '#markup' => new TranslatableMarkup('Loading…'),
-        '#attached' => ['library' => ['core/drupal.htmx']],
-      ];
-    }
-    else {
-      $attributes = new Attribute();
-      $content = ['#theme' => 'item_list', '#items' => self::originItems($entry->origins)];
-    }
-
+  public static function panels(ReachabilityReport $report, UrlEntry $entry): array {
     return [
       'data' => [
         [
           'data' => [
-            '#type' => 'html_tag',
-            '#tag' => 'div',
-            '#attributes' => $attributes->setAttribute('id', self::panelId($entry))->addClass('reachability-panel')->toArray(),
-            'content' => $content,
+            'history' => self::historyPanel($report, $entry),
+            'used_by' => self::usedByPanel($report, $entry),
           ],
           'colspan' => \count(self::header($report)),
           'class' => ['reachability-panel-cell'],
@@ -225,6 +249,82 @@ final readonly class UrlReportTable {
       ],
       'class' => ['reachability-panel-row'],
       'no_striping' => TRUE,
+    ];
+  }
+
+  /**
+   * Builds the Used by panel of a URL.
+   *
+   * The panel loads what uses the remote node of the URL, or in the Media report what uses its media items, as the Used
+   * by table of the Graph tab, the first time it opens (UsedByController). Without a graph page, the panel lists the
+   * origins of the URL: each has the graph link, then the label, linked to the page of the origin.
+   *
+   * @phpstan-return array<string, mixed>
+   */
+  private static function usedByPanel(ReachabilityReport $report, UrlEntry $entry): array {
+    $hash = (string) $entry->hash;
+    if ($entry->graph === NULL || $hash === '') {
+      return self::panel(self::panelId(self::USED_BY_PANEL, $entry), new Attribute(), ['#theme' => 'item_list', '#items' => self::originItems($entry->origins)]);
+    }
+
+    return self::loadingPanel(self::panelId(self::USED_BY_PANEL, $entry), Url::fromRoute(HistoryRoutes::usedByRoute($report), ['hash' => $hash]), UsedByController::id($hash));
+  }
+
+  /**
+   * Builds the history panel of a URL.
+   *
+   * The panel loads the compact history of the URL in the report, without the URL and the status, the first time it
+   * opens (UrlHistoryController). A URL without a hash has no history panel, as no button opens it (lastFetched()).
+   *
+   * @phpstan-return array<string, mixed>
+   */
+  private static function historyPanel(ReachabilityReport $report, UrlEntry $entry): array {
+    $hash = (string) $entry->hash;
+    if ($hash === '') {
+      return [];
+    }
+
+    return self::loadingPanel(
+      self::panelId(self::HISTORY_PANEL, $entry),
+      Url::fromRoute(HistoryRoutes::route($report), ['hash' => $hash], ['query' => [UrlHistoryBlock::COMPACT => '1']]),
+      UrlHistoryBlock::id($report, $hash),
+    );
+  }
+
+  /**
+   * Builds a panel that htmx loads from a page the first time the panel opens.
+   *
+   * $select is the id of the element of the page that the panel shows.
+   *
+   * @phpstan-return array<string, mixed>
+   */
+  private static function loadingPanel(string $panelId, Url $page, string $select): array {
+    $attributes = (new Htmx())
+      ->get($page)
+      ->trigger(self::PANEL_LOAD_EVENT . ' once')
+      ->onlyMainContent()
+      ->select('#' . $select)
+      ->swap('innerHTML')
+      ->getAttributes();
+
+    return self::panel($panelId, $attributes, [
+      '#markup' => new TranslatableMarkup('Loading…'),
+      '#attached' => ['library' => ['core/drupal.htmx']],
+    ]);
+  }
+
+  /**
+   * Builds a panel: the element a button opens.
+   *
+   * @phpstan-param array<string, mixed> $content
+   * @phpstan-return array<string, mixed>
+   */
+  private static function panel(string $panelId, Attribute $attributes, array $content): array {
+    return [
+      '#type' => 'html_tag',
+      '#tag' => 'div',
+      '#attributes' => $attributes->setAttribute('id', $panelId)->addClass('reachability-panel')->toArray(),
+      'content' => $content,
     ];
   }
 
@@ -239,10 +339,10 @@ final readonly class UrlReportTable {
   }
 
   /**
-   * Gets the id of the panel of a URL.
+   * Gets the id of a panel of a URL: $kind is USED_BY_PANEL or HISTORY_PANEL.
    */
-  private static function panelId(UrlEntry $entry): string {
-    return 'reachability-panel-' . $entry->hash;
+  private static function panelId(string $kind, UrlEntry $entry): string {
+    return 'reachability-panel-' . $kind . '-' . $entry->hash;
   }
 
   /**
@@ -301,6 +401,23 @@ final readonly class UrlReportTable {
           'datetime' => $dateFormatter->format($timestamp, 'custom', \DATE_ATOM),
           'class' => ['reachability-date'],
         ],
+      ],
+    ];
+  }
+
+  /**
+   * Builds a time as how long ago, with the date and time as the tooltip.
+   *
+   * @phpstan-return array<string, mixed>
+   */
+  private static function ago(DateFormatterInterface $dateFormatter, int $timestamp, \DateTimeImmutable $now): array {
+    return [
+      '#type' => 'html_tag',
+      '#tag' => 'time',
+      '#value' => Html::escape((string) new TranslatableMarkup('@time ago', ['@time' => $dateFormatter->formatInterval(\max(0, $now->getTimestamp() - $timestamp))])),
+      '#attributes' => [
+        'datetime' => $dateFormatter->format($timestamp, 'custom', \DATE_ATOM),
+        'title' => $dateFormatter->format($timestamp, 'short'),
       ],
     ];
   }

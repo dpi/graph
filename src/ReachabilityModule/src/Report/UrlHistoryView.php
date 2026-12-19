@@ -31,9 +31,6 @@ final readonly class UrlHistoryView {
   /**
    * Builds the history of a URL of a report.
    *
-   * $page is the page htmx gets again to refresh the history. $heading is the heading above the summary, such as the
-   * report label on a page with the URL of several reports.
-   *
    * @return array<string, mixed>|null
    *   The render array, or NULL when the URL table does not have the URL with the use of the report.
    */
@@ -43,10 +40,13 @@ final readonly class UrlHistoryView {
       return NULL;
     }
 
-    [$order, $direction] = HistoryOrder::fromQuery($this->requestStack->getCurrentRequest()?->query->all() ?? []);
+    $query = $this->requestStack->getCurrentRequest()?->query->all() ?? [];
+    [$order, $direction] = HistoryOrder::fromQuery($query);
+    $compact = ($query[Pinto\UrlHistoryBlock::COMPACT] ?? NULL) === '1';
     $build = Pinto\UrlHistoryBlock::create(
       history: $history,
-      page: $page,
+      // The refresh and the sort links keep the history compact.
+      page: $compact ? Pinto\UrlHistoryBlock::withQuery($page, [Pinto\UrlHistoryBlock::COMPACT => '1']) : $page,
       dateFormatter: $this->dateFormatter,
       now: \DateTimeImmutable::createFromTimestamp($this->time->getCurrentTime()),
       interval: $this->settings->fetchInterval(),
@@ -54,6 +54,7 @@ final readonly class UrlHistoryView {
       autofocus: $this->inDialog(),
       order: $order,
       direction: $direction,
+      compact: $compact,
     )();
     $build['#attached']['library'][] = 'core/drupal.htmx';
     // The history changes without invalidating a cache tag.

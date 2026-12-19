@@ -121,13 +121,15 @@
 @media (prefers-reduced-motion: reduce) {
   .reachability-spinner { animation-duration: 2.5s; }
 }
+/* A compact history has one row of the summary, the times. */
+.reachability-history--compact .reachability-spinner { grid-row: 1; }
 @media (max-width: 40rem) {
   .reachability-spinner { grid-row: 1; }
 }
 
 /**
- * The cell of the origins of a URL is the count of the origins, a button with an arrow that points down while the panel
- * of the URL is pinned (aria-expanded).
+ * The time of the last fetch and the count of a URL are each a button with an arrow that points down while the panel of
+ * the button is pinned (aria-expanded).
  */
 .reachability-panel-toggle {
   display: inline-flex;
@@ -144,11 +146,10 @@
   cursor: pointer;
 }
 /* The whole cell clicks the button. */
-.reachability-report > tbody > tr > td.reachability-count { position: relative; }
+.reachability-report > tbody > tr > td.reachability-toggle-cell { position: relative; }
 .reachability-panel-toggle::after { content: ""; position: absolute; inset: 0; }
-.reachability-report td.reachability-count:hover .reachability-panel-toggle,
-
-tr:has(+ .reachability-panel-row.is-preview) .reachability-panel-toggle,
+.reachability-report td.reachability-toggle-cell:hover .reachability-panel-toggle,
+.reachability-panel-toggle.is-preview,
 .reachability-panel-toggle[aria-expanded="true"] { background: rgb(128 128 128 / .15); }
 .reachability-panel-toggle__arrow {
   inline-size: .375em;
@@ -164,15 +165,16 @@ tr:has(+ .reachability-panel-row.is-preview) .reachability-panel-toggle,
 }
 
 /**
- * The panel of a URL is in a row of its own under the row of the URL, as wide as the table.
+ * The panels of a URL are in one cell of a row under the row of the URL, as wide as the table.
  *
- * - Closed, or shown on hover (.is-preview), the row has no height and no border, and the panel on hover is over the
- *   rows below. The row is in the table either way, as a row with collapsed borders that comes or goes moves the rows
- *   below by half a border, so hovering moves nothing.
- * - Pinned (.is-pinned), the panel is in the row, and pushes the rows below down.
+ * - Closed, or shown on hover (.is-preview), a panel takes no room, and the row has no height and no border. A panel on
+ *   hover is over the rows below, and over the pinned panel of the URL. The row is in the table either way, as a row
+ *   with collapsed borders that comes or goes moves the rows below by half a border, so hovering moves nothing.
+ * - Pinned (.is-pinned), the panel is in the row, and pushes the rows below down. The row is pinned while one of its
+ *   panels is.
  */
 .reachability-report > tbody > tr.reachability-panel-row:not(.is-pinned) { border: 0; }
-.reachability-panel-row:not(.is-preview, .is-pinned) .reachability-panel { display: none; }
+.reachability-panel:not(.is-preview, .is-pinned) { display: none; }
 .reachability-report > tbody > tr > td.reachability-panel-cell {
   position: relative;
   width: auto;
@@ -187,7 +189,7 @@ tr:has(+ .reachability-panel-row.is-preview) .reachability-panel-toggle,
   overflow-x: auto;
   background: var(--admin-color-bg-surface, var(--color-white, Canvas));
 }
-.reachability-panel-row:not(.is-pinned) .reachability-panel {
+.reachability-panel.is-preview:not(.is-pinned) {
   position: absolute;
   inset-block-start: 0;
   inset-inline: 0;
@@ -196,6 +198,10 @@ tr:has(+ .reachability-panel-row.is-preview) .reachability-panel-toggle,
   box-shadow: 0 4px 12px rgb(0 0 0 / .2);
 }
 .reachability-panel table { margin-block: 0; }
+/* The admin theme wraps a table in an element that scrolls the table sideways, which clips what is below the table,
+   such as a panel on hover of one of the last rows. While a panel shows on hover, the wrapper does not clip. A pinned
+   panel is in the table, so the wrapper scrolls it. */
+:has(> .reachability-report .reachability-panel.is-preview:not(.is-pinned)) { overflow: visible; }
 
 /* The History button of each row of a report table. While the modal loads, the button is dimmed in place of the throbber
    Drupal adds beside the link, as the throbber would widen the cell and move the row. */
