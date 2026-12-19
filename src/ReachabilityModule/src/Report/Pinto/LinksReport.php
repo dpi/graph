@@ -61,18 +61,16 @@ final class LinksReport implements Reports\ReportPageInterface, RefinableCacheab
     $rows = [];
     foreach ($entries() as $entry) {
       $rows[] = [
-        Reports\UrlReportTable::url($entry),
         Reports\UrlReportTable::status($entry),
-        Reports\UrlReportTable::fetched($entry, $dateFormatter, $now),
+        Reports\UrlReportTable::url($entry),
+        Reports\UrlReportTable::lastFetched($entry, $dateFormatter, $now),
         Reports\UrlReportTable::count(Reports\ReachabilityReport::Links, $entry),
-        Reports\UrlReportTable::history(Reports\ReachabilityReport::Links, $entry),
       ];
-      $rows[] = Reports\UrlReportTable::panel(Reports\ReachabilityReport::Links, $entry);
+      $rows[] = Reports\UrlReportTable::panels(Reports\ReachabilityReport::Links, $entry);
     }
     $this->table = [
       '#type' => 'table',
       '#attributes' => ['class' => ['reachability-report']],
-      '#attached' => ['library' => [Reports\UrlReportTable::DIALOG_LIBRARY]],
       '#header' => Reports\UrlReportTable::header(Reports\ReachabilityReport::Links),
       '#rows' => $rows,
       '#empty' => $filtered ? $this->t('No URL matches the filter.') : $this->t('No content links to a URL of another site.'),

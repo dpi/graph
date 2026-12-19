@@ -1,11 +1,13 @@
 /**
  * @file
- * The panel of each URL of a report table, under the row of the URL (UrlReportTable::panel()).
+ * The panels of each URL of a report table, in a row under the row of the URL: the history of the URL, opened by the
+ * time of the last fetch, and what uses the URL, opened by the count (UrlReportTable::panels()).
  *
- * With a mouse, hovering the cell of the origins shows the panel over the rows below, so nothing moves, and the panel
+ * With a mouse, hovering the cell of a button shows its panel over the rows below, so nothing moves, and the panel
  * hides when the pointer leaves the cell and the panel. Clicking the button pins the panel: the panel is then part of
  * the table and pushes the rows below down, until the button is clicked again. Without a mouse, such as on a phone,
- * the button alone opens and closes the panel. The first time the panel opens, the panel is loaded by htmx.
+ * the button alone opens and closes the panel. One panel of a URL is pinned at a time, and a panel shown on hover is
+ * over the pinned panel. The first time the panel opens, the panel is loaded by htmx.
  */
 
 ((Drupal, once) => {
@@ -35,7 +37,8 @@
         };
         const preview = (shown) => {
           clearTimeout(timer);
-          row.classList.toggle('is-preview', shown);
+          panel.classList.toggle('is-preview', shown);
+          toggle.classList.toggle('is-preview', shown);
           if (shown) {
             load();
           }
@@ -57,7 +60,12 @@
 
         toggle.addEventListener('click', () => {
           const pinned = toggle.getAttribute('aria-expanded') !== 'true';
+          // One panel of a URL is pinned at a time: pinning a panel unpins the other. The other still shows on hover.
+          if (pinned) {
+            cell.closest('tr').querySelectorAll('[data-reachability-panel-toggle][aria-expanded="true"]').forEach((other) => other.click());
+          }
           toggle.setAttribute('aria-expanded', String(pinned));
+          panel.classList.toggle('is-pinned', pinned);
           row.classList.toggle('is-pinned', pinned);
           if (pinned) {
             load();

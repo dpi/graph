@@ -458,7 +458,7 @@ final class ReportsTest extends KernelTestBase {
     $report = (string) $this->request('/admin/reports/reachability/links')->getContent();
     self::assertStringContainsString('data-reachability-panel-toggle', $report);
     self::assertStringContainsString('aria-label="Linked from: 1"', $report);
-    self::assertStringContainsString('aria-controls="reachability-panel-' . $hash . '"', $report);
+    self::assertStringContainsString('aria-controls="reachability-panel-used-by-' . $hash . '"', $report);
     self::assertStringContainsString('data-hx-get="/admin/reports/reachability/links/used-by/' . $hash . '"', $report);
     self::assertStringContainsString('data-hx-select="#reachability-used-by-' . $hash . '"', $report);
     self::assertStringContainsString('reachability-panel-row', $report);
@@ -478,11 +478,12 @@ final class ReportsTest extends KernelTestBase {
     $this->setUpCurrentUser([], ['access content', 'view media', 'access reachability media report']);
     self::assertSame(403, $this->request('/admin/reports/reachability/links/used-by/' . $hash)->getStatusCode());
     // The count of the Media report is what uses the media item: the page that embeds the video.
-    // The media item links to its page, in a column before the count.
+    // The status is first, and the media item links to its page, in the column after the URL, before the provider.
     $media = (string) $this->request('/admin/reports/reachability/media')->getContent();
     self::assertStringContainsString('aria-label="Used by: 1"', $media);
     self::assertStringContainsString('<th>Media item</th>', $media);
     self::assertStringContainsString('<th>Used by</th>', $media);
+    self::assertMatchesRegularExpression('#>Status<.*>URL<.*<th>Media item</th>.*>Provider<.*>Last fetched<.*<th>Used by</th>#s', $media);
     self::assertMatchesRegularExpression('#<a href="' . \preg_quote($video->toUrl()->toString(), '#') . '"[^>]*>Keynote</a>#', $media);
     $response = $this->request('/admin/reports/reachability/media/used-by/' . $hash);
     self::assertSame(200, $response->getStatusCode());
@@ -508,17 +509,24 @@ final class ReportsTest extends KernelTestBase {
     $fetches->record($hash, FetchKind::Link, FetchResult::response(500), \DateTimeImmutable::createFromTimestamp(1767229200), 10);
 
     $this->setUpCurrentUser([], ['access reachability links report']);
-    // Each row of the report opens the History page of the URL in a modal.
+    $id = 'reachability-history-links-' . $hash;
+    // The time of the last fetch of each row, how long ago, opens the panel of the history of the URL, which loads the
+    // compact History page. The report has no History button.
     $report = (string) $this->request('/admin/reports/reachability/links')->getContent();
-    self::assertStringContainsString('/admin/reports/reachability/links/history/' . $hash, $report);
-    self::assertStringContainsString('data-dialog-type="modal"', $report);
+    self::assertStringContainsString('aria-controls="reachability-panel-history-' . $hash . '"', $report);
+    self::assertStringContainsString('id="reachability-panel-history-' . $hash . '"', $report);
+    self::assertStringContainsString('data-hx-get="/admin/reports/reachability/links/history/' . $hash . '?compact=1', $report);
+    self::assertMatchesRegularExpression('#<time datetime="[^"]+" title="[^"]+">[^<]+ ago</time>#', $report);
+    self::assertStringContainsString('data-hx-select="#' . $id . '"', $report);
+    self::assertStringNotContainsString('data-dialog-type="modal"', $report);
+    self::assertStringNotContainsString('<span class="visually-hidden">History</span>', $report);
 
     $response = $this->request('/admin/reports/reachability/links/history/' . $hash);
     self::assertSame(200, $response->getStatusCode());
     $content = (string) $response->getContent();
-    self::assertStringContainsString('id="reachability-history-links"', $content);
-    self::assertStringContainsString('data-hx-trigger="every 5s"', $content);
-    self::assertStringContainsString('data-hx-select="#reachability-history-links"', $content);
+    self::assertStringContainsString('id="' . $id . '"', $content);
+    self::assertStringContainsString('data-hx-trigger="every 5s [this.checkVisibility()]"', $content);
+    self::assertStringContainsString('data-hx-select="#' . $id . '"', $content);
     self::assertStringContainsString('reachability-spinner', $content);
     // The summary names the URL, so the page title does not, and a page of one report has no legend title.
     self::assertStringContainsString('<title>History | ', $content);
@@ -530,12 +538,12 @@ final class ReportsTest extends KernelTestBase {
     self::assertStringContainsString('data-hx-preserve', $content);
     self::assertStringContainsString('tabindex="-1"', $content);
     // The fetches are the latest first, and sort by a column with the header link of the column, in place.
-    self::assertLessThan(\strpos($content, 'reachability-history-links-1767225600'), \strpos($content, 'reachability-history-links-1767229200'));
+    self::assertLessThan(\strpos($content, $id . '-1767225600'), \strpos($content, $id . '-1767229200'));
     self::assertStringContainsString('aria-sort="descending"', $content);
     self::assertStringContainsString('order=status&amp;sort=asc', $content);
-    self::assertStringContainsString('data-hx-target="#reachability-history-links"', $content);
+    self::assertStringContainsString('data-hx-target="#' . $id . '"', $content);
     $sorted = (string) $this->request('/admin/reports/reachability/links/history/' . $hash . '?order=status&sort=asc')->getContent();
-    self::assertLessThan(\strpos($sorted, 'reachability-history-links-1767229200'), \strpos($sorted, 'reachability-history-links-1767225600'));
+    self::assertLessThan(\strpos($sorted, $id . '-1767229200'), \strpos($sorted, $id . '-1767225600'));
     self::assertStringContainsString('aria-sort="ascending"', $sorted);
     // The refresh keeps the order.
     self::assertMatchesRegularExpression('#data-hx-get="[^"]*order=status&amp;sort=asc"#', $sorted);
@@ -543,6 +551,19 @@ final class ReportsTest extends KernelTestBase {
     self::assertStringNotContainsString('autofocus', $content);
     $dialog = (string) $this->request('/admin/reports/reachability/links/history/' . $hash . '?_wrapper_format=drupal_modal')->getContent();
     self::assertStringContainsString('autofocus', $dialog);
+    // The compact history, as in the panel, leaves out the URL and the status, which the report shows, and keeps the
+    // times. The refresh and the sort links keep the history compact.
+    $panel = (string) $this->request('/admin/reports/reachability/links/history/' . $hash . '?compact=1')->getContent();
+    self::assertStringContainsString('reachability-history--compact', $panel);
+    self::assertStringContainsString($id . '-1767229200', $panel);
+    self::assertStringNotContainsString('id="' . $id . '-0"', $panel);
+    self::assertStringNotContainsString('id="' . $id . '-1"', $panel);
+    self::assertStringContainsString('id="' . $id . '-2"', $panel);
+    self::assertStringContainsString('Due now', $panel);
+    self::assertStringContainsString('reachability-spinner', $panel);
+    self::assertMatchesRegularExpression('#data-hx-get="[^"]*order=fetched&amp;sort=desc&amp;compact=1"#', $panel);
+    self::assertStringContainsString('order=status&amp;sort=asc&amp;compact=1', $panel);
+    self::assertStringContainsString('id="' . $id . '-0"', $content);
     self::assertSame(403, $this->request('/admin/reports/reachability/media/history/' . $hash)->getStatusCode());
     // A URL of another report, or no URL, is not found.
     self::assertSame(404, $this->request('/admin/reports/reachability/links/history/' . \str_repeat('0', 64))->getStatusCode());
@@ -557,7 +578,7 @@ final class ReportsTest extends KernelTestBase {
     $tab = $this->request('/media/' . $video->id() . '/reachability');
     self::assertSame(200, $tab->getStatusCode());
     $content = (string) $tab->getContent();
-    self::assertStringContainsString('id="reachability-history-media"', $content);
+    self::assertStringContainsString('id="reachability-history-media-' . $hash . '"', $content);
     self::assertStringContainsString('reachability-status--warning', $content);
     // The media item has a Reachability operation, to the tab.
     $operations = $this->container->get('entity_type.manager')->getListBuilder('media')->getOperations($video);
@@ -577,12 +598,12 @@ final class ReportsTest extends KernelTestBase {
     $node = $this->container->get(GraphUrls::class)->resolve(self::VIDEO)[1] ?? NULL;
     self::assertNotNull($node);
     $content = (string) $this->request('/admin/graph/' . $node->value . '/reachability')->getContent();
-    self::assertStringContainsString('id="reachability-history-media"', $content);
-    self::assertStringNotContainsString('id="reachability-history-links"', $content);
+    self::assertStringContainsString('id="reachability-history-media-' . $hash . '"', $content);
+    self::assertStringNotContainsString('id="reachability-history-links-' . $hash . '"', $content);
     $this->setUpCurrentUser([], ['access reachability media report', 'access reachability links report']);
     $content = (string) $this->request('/admin/graph/' . $node->value . '/reachability')->getContent();
-    self::assertStringContainsString('id="reachability-history-media"', $content);
-    self::assertStringContainsString('id="reachability-history-links"', $content);
+    self::assertStringContainsString('id="reachability-history-media-' . $hash . '"', $content);
+    self::assertStringContainsString('id="reachability-history-links-' . $hash . '"', $content);
     // Each section has the report label as the legend of the summary.
     self::assertMatchesRegularExpression('#<legend[^>]*>\s*<span[^>]*>Links</span>#', $content);
     self::assertMatchesRegularExpression('#<legend[^>]*>\s*<span[^>]*>Media</span>#', $content);

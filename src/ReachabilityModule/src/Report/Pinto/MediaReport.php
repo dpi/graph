@@ -64,20 +64,18 @@ final class MediaReport implements Reports\ReportPageInterface, RefinableCacheab
     $rows = [];
     foreach ($entries() as $entry) {
       $rows[] = [
-        Reports\UrlReportTable::url($entry),
         Reports\UrlReportTable::status($entry),
-        Reports\UrlReportTable::text($entry->provider),
-        Reports\UrlReportTable::fetched($entry, $dateFormatter, $now),
+        Reports\UrlReportTable::url($entry),
         Reports\UrlReportTable::origins($entry->origins),
+        Reports\UrlReportTable::text($entry->provider),
+        Reports\UrlReportTable::lastFetched($entry, $dateFormatter, $now),
         Reports\UrlReportTable::count(Reports\ReachabilityReport::Media, $entry, $uses === NULL ? NULL : $uses($entry)),
-        Reports\UrlReportTable::history(Reports\ReachabilityReport::Media, $entry),
       ];
-      $rows[] = Reports\UrlReportTable::panel(Reports\ReachabilityReport::Media, $entry);
+      $rows[] = Reports\UrlReportTable::panels(Reports\ReachabilityReport::Media, $entry);
     }
     $this->table = [
       '#type' => 'table',
       '#attributes' => ['class' => ['reachability-report']],
-      '#attached' => ['library' => [Reports\UrlReportTable::DIALOG_LIBRARY]],
       '#header' => Reports\UrlReportTable::header(Reports\ReachabilityReport::Media),
       '#rows' => $rows,
       '#empty' => $filtered ? $this->t('No URL matches the filter.') : $this->t('No remote media is of a URL of another site.'),

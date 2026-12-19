@@ -30,6 +30,13 @@ final class UrlHistoryBlock {
   public const REFRESH = 5;
 
   /**
+   * The key of the URL query that makes the history compact when its value is `1`, as in the panel of a report table.
+   *
+   * A compact history leaves out the first row of the summary, the URL and the status, which the report table shows.
+   */
+  public const COMPACT = 'compact';
+
+  /**
    * @param \Drupal\Core\Template\Attribute $attributes
    *   The attributes of the element that is refreshed: the id, and the htmx attributes.
    * @param array<string, mixed> $summary
@@ -50,7 +57,8 @@ final class UrlHistoryBlock {
    * @param \Drupal\reachability\Report\UrlHistory $history
    *   The URL, the fetch state and the fetches.
    * @param \Drupal\Core\Url $page
-   *   The page htmx gets again to refresh the history, without a URL query.
+   *   The page htmx gets again to refresh the history, with only the URL query that the refresh and the sort links
+   *   keep, such as the one that makes the history compact.
    * @param \Drupal\Core\Datetime\DateFormatterInterface $dateFormatter
    *   Formats the times.
    * @param \DateTimeImmutable $now
@@ -67,6 +75,8 @@ final class UrlHistoryBlock {
    *   The column the fetches sort by.
    * @param \SortDirection $direction
    *   The direction the fetches sort in.
+   * @param bool $compact
+   *   Whether the summary leaves out its first row, the URL and the status.
    */
   public static function create(
     Reports\UrlHistory $history,
@@ -78,6 +88,7 @@ final class UrlHistoryBlock {
     bool $autofocus = FALSE,
     Reports\HistoryOrder $order = Reports\HistoryOrder::Fetched,
     \SortDirection $direction = \SortDirection::Descending,
+    bool $compact = FALSE,
   ): self {
     $time = static fn(int $timestamp): array => Reports\UrlReportTable::time($dateFormatter, $timestamp, $now);
     $state = $history->state;
@@ -91,10 +102,11 @@ final class UrlHistoryBlock {
       ['label' => new TranslatableMarkup('Tracked since'), 'value' => $time($history->created)],
     ];
 
-    $id = 'reachability-history-' . $history->report->value;
+    $id = self::id($history->report, $history->hash);
 
     $items = [];
-    foreach ($summary as $key => $item) {
+    // The keys of the items stay the same in a compact history, so each item keeps its id.
+    foreach ($compact ? \array_slice($summary, 2, preserve_keys: TRUE) : $summary as $key => $item) {
       $items[] = [
         '#type' => 'html_tag',
         '#tag' => 'div',
@@ -156,7 +168,8 @@ final class UrlHistoryBlock {
     $htmx = (new Htmx())
       // The refresh keeps the order of the table.
       ->get(self::withQuery($page, $order->query($direction)))
-      ->trigger('every ' . self::REFRESH . 's')
+      // A history that is not shown, such as in a closed panel, is not refreshed.
+      ->trigger('every ' . self::REFRESH . 's [this.checkVisibility()]')
       // The response is the main content of the page, and the element of the same id replaces the element.
       ->onlyMainContent()
       ->select('#' . $id)
@@ -167,6 +180,9 @@ final class UrlHistoryBlock {
     // a dialog when the focus is outside the dialog content. The element is focusable but not tabbable, so the element
     // takes the focus each time, not the URL.
     $attributes = $htmx->getAttributes()->setAttribute('id', $id)->setAttribute('tabindex', '-1')->addClass('reachability-history');
+    if ($compact) {
+      $attributes->addClass('reachability-history--compact');
+    }
     if ($autofocus) {
       $attributes->setAttribute('autofocus', 'autofocus');
     }
@@ -176,6 +192,15 @@ final class UrlHistoryBlock {
       summary: $summaryFieldset,
       table: $table,
     );
+  }
+
+  /**
+   * Gets the id of the history of a URL of a report.
+   *
+   * The id has the hash, as a report table has the history of many URLs in its panels.
+   */
+  public static function id(Reports\ReachabilityReport $report, string $hash): string {
+    return 'reachability-history-' . $report->value . '-' . $hash;
   }
 
   /**
@@ -246,10 +271,14 @@ final class UrlHistoryBlock {
   }
 
   /**
+   * Gets a copy of a URL with more of the URL query.
+   *
    * @phpstan-param array<string, string> $query
    */
-  private static function withQuery(Url $url, array $query): Url {
-    return (clone $url)->setOption('query', $query);
+  public static function withQuery(Url $url, array $query): Url {
+    $current = $url->getOption('query');
+
+    return (clone $url)->setOption('query', $query + (\is_array($current) ? $current : []));
   }
 
 }
