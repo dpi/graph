@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace Drupal\graph\Ui\Pinto;
 
 use Drupal\pinto\Object\DrupalInvokableSlotsTrait;
+use Pinto\Attribute\Asset\Css;
 
 /**
  * Shows one section of the Graph tab of an entity (graph_tab_section).
  *
  * The section shows a table, how long the search took, and how many nodes are not listed.
  *
+ * The section has the styles of the Graph tab, such as the badges, also when shown without the tab.
+ *
  * @internal
  */
+#[Css('graph-tab.css')]
 final class GraphTabSection {
 
   use DrupalInvokableSlotsTrait;

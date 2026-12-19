@@ -138,12 +138,29 @@ final class GraphController implements ContainerInjectionInterface {
       usesCarriers: $label($preset->usesCarriers),
       usedByDirect: $preset->usedByReach === Bridge\Usage\Reach::Direct,
       direct: $preset->usesReach === Bridge\Usage\Reach::Direct,
-      usedBy: $this->section($this->t('Used by'), $this->t('Nothing uses it.'), $usedBy, $counts->usedBy, $this->settings->profiling->perRow(), $subject),
+      usedBy: $this->usedBySection($usedBy, $counts->usedBy, $subject),
       uses: $this->section($this->t('Uses'), $this->t('It uses nothing.'), $uses, $counts->uses, $this->settings->profiling->perRow(), $subject),
       props: $stored?->props->toArray(),
       propertiesEnabled: $this->settings->propertiesEnabled,
       layout: $preset->layout,
     );
+  }
+
+  /**
+   * Builds the Used by section of a node on its own, with the search, count and table of the Graph tab.
+   */
+  public function usedBy(Node\NodeInterface $subject, Preset $preset): UiPinto\GraphTabSection {
+    $usedBy = $this->usage->withProfiling($this->settings->profiling->profiling())->usedBy($subject->id(), $preset->usedByAnchors, $preset->usedByCarriers, reach: $preset->usedByReach);
+    $this->entities->preload(...$usedBy);
+
+    return $this->usedBySection($usedBy, $this->counter->usedBy($subject, $preset), $subject);
+  }
+
+  /**
+   * Builds the Used by section from the search result.
+   */
+  private function usedBySection(Bridge\Usage\UsageResult $usedBy, int $count, Node\NodeInterface $subject): UiPinto\GraphTabSection {
+    return $this->section($this->t('Used by'), $this->t('Nothing uses it.'), $usedBy, $count, $this->settings->profiling->perRow(), $subject);
   }
 
   /**

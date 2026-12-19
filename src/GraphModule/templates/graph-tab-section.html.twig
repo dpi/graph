@@ -38,9 +38,9 @@
 {% if unlisted > 0 %}
   <p>
     {% if missingListed %}
-      {% trans %}One more is not listed, as you cannot view it.{% plural unlisted %}{{ count }} more are not listed, as you cannot view them.{% endtrans %}
+      {% trans %}One more is not listed, as you cannot view it.{% plural unlisted %}{{ unlisted }} more are not listed, as you cannot view them.{% endtrans %}
     {% else %}
-      {% trans %}One more is not listed: you cannot view it, or it no longer exists.{% plural unlisted %}{{ count }} more are not listed: you cannot view them, or they no longer exist.{% endtrans %}
+      {% trans %}One more is not listed: you cannot view it, or it no longer exists.{% plural unlisted %}{{ unlisted }} more are not listed: you cannot view them, or they no longer exist.{% endtrans %}
     {% endif %}
   </p>
 {% endif %}

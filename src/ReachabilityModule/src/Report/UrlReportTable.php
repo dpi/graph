@@ -6,13 +6,16 @@ namespace Drupal\reachability\Report;
 
 use Drupal\Component\Utility\Html;
 use Drupal\Core\Datetime\DateFormatterInterface;
+use Drupal\Core\Htmx\Htmx;
 use Drupal\Core\Link;
 use Drupal\Core\Pager\PagerManagerInterface;
 use Drupal\Core\Render\Markup;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\Template\Attribute;
 use Drupal\Core\Url;
 use Drupal\Core\Utility\TableSort;
 use Drupal\graph\Ui\Pinto\GraphTabNodeLink;
+use Drupal\reachability\Report\Controller\UsedByController;
 use Drupal\reachability\Routing\HistoryRoutes;
 use Symfony\Component\HttpFoundation\RequestStack;
 
@@ -34,6 +37,11 @@ final readonly class UrlReportTable {
    * How many URLs a report's page lists.
    */
   private const ITEMS_PER_PAGE = 50;
+
+  /**
+   * The event that loads the panel of a URL, the first time the panel opens.
+   */
+  private const PANEL_LOAD_EVENT = 'reachability-panel-load';
 
   public function __construct(
     private PagerManagerInterface $pagerManager,
@@ -59,7 +67,8 @@ final readonly class UrlReportTable {
       ['data' => new TranslatableMarkup('Status'), 'field' => 'status'],
       ...($report === ReachabilityReport::Media ? [['data' => new TranslatableMarkup('Provider'), 'field' => 'provider']] : []),
       ['data' => new TranslatableMarkup('Last fetched'), 'field' => 'fetched'],
-      ['data' => $report->originsLabel()],
+      ...($report === ReachabilityReport::Media ? [['data' => $report->originsLabel()]] : []),
+      ['data' => $report->countLabel()],
       self::historyHeader(),
     ];
   }
@@ -137,12 +146,103 @@ final readonly class UrlReportTable {
    * @phpstan-return array{data: array<string, mixed>, class: list<string>}
    */
   public static function origins(array $origins): array {
-    $items = [];
-    foreach ($origins as $origin) {
-      $items[] = self::cell($origin->graph, $origin->label, $origin->url)['data'];
+    return self::clip(['#theme' => 'item_list', '#items' => self::originItems($origins), '#attributes' => ['class' => ['reachability-value']]]);
+  }
+
+  /**
+   * Builds the cell of the count of a URL, a button that opens the panel of the URL.
+   *
+   * The count is $count, such as the uses of the media items of the URL, or else the count of the origins.
+   *
+   * Hovering the cell shows the panel over the rows below, and the button pins the panel open, which pushes the rows
+   * below down (reachability-report.js). The arrow points down while the panel is pinned.
+   *
+   * @phpstan-return array{data: array<string, mixed>, class: list<string>}
+   */
+  public static function count(ReachabilityReport $report, UrlEntry $entry, ?int $count = NULL): array {
+    $count ??= \count($entry->origins);
+
+    return [
+      'data' => [
+        '#type' => 'html_tag',
+        '#tag' => 'button',
+        '#attributes' => [
+          'type' => 'button',
+          'class' => ['reachability-panel-toggle'],
+          'aria-expanded' => 'false',
+          'aria-controls' => self::panelId($entry),
+          'aria-label' => (string) new TranslatableMarkup('@label: @count', ['@label' => $report->countLabel(), '@count' => $count]),
+          'data-reachability-panel-toggle' => TRUE,
+        ],
+        'count' => ['#plain_text' => (string) $count],
+        'arrow' => ['#markup' => Markup::create('<span class="reachability-panel-toggle__arrow" aria-hidden="true"></span>')],
+      ],
+      'class' => ['reachability-count'],
+    ];
+  }
+
+  /**
+   * Builds the row of the panel of a URL, after the row of the URL, as wide as the table.
+   *
+   * The panel loads what uses the remote node of the URL, or in the Media report what uses its media items, as the Used
+   * by table of the Graph tab, the first time it opens (UsedByController). Without a graph page, the panel lists the origins of the URL: each has the graph link,
+   * then the label, linked to the page of the origin.
+   *
+   * @phpstan-return array{data: list<array<string, mixed>>, class: list<string>, no_striping: true}
+   */
+  public static function panel(ReachabilityReport $report, UrlEntry $entry): array {
+    $hash = (string) $entry->hash;
+    if ($entry->graph !== NULL && $hash !== '') {
+      $attributes = (new Htmx())
+        ->get(Url::fromRoute(HistoryRoutes::usedByRoute($report), ['hash' => $hash]))
+        ->trigger(self::PANEL_LOAD_EVENT . ' once')
+        ->onlyMainContent()
+        ->select('#' . UsedByController::id($hash))
+        ->swap('innerHTML')
+        ->getAttributes();
+      $content = [
+        '#markup' => new TranslatableMarkup('Loading…'),
+        '#attached' => ['library' => ['core/drupal.htmx']],
+      ];
+    }
+    else {
+      $attributes = new Attribute();
+      $content = ['#theme' => 'item_list', '#items' => self::originItems($entry->origins)];
     }
 
-    return self::clip(['#theme' => 'item_list', '#items' => $items, '#attributes' => ['class' => ['reachability-value']]]);
+    return [
+      'data' => [
+        [
+          'data' => [
+            '#type' => 'html_tag',
+            '#tag' => 'div',
+            '#attributes' => $attributes->setAttribute('id', self::panelId($entry))->addClass('reachability-panel')->toArray(),
+            'content' => $content,
+          ],
+          'colspan' => \count(self::header($report)),
+          'class' => ['reachability-panel-cell'],
+        ],
+      ],
+      'class' => ['reachability-panel-row'],
+      'no_striping' => TRUE,
+    ];
+  }
+
+  /**
+   * Builds the items of a list of origins: each the graph link, then the label, linked to the page of the origin.
+   *
+   * @phpstan-param list<\Drupal\reachability\Report\Origin> $origins
+   * @phpstan-return list<list<array<string, mixed>>>
+   */
+  private static function originItems(array $origins): array {
+    return \array_map(static fn(Origin $origin): array => self::cell($origin->graph, $origin->label, $origin->url)['data'], $origins);
+  }
+
+  /**
+   * Gets the id of the panel of a URL.
+   */
+  private static function panelId(UrlEntry $entry): string {
+    return 'reachability-panel-' . $entry->hash;
   }
 
   /**
@@ -217,7 +317,7 @@ final readonly class UrlReportTable {
   /**
    * Builds the cell of a node: the graph link of the node, then the text, linked to the URL when there is one.
    *
-   * The text is escaped markup, not '#plain_text'. An item_list (origins()) treats a child without '#type', '#theme'
+   * The text is escaped markup, not '#plain_text'. An item_list (originItems()) treats a child without '#type', '#theme'
    * or '#markup' as a nested list, and renders none of the text.
    *
    * @phpstan-return array{data: list<array<string, mixed>>, class: list<string>}

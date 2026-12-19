@@ -155,7 +155,9 @@ final class GraphTabWebformTest extends GraphTabTestBase {
 
     self::assertSame([], $this->usesWithoutDisk());
     // The two submissions, the three uploads, and the user who made the submissions (OwnerListener).
-    self::assertSame(6, $this->section($this->webform, 'uses')->unlisted);
+    $section = $this->section($this->webform, 'uses');
+    self::assertSame(6, $section->unlisted);
+    self::assertStringContainsString('6 more are not listed', $this->html($section()));
 
     // Viewing the submissions of the webform is enough.
     $this->webform->setAccessRules(['view_any' => ['roles' => [], 'users' => [], 'permissions' => ['access content']]] + $this->webform->getAccessRules())->save();

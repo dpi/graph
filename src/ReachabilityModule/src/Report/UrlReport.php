@@ -8,6 +8,7 @@ use Dpi\Graph\Bridge\Drupal as Bridge;
 use Dpi\Graph\Id;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Database\Query\SelectInterface;
+use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Routing\RouteProviderInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -271,6 +272,7 @@ final readonly class UrlReport {
             label: (string) ($entity->label() ?? $id),
             url: $url,
             graph: $this->graph(Id\NodeId::of($id)),
+            node: $entity instanceof ContentEntityInterface ? Bridge\Node\DrupalEntityNode::fromEntity($entity) : NULL,
           );
         }
       }

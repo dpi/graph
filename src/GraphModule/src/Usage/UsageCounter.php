@@ -35,11 +35,20 @@ final readonly class UsageCounter {
    */
   public function forPreset(Node\NodeInterface $node, Preset $preset): UsageCounts {
     return new UsageCounts(
-      usedBy: $this->usage->countUsedBy($node->id(), $preset->usedByAnchors, $preset->usedByCarriers, reach: $preset->usedByCountReach),
+      usedBy: $this->usedBy($node, $preset),
       uses: $this->usage->countUses($node->id(), $preset->usesAnchors, $preset->usesCarriers, reach: $preset->usesCountReach),
       usedByReach: $preset->usedByCountReach,
       usesReach: $preset->usesCountReach,
     );
+  }
+
+  /**
+   * Counts what uses a node, with a preset already chosen for the node.
+   *
+   * @phpstan-return int<0, max>
+   */
+  public function usedBy(Node\NodeInterface $node, Preset $preset): int {
+    return $this->usage->countUsedBy($node->id(), $preset->usedByAnchors, $preset->usedByCarriers, reach: $preset->usedByCountReach);
   }
 
 }

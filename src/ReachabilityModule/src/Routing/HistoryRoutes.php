@@ -17,17 +17,12 @@ use Symfony\Component\Routing\RouteCollection;
 /**
  * Adds the routes of the history of a URL.
  *
- * - The History page of a URL of each enabled report, under the report page.
- * - The Reachability tab of a media entity.
- * - The Reachability tab of a graph node.
- * - The Reachability tab of each entity type with a Graph route, beside the Graph route, but media and files:
- *   a media item has a tab of its own, and a file uses no URL.
- *
  * @internal
  */
 final class HistoryRoutes extends RouteSubscriberBase {
 
   public const ROUTE_SUFFIX = '.history';
+  public const USED_BY_SUFFIX = '.used_by';
   public const MEDIA = 'entity.media.reachability';
   public const GRAPH_NODE = 'reachability.graph_node';
 
@@ -43,6 +38,10 @@ final class HistoryRoutes extends RouteSubscriberBase {
 
   public static function route(ReachabilityReport $report): string {
     return $report->route() . self::ROUTE_SUFFIX;
+  }
+
+  public static function usedByRoute(ReachabilityReport $report): string {
+    return $report->route() . self::USED_BY_SUFFIX;
   }
 
   /**
@@ -70,6 +69,18 @@ final class HistoryRoutes extends RouteSubscriberBase {
         requirements: ['hash' => '[0-9a-f]{64}'] + $route->getRequirements(),
         options: $route->getOptions(),
       ));
+      if ($collection->get('graph.node') !== NULL) {
+        $collection->add(self::usedByRoute($report), new Route(
+          path: $route->getPath() . '/used-by/{hash}',
+          defaults: [
+            '_controller' => Controller\UsedByController::class,
+            '_title' => 'Used by',
+            'report' => $report->value,
+          ],
+          requirements: ['hash' => '[0-9a-f]{64}'] + $route->getRequirements(),
+          options: $route->getOptions(),
+        ));
+      }
     }
 
     if ($collection->get(ReachabilityReport::Media->route()) !== NULL && $collection->get('entity.media.canonical') !== NULL) {
