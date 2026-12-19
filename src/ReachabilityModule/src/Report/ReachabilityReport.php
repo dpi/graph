@@ -123,6 +123,16 @@ enum ReachabilityReport: string {
   }
 
   /**
+   * Gets the header of the column of the count in a report table: what links to the URL, or what uses its media items.
+   */
+  public function countLabel(): TranslatableMarkup {
+    return match ($this) {
+      self::Links => new TranslatableMarkup('Linked from'),
+      self::Media => new TranslatableMarkup('Used by'),
+    };
+  }
+
+  /**
    * Gets the report description, which is also the description of the report menu link.
    */
   public function description(): TranslatableMarkup {

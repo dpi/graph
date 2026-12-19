@@ -441,6 +441,57 @@ final class ReportsTest extends KernelTestBase {
   }
 
   /**
+   * Tests the count of the origins of each URL, and the Used by page its panel loads.
+   */
+  public function testUsedByPanel(): void {
+    FieldStorageConfig::create(['field_name' => 'field_media', 'entity_type' => 'node', 'type' => 'entity_reference', 'settings' => ['target_type' => 'media']])->save();
+    FieldConfig::create(['field_name' => 'field_media', 'entity_type' => 'node', 'bundle' => 'page', 'label' => 'Video'])->save();
+    $this->page('Talks', [self::VIDEO]);
+    $video = $this->video('Keynote', self::VIDEO);
+    Node::create(['type' => 'page', 'title' => 'Embeds', 'field_media' => $video])->save();
+    $this->sync();
+    $hash = TrackedUrl::hash(self::VIDEO);
+
+    // The Used by table lists only what the user can view.
+    $this->setUpCurrentUser([], ['access content', 'access reachability links report']);
+    // The origins are a count, a button of the panel under the row, which loads the Used by page of the URL.
+    $report = (string) $this->request('/admin/reports/reachability/links')->getContent();
+    self::assertStringContainsString('data-reachability-panel-toggle', $report);
+    self::assertStringContainsString('aria-label="Linked from: 1"', $report);
+    self::assertStringContainsString('aria-controls="reachability-panel-' . $hash . '"', $report);
+    self::assertStringContainsString('data-hx-get="/admin/reports/reachability/links/used-by/' . $hash . '"', $report);
+    self::assertStringContainsString('data-hx-select="#reachability-used-by-' . $hash . '"', $report);
+    self::assertStringContainsString('reachability-panel-row', $report);
+
+    // The Used by page is the Used by table of the Graph tab of the remote node.
+    $response = $this->request('/admin/reports/reachability/links/used-by/' . $hash);
+    self::assertSame(200, $response->getStatusCode());
+    $content = (string) $response->getContent();
+    self::assertStringContainsString('id="reachability-used-by-' . $hash . '"', $content);
+    self::assertStringContainsString('Talks', $content);
+    self::assertStringNotContainsString('Nothing uses it.', $content);
+    self::assertStringNotContainsString('Embeds', $content);
+    // A URL that is not a URL of the report has no Used by page of the report.
+    self::assertSame(404, $this->request('/admin/reports/reachability/links/used-by/' . TrackedUrl::hash(self::PAGE))->getStatusCode());
+
+    // Each report has a permission of its own. The Media report lists what uses the media item of the URL, not the URL.
+    $this->setUpCurrentUser([], ['access content', 'view media', 'access reachability media report']);
+    self::assertSame(403, $this->request('/admin/reports/reachability/links/used-by/' . $hash)->getStatusCode());
+    // The count of the Media report is what uses the media item: the page that embeds the video.
+    // The media item links to its page, in a column before the count.
+    $media = (string) $this->request('/admin/reports/reachability/media')->getContent();
+    self::assertStringContainsString('aria-label="Used by: 1"', $media);
+    self::assertStringContainsString('<th>Media item</th>', $media);
+    self::assertStringContainsString('<th>Used by</th>', $media);
+    self::assertMatchesRegularExpression('#<a href="' . \preg_quote($video->toUrl()->toString(), '#') . '"[^>]*>Keynote</a>#', $media);
+    $response = $this->request('/admin/reports/reachability/media/used-by/' . $hash);
+    self::assertSame(200, $response->getStatusCode());
+    $content = (string) $response->getContent();
+    self::assertStringContainsString('Embeds', $content);
+    self::assertStringNotContainsString('Talks', $content);
+  }
+
+  /**
    * Tests the History page of a URL, the Reachability tab of a media item and of a graph node.
    *
    * The video is both a link and remote media. The History page of each report shows the fetches of the report use only.

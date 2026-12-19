@@ -10,6 +10,7 @@ use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\pinto\Object\DrupalInvokableSlotsTrait;
 use Drupal\reachability\Report as Reports;
 use Pinto\Attribute\Asset\Css;
+use Pinto\Attribute\Asset\Js;
 use Pinto\Attribute\ObjectType\Slots;
 use Pinto\Slots\Slot;
 
@@ -17,6 +18,7 @@ use Pinto\Slots\Slot;
  * @internal
  */
 #[Css('reachability-report.css')]
+#[Js('reachability-report.js')]
 #[Slots(slots: [
   new Slot(name: 'table', fillValueFromThemeObjectClassPropertyWhenEmpty: 'table'),
   new Slot(name: 'pager', fillValueFromThemeObjectClassPropertyWhenEmpty: 'pager'),
@@ -62,9 +64,10 @@ final class LinksReport implements Reports\ReportPageInterface, RefinableCacheab
         Reports\UrlReportTable::url($entry),
         Reports\UrlReportTable::status($entry),
         Reports\UrlReportTable::fetched($entry, $dateFormatter, $now),
-        Reports\UrlReportTable::origins($entry->origins),
+        Reports\UrlReportTable::count(Reports\ReachabilityReport::Links, $entry),
         Reports\UrlReportTable::history(Reports\ReachabilityReport::Links, $entry),
       ];
+      $rows[] = Reports\UrlReportTable::panel(Reports\ReachabilityReport::Links, $entry);
     }
     $this->table = [
       '#type' => 'table',

@@ -10,13 +10,14 @@
  * Styles the report tables, so each row is one line.
  *
  * A header does not wrap. A cell of a short value, such as a provider or a date, does not wrap, and is as wide as the value.
- * A clipped cell (.reachability-clip), such as a URL or the origins of a URL, shares the width left over, and the text that does not
- * fit ends with an ellipsis. The max-width lets the cell be narrower than the text.
+ * A clipped cell (.reachability-clip), such as a URL or the media items of a URL, shares the width left over, and the text that does not
+ * fit ends with an ellipsis. The max-width lets the cell be narrower than the text. The rules are of the cells of the
+ * report table only, not of a table in a panel.
  */
-.reachability-report :is(th, td) { white-space: nowrap; }
-.reachability-report td { width: 1%; }
+.reachability-report > :is(thead, tbody) > tr > :is(th, td) { white-space: nowrap; }
+.reachability-report > tbody > tr > td { width: 1%; }
 .reachability-report td.reachability-clip { width: auto; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* The origins of a URL are a list, on one line and separated by commas. */
+/* The origins of a URL, such as the media items, are a list, on one line and separated by commas. */
 .reachability-report td.reachability-clip :is(.item-list, ul, li) { display: inline; margin: 0; padding: 0; list-style: none; }
 .reachability-report td.reachability-clip li:not(:last-child)::after { content: ", "; }
 /* When a clipped cell is hovered or has focus, the whole value shows on one line over the cells beside it, so the row
@@ -123,6 +124,78 @@
 @media (max-width: 40rem) {
   .reachability-spinner { grid-row: 1; }
 }
+
+/**
+ * The cell of the origins of a URL is the count of the origins, a button with an arrow that points down while the panel
+ * of the URL is pinned (aria-expanded).
+ */
+.reachability-panel-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  margin: 0;
+  padding: .125rem .5rem;
+  border: 0;
+  border-radius: .25rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+/* The whole cell clicks the button. */
+.reachability-report > tbody > tr > td.reachability-count { position: relative; }
+.reachability-panel-toggle::after { content: ""; position: absolute; inset: 0; }
+.reachability-report td.reachability-count:hover .reachability-panel-toggle,
+
+tr:has(+ .reachability-panel-row.is-preview) .reachability-panel-toggle,
+.reachability-panel-toggle[aria-expanded="true"] { background: rgb(128 128 128 / .15); }
+.reachability-panel-toggle__arrow {
+  inline-size: .375em;
+  block-size: .375em;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform .15s;
+}
+.reachability-panel-toggle[aria-expanded="true"] .reachability-panel-toggle__arrow { transform: rotate(45deg); }
+@media (prefers-reduced-motion: reduce) {
+  .reachability-panel-toggle__arrow { transition: none; }
+}
+
+/**
+ * The panel of a URL is in a row of its own under the row of the URL, as wide as the table.
+ *
+ * - Closed, or shown on hover (.is-preview), the row has no height and no border, and the panel on hover is over the
+ *   rows below. The row is in the table either way, as a row with collapsed borders that comes or goes moves the rows
+ *   below by half a border, so hovering moves nothing.
+ * - Pinned (.is-pinned), the panel is in the row, and pushes the rows below down.
+ */
+.reachability-report > tbody > tr.reachability-panel-row:not(.is-pinned) { border: 0; }
+.reachability-panel-row:not(.is-preview, .is-pinned) .reachability-panel { display: none; }
+.reachability-report > tbody > tr > td.reachability-panel-cell {
+  position: relative;
+  width: auto;
+  height: 0;
+  padding: 0;
+  border: 0;
+  white-space: normal;
+}
+.reachability-panel {
+  box-sizing: border-box;
+  padding: .5rem 1rem;
+  overflow-x: auto;
+  background: var(--admin-color-bg-surface, var(--color-white, Canvas));
+}
+.reachability-panel-row:not(.is-pinned) .reachability-panel {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: 2;
+  border-radius: 0 0 .25rem .25rem;
+  box-shadow: 0 4px 12px rgb(0 0 0 / .2);
+}
+.reachability-panel table { margin-block: 0; }
 
 /* The History button of each row of a report table. While the modal loads, the button is dimmed in place of the throbber
    Drupal adds beside the link, as the throbber would widen the cell and move the row. */

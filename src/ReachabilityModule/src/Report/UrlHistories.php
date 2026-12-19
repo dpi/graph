@@ -58,6 +58,43 @@ final readonly class UrlHistories {
   }
 
   /**
+   * Gets a URL of a report by hash.
+   *
+   * @return string|null
+   *   The URL, or NULL when the URL table does not have the URL, or the URL does not have the use of the report.
+   */
+  public function url(string $hash, ReachabilityReport $report): ?string {
+    $url = $this->database->select(TrackedUrls::TABLE, 'u')
+      ->fields('u', ['url'])
+      ->condition('url_hash', $hash)
+      ->condition($report->column(), 1)
+      ->execute()
+      ?->fetchField();
+
+    return \is_string($url) ? $url : NULL;
+  }
+
+  /**
+   * Gets the origins of a URL that have the use of a report, such as the media items of the URL.
+   *
+   * @return list<string>
+   *   The node ids of the origins, in order.
+   */
+  public function origins(string $hash, ReachabilityReport $report): array {
+    $origins = $this->database->select(TrackedUrls::ORIGIN_TABLE, 'o')
+      ->fields('o', ['origin'])
+      ->condition('url_hash', $hash)
+      ->condition($report->column(), 1)
+      ->orderBy('origin')
+      ->execute()
+      ?->fetchCol() ?? [];
+
+    return \array_filter($origins, \is_scalar(...))
+      |> (static fn(array $origins): array => \array_map(\strval(...), $origins))
+      |> \array_values(...);
+  }
+
+  /**
    * Gets the reports that list a URL.
    *
    * @return list<\Drupal\reachability\Report\ReachabilityReport>

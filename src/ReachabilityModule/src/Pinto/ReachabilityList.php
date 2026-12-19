@@ -6,6 +6,7 @@ namespace Drupal\reachability\Pinto;
 
 use Drupal\reachability\Report\Pinto as ReportPinto;
 use Pinto\Attribute\Definition;
+use Pinto\Attribute\DependencyOn;
 use Pinto\Attribute\ObjectType\Slots;
 use Pinto\List\ObjectListInterface;
 use Pinto\List\ObjectListTrait;
@@ -24,9 +25,13 @@ enum ReachabilityList: string implements ObjectListInterface {
   use ObjectListTrait;
 
   #[Definition(ReportPinto\LinksReport::class)]
+  #[DependencyOn(dependency: 'core/drupal')]
+  #[DependencyOn(dependency: 'core/once')]
   case Links = 'reachability_links';
 
   #[Definition(ReportPinto\MediaReport::class)]
+  #[DependencyOn(dependency: 'core/drupal')]
+  #[DependencyOn(dependency: 'core/once')]
   case Media = 'reachability_media';
 
   #[Definition(ReportPinto\UrlHistoryBlock::class)]
