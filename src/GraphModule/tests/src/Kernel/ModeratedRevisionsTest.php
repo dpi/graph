@@ -198,6 +198,7 @@ final class ModeratedRevisionsTest extends KernelTestBase {
         'langcode' => 'en',
         'langcodes' => ['en'],
         'published_en' => TRUE,
+        // The seed records no past revisions, so the page has no `hasPast`.
         'hasForward' => TRUE,
         'origins' => [$node],
         'present' => TRUE,
@@ -209,7 +210,8 @@ final class ModeratedRevisionsTest extends KernelTestBase {
     foreach ([$liveNode => $live, $draftNode => $draft, $node => $page] as $entityNode => $entity) {
       $url = 'http://localhost' . Bridge\Url\CanonicalPath::of($entity);
       $nodes[Bridge\Node\UrlNode::for($url)->value] = ['type' => 'url', 'kind' => Bridge\Node\EntityKind::Locator->value, 'bundle' => 'http://localhost/', 'base' => 'http://localhost/', 'url' => $url, 'urlType' => 'canonical', 'origins' => [$entityNode]];
-      $urlEdges[] = [Bridge\Node\UrlNode::for($url)->value, $entityNode, ['relation' => 'canonical', 'langcode' => '*', 'default' => TRUE, 'latest' => TRUE, 'references' => ['canonical::*:default+latest'], 'origins' => [$entityNode]]];
+      // The page has a draft, and the draft has the URL too, so the edge of the page is forward.
+      $urlEdges[] = [Bridge\Node\UrlNode::for($url)->value, $entityNode, ['relation' => 'canonical', 'langcode' => '*', 'default' => TRUE, 'latest' => TRUE, ...$entity === $page ? ['forward' => TRUE] : [], 'references' => ['canonical::*:default+latest'], 'origins' => [$entityNode]]];
     }
     // The front page, which the root leads to. With no front page set (the system module config is not installed), the
     // front page leads nowhere. Derived from the front page.
@@ -222,7 +224,7 @@ final class ModeratedRevisionsTest extends KernelTestBase {
     // reference nothing.
     self::assertEquals(self::byPair([
       [$node, $liveNode, ['relation' => 'reference', 'field' => 'field_related', 'langcode' => '*', 'default' => TRUE, 'latest' => FALSE, 'references' => ['reference:field_related:*:default'], 'origins' => [$node]]],
-      [$node, $draftNode, ['relation' => 'reference', 'field' => 'field_related', 'langcode' => '*', 'default' => FALSE, 'latest' => TRUE, 'references' => ['reference:field_related:*:latest'], 'origins' => [$node]]],
+      [$node, $draftNode, ['relation' => 'reference', 'field' => 'field_related', 'langcode' => '*', 'default' => FALSE, 'latest' => TRUE, 'forward' => TRUE, 'references' => ['reference:field_related:*:latest'], 'origins' => [$node]]],
       ...$urlEdges,
     ]), self::byPair(self::rows($store->edges())));
     self::assertSame([], \iterator_to_array($store->paths()));
