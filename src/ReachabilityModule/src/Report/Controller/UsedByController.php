@@ -10,7 +10,7 @@ use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\graph\Display\GraphEntities;
 use Drupal\graph\Settings\GraphPresets;
-use Drupal\graph\Ui\Controller\GraphController;
+use Drupal\graph\Ui\Tab\GraphTabBuilder;
 use Drupal\reachability\Report as Reports;
 use Drupal\reachability\Url\GraphUrls;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -28,7 +28,7 @@ final readonly class UsedByController implements ContainerInjectionInterface {
     private GraphUrls $graphUrls,
     private GraphStoreInterface $graph,
     private GraphPresets $presets,
-    private GraphController $graphTab,
+    private GraphTabBuilder $graphTab,
     private GraphEntities $entities,
   ) {
   }
