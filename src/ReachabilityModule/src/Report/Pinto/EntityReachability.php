@@ -46,9 +46,11 @@ final class EntityReachability {
     foreach ($urls as $url) {
       $rows[] = [
         Reports\UrlReportTable::url($url->entry),
+        Reports\UrlReportTable::revisions($url->entry->revisions),
         $url->tracked ? Reports\UrlReportTable::status($url->entry) : Reports\UrlReportTable::text(new TranslatableMarkup('Not tracked yet')),
         Reports\UrlReportTable::fetched($url->entry, $dateFormatter, $now),
-        ['data' => $path($url)],
+        // Clipped the same as the URL, so both have the same width.
+        ['data' => $path($url), 'class' => ['reachability-clip']],
         $url->tracked ? Reports\UrlReportTable::history($url->report, $url->entry) : ['data' => []],
       ];
     }
@@ -59,6 +61,7 @@ final class EntityReachability {
       '#attached' => ['library' => [Reports\UrlReportTable::DIALOG_LIBRARY]],
       '#header' => [
         new TranslatableMarkup('URL'),
+        new TranslatableMarkup('Revisions'),
         new TranslatableMarkup('Status'),
         new TranslatableMarkup('Last fetched'),
         new TranslatableMarkup('Path'),

@@ -13,6 +13,7 @@ use Dpi\Graph\Source\Remote\RemoteNode;
 use Drupal\Core\Url;
 use Drupal\graph\Settings\Preset;
 use Drupal\reachability\Fetch\Fetches;
+use Drupal\reachability\Settings\ReachabilitySettings;
 use Drupal\reachability\Url\GraphUrls;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 
@@ -22,6 +23,9 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
  * The search is the Uses search of the Graph tab, with the anchors, carriers and reach of the node's preset. A media
  * item the search lists, such as a remote video, is an anchor the search does not pass, so the URL of the media item
  * is read one reference further.
+ *
+ * Each URL has the revision states in which the node uses the URL (states()). A URL is skipped when the node uses the
+ * URL only in states that the settings do not record. The reports skip such a URL too.
  *
  * @internal
  */
@@ -39,6 +43,7 @@ final readonly class EntityUrls {
     private GraphUrls $graphUrls,
     private UrlHistories $histories,
     private Fetches $fetches,
+    private ReachabilitySettings $settings,
   ) {
   }
 
@@ -57,6 +62,7 @@ final readonly class EntityUrls {
    */
   public function for(Node\NodeInterface $subject, Preset $preset, array $reports): array {
     $usages = $this->usage->uses($subject->id(), $preset->usesAnchors, $preset->usesCarriers, reach: $preset->usesReach)->usages;
+    $recorded = $this->settings->revisions();
     $urls = [];
     foreach ([...$usages, ...$this->mediaUrls($usages)] as $usage) {
       $node = $usage->end->node;
@@ -66,12 +72,24 @@ final readonly class EntityUrls {
       }
       [$url, $id] = $resolved;
       $report = self::report($usage);
-      if (!\in_array($report, $reports, TRUE) || isset($urls[$url->hash . ':' . $report->value])) {
+      $states = self::states($subject, $usage)->intersect($recorded);
+      $key = $url->hash . ':' . $report->value;
+      if (!\in_array($report, $reports, TRUE) || $states->isEmpty()) {
+        continue;
+      }
+      if (isset($urls[$key])) {
+        // The same URL, found by another path. The URL has the states of both paths.
+        $urls[$key] = new EntityUrl(
+          report: $urls[$key]->report,
+          entry: $urls[$key]->entry->withRevisions($urls[$key]->entry->revisions?->with($states) ?? $states),
+          tracked: $urls[$key]->tracked,
+          usage: $urls[$key]->usage,
+        );
         continue;
       }
 
       $state = $this->fetches->state($url->hash, $report->kind());
-      $urls[$url->hash . ':' . $report->value] = new EntityUrl(
+      $urls[$key] = new EntityUrl(
         report: $report,
         entry: new UrlEntry(
           url: $url->url,
@@ -83,6 +101,7 @@ final readonly class EntityUrls {
           fetched: $state?->lastFetched,
           status: $state?->lastStatus,
           hash: $url->hash,
+          revisions: $states,
         ),
         tracked: \in_array($report, $this->histories->reports($url->hash), TRUE),
         usage: $usage,
@@ -151,6 +170,30 @@ final readonly class EntityUrls {
     }
 
     return $media;
+  }
+
+  /**
+   * Gets the revision states in which a node uses the URL at the end of a usage path.
+   *
+   * Only the references in the content of the node count. Those are the references from the node, and from each
+   * embedded entity on the path, such as a paragraph. The references of an embedded entity get the states of the
+   * revisions of the node. The references from any other entity on the path, such as a media item, are skipped,
+   * because that entity is saved separately and has other revisions.
+   */
+  private static function states(Node\NodeInterface $subject, Bridge\Usage\Usage $usage): Bridge\Revision\RevisionStates {
+    $kinds = [];
+    foreach ($usage->trail as $node => $props) {
+      $kinds[$node->id()->value] = $props->get('kind');
+    }
+    $states = Bridge\Revision\RevisionStates::all();
+    foreach ($usage->edges as $edge => $props) {
+      $from = $edge->from->id()->value;
+      if ($from === $subject->id()->value || ($kinds[$from] ?? NULL) === Bridge\Node\EntityKind::Embedded->value) {
+        $states = $states->intersect(Bridge\Revision\RevisionStates::fromEdge($props));
+      }
+    }
+
+    return $states;
   }
 
   /**

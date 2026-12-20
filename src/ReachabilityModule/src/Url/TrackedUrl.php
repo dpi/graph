@@ -19,6 +19,9 @@ use Uri\WhatWg\Url;
  * - `link` and `media`: whether content links to the URL, and whether a remote
  *   media item is of the URL. A URL can be both.
  * - `originUses`: the use of each origin. An origin not listed is a link origin.
+ * - `revisions`: the revision states the site uses the URL in (past, current,
+ *   latest), as bits (RevisionStates::bits()), and `originRevisions` those of
+ *   each origin.
  *
  * @internal
  */
@@ -38,6 +41,7 @@ final readonly class TrackedUrl {
    * @phpstan-param non-empty-string $provider
    * @phpstan-param list<string> $origins
    * @phpstan-param array<string, int<1, 3>> $originUses
+   * @phpstan-param array<string, int> $originRevisions
    */
   private function __construct(
     public string $url,
@@ -48,6 +52,8 @@ final readonly class TrackedUrl {
     public bool $link = FALSE,
     public bool $media = FALSE,
     public array $originUses = [],
+    public int $revisions = 0,
+    public array $originRevisions = [],
   ) {
   }
 
@@ -106,6 +112,19 @@ final readonly class TrackedUrl {
   }
 
   /**
+   * Gets the URL with other revision states, as bits.
+   *
+   * $revisions are the states of the URL. $originRevisions are the states of each origin, keyed by origin.
+   *
+   * @phpstan-param array<string, int> $originRevisions
+   */
+  public function withRevisions(int $revisions, array $originRevisions = []): self {
+    \ksort($originRevisions, \SORT_STRING);
+
+    return clone($this, ['revisions' => $revisions, 'originRevisions' => $originRevisions]);
+  }
+
+  /**
    * Gets the URL with the origins and uses of the URL and of another node with the same URL.
    *
    * A graph seeded before a change of the normalisation can have a URL on several remote nodes.
@@ -125,11 +144,19 @@ final readonly class TrackedUrl {
       }
     }
 
+    $originRevisions = $this->originRevisions;
+    foreach ($other->originRevisions as $origin => $bits) {
+      $originRevisions[$origin] = ($originRevisions[$origin] ?? 0) | $bits;
+    }
+    \ksort($originRevisions, \SORT_STRING);
+
     return clone($this, [
       'origins' => \array_map(\strval(...), \array_keys($uses)),
       'link' => $this->link || $other->link,
       'media' => $this->media || $other->media,
       'originUses' => $originUses,
+      'revisions' => $this->revisions | $other->revisions,
+      'originRevisions' => $originRevisions,
     ]);
   }
 
@@ -148,7 +175,7 @@ final readonly class TrackedUrl {
    * The origins are not in the row (TrackedUrls::ORIGIN_TABLE), so the URL has no origins.
    *
    * @param array<string, mixed> $row
-   *   The row, with `url`, `url_hash`, `host` and `provider`, and `link` and `media` when selected.
+   *   The row, with `url`, `url_hash`, `host` and `provider`, and `link`, `media` and `revisions` when selected.
    *
    * @throws \UnexpectedValueException
    *   When the row is missing a column, or a column is empty.
@@ -167,7 +194,15 @@ final readonly class TrackedUrl {
       origins: [],
       link: (bool) ($row['link'] ?? FALSE),
       media: (bool) ($row['media'] ?? FALSE),
+      revisions: \is_numeric($row['revisions'] ?? NULL) ? (int) $row['revisions'] : 0,
     );
+  }
+
+  /**
+   * Gets the fingerprint of the URL's origins, uses and revision states (fingerprint()).
+   */
+  public function fingerprintOf(): string {
+    return self::fingerprint($this->origins, $this->link, $this->media, $this->originUses, $this->revisions, $this->originRevisions);
   }
 
   /**
@@ -186,13 +221,17 @@ final readonly class TrackedUrl {
    * A sync compares the fingerprints, not the origins and uses, so the sync reads no origin rows to find a change.
    * $origins and $originUses are in byte order, as TrackedUrl has them.
    *
+   * The revision states are in the fingerprint too, so a sync updates a URL whose revision states changed.
+   *
    * @phpstan-param list<string> $origins
    * @phpstan-param array<string, int<1, 3>> $originUses
+   * @phpstan-param array<string, int> $originRevisions
    *
    * @return string
-   *   The XXH128 of the uses and the origins, as hex, or an empty string for no origins and no use.
+   *   The XXH128 of the uses, the origins and the revision states, as hex, or an empty string for no origins and no
+   *   use.
    */
-  public static function fingerprint(array $origins, bool $link = FALSE, bool $media = FALSE, array $originUses = []): string {
+  public static function fingerprint(array $origins, bool $link = FALSE, bool $media = FALSE, array $originUses = [], int $revisions = 0, array $originRevisions = []): string {
     if ($origins === [] && !$link && !$media) {
       return '';
     }
@@ -200,8 +239,12 @@ final readonly class TrackedUrl {
     foreach ($originUses as $origin => $use) {
       $uses .= $use . $origin . "\0";
     }
+    $states = '';
+    foreach ($originRevisions as $origin => $bits) {
+      $states .= $bits . $origin . "\0";
+    }
 
-    return \hash('xxh128', ($link ? 'l' : '') . ($media ? 'm' : '') . "\n" . \implode("\0", $origins) . "\n" . $uses);
+    return \hash('xxh128', ($link ? 'l' : '') . ($media ? 'm' : '') . "\n" . \implode("\0", $origins) . "\n" . $uses . "\n" . $revisions . "\n" . $states);
   }
 
 }

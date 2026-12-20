@@ -7,8 +7,8 @@ namespace Drupal\reachability\Sync;
 use Drupal\graph\Entity\Graph;
 use Drupal\reachability\CheckedGraph;
 use Drupal\reachability\Fetch\Fetches;
+use Drupal\reachability\Settings\ReachabilitySettings;
 use Drupal\reachability\Url\GraphUrls;
-use Drupal\reachability\Url\TrackedUrl;
 use Drupal\reachability\Url\TrackedUrls;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Lock\LockFactory;
@@ -22,6 +22,10 @@ use Symfony\Component\Lock\LockFactory;
  * - replaces the origins of a URL when its fingerprint changed. Origin rows are read only for a URL that several
  *   remote nodes have, to merge the origins.
  * - records each URL as seen (TrackedUrls::markSeen()).
+ *
+ * Only the URLs and origins in the recorded revision states are found (ReachabilitySettings::revisions()), each with
+ * the states. When the states of a URL change, the fingerprint changes, so the sync writes the URL again. A URL in no
+ * recorded state is not found, so the sync removes the URL.
  *
  * Then the sync removes the URLs it has not seen, so a URL is removed once no remote node has it, and makes the fetch
  * states follow the uses of each URL (Fetches::syncStates()): a use without a fetch state gets one due now, and the
@@ -58,6 +62,7 @@ final readonly class UrlSync {
     private TrackedUrls $trackedUrls,
     private Fetches $fetches,
     private SyncState $state,
+    private ReachabilitySettings $settings,
     #[Autowire(service: 'reachability.lock_factory')]
     private LockFactory $locks,
   ) {
@@ -84,7 +89,7 @@ final readonly class UrlSync {
     try {
       $result = $this->trackedUrls->transaction(fn(): UrlSyncResult => $this->apply(
         graph: $graph,
-        urls: $this->graphUrls->urls($this->checkedGraph->store($graph)),
+        urls: $this->graphUrls->urls($this->checkedGraph->store($graph), $this->settings->revisions()),
       ));
       $this->state->synced();
     }
@@ -156,7 +161,7 @@ final readonly class UrlSync {
       if ($fingerprint === NULL) {
         $new[] = $url;
       }
-      elseif ($fingerprint !== TrackedUrl::fingerprint($url->origins, $url->link, $url->media, $url->originUses)) {
+      elseif ($fingerprint !== $url->fingerprintOf()) {
         $changed[$hash] = $url;
       }
       if (!isset($seen[$hash])) {

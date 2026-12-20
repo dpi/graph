@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Drupal\reachability\Form;
 
+use Dpi\Graph\Bridge\Drupal as Bridge;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
 use Drupal\reachability\Report as Reports;
+use Drupal\reachability\Settings\ReachabilitySettings;
+use Drupal\reachability\Settings\RevisionLabels;
 
 /**
  * Filters the URLs of a report.
@@ -18,6 +21,8 @@ final class ReportFilterForm extends FormBase {
 
   public function __construct(
     protected readonly Reports\UrlReport $urls,
+    protected readonly ReachabilitySettings $settings,
+    protected readonly Reports\UrlReportTable $table,
   ) {
   }
 
@@ -67,6 +72,26 @@ final class ReportFilterForm extends FormBase {
       '#empty_value' => '',
       '#default_value' => $filter->query()[Reports\UrlFilter::STATUS] ?? '',
     ];
+    // The options are the recorded states that one or more URLs of the report have. So Latest is not an option when
+    // no URL is in a draft. Any lists every URL of the report, because the table only has URLs in the recorded states.
+    $states = $report === NULL ? $this->settings->revisions() : $this->table->revisionStates($report);
+    if ($filter->revision !== NULL) {
+      $states = $states->with(Bridge\Revision\RevisionStates::of($filter->revision));
+    }
+    if (\count($states) > 1 || $filter->revision !== NULL) {
+      $revisions = [];
+      foreach ($states as $state) {
+        $revisions[$state->value] = RevisionLabels::label($state);
+      }
+      $form[Reports\UrlFilter::REVISION] = [
+        '#type' => 'select',
+        '#title' => $this->t('Revision'),
+        '#options' => $revisions,
+        '#empty_option' => $this->t('- Any -'),
+        '#empty_value' => '',
+        '#default_value' => $filter->query()[Reports\UrlFilter::REVISION] ?? '',
+      ];
+    }
     $form['actions'] = ['#type' => 'actions'];
     $form['actions']['filter'] = [
       '#type' => 'submit',
@@ -99,11 +124,13 @@ final class ReportFilterForm extends FormBase {
     $search = $form_state->getValue(Reports\UrlFilter::SEARCH);
     $status = $form_state->getValue(Reports\UrlFilter::STATUS);
     $provider = $form_state->getValue(Reports\UrlFilter::PROVIDER);
+    $revision = $form_state->getValue(Reports\UrlFilter::REVISION);
     $form_state->setRedirectUrl($this->page(new Reports\UrlFilter(
       host: \is_string($host) ? $host : NULL,
       search: \is_string($search) ? $search : NULL,
       status: \is_scalar($status) ? (string) $status : NULL,
       provider: \is_string($provider) ? $provider : NULL,
+      revision: \is_string($revision) ? $revision : NULL,
     )));
   }
 

@@ -15,6 +15,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
 use Drupal\reachability\Export;
 use Drupal\reachability\Fetch\Fetches;
+use Drupal\reachability\Settings\RevisionLabels;
 use Drupal\reachability\Url\GraphUrls;
 use Drupal\reachability\Url\TrackedUrls;
 
@@ -72,7 +73,7 @@ final readonly class UrlReport {
    */
   public function entries(ReachabilityReport $report, UrlFilter $filter, int $offset = 0, ?int $limit = NULL, UrlSort $sort = new UrlSort()): UrlEntries {
     $count = $this->query($report, $filter)->countQuery()->execute()?->fetchField();
-    $query = $this->query($report, $filter)->fields('u', ['url_hash', 'url', 'host', 'provider', 'created'])->fields('s', ['last_fetched', 'last_status']);
+    $query = $this->query($report, $filter)->fields('u', ['url_hash', 'url', 'host', 'provider', 'created', 'revisions'])->fields('s', ['last_fetched', 'last_status']);
     $direction = match ($sort->direction) {
       \SortDirection::Ascending => 'ASC',
       \SortDirection::Descending => 'DESC',
@@ -108,6 +109,7 @@ final readonly class UrlReport {
         'host' => new TranslatableMarkup('Host'),
         'provider' => new TranslatableMarkup('Provider'),
         'fetched' => new TranslatableMarkup('Last fetched'),
+        'revisions' => new TranslatableMarkup('Revisions'),
         'origins' => $report->originsLabel(),
       ],
       entries: (function () use ($report, $filter): \Generator {
@@ -124,6 +126,7 @@ final readonly class UrlReport {
           rgb: $entry->statusClass()->fill(),
         ),
         'fetched' => Export\ExportTable::time($entry->fetched),
+        'revisions' => \implode(', ', \array_map(static fn(Bridge\Revision\RevisionState $state): string => (string) RevisionLabels::label($state), [...$entry->revisions ?? []])),
         'origins' => Export\ExportTable::origins($entry->origins),
       ],
       categorical: ['provider'],
@@ -142,6 +145,25 @@ final readonly class UrlReport {
     $statuses = $query->fields('s', ['last_status'])->condition('s.last_status', 0, '>')->distinct()->orderBy('s.last_status')->execute()?->fetchCol() ?? [];
 
     return \array_values(\array_map(\intval(...), \array_filter($statuses, \is_numeric(...))));
+  }
+
+  /**
+   * Gets the revision states that one or more URLs of a report have, for the revision filter.
+   *
+   * A URL is latest only when a forward revision (a draft newer than the default revision) uses the URL. Without such
+   * a URL, the result has no latest state.
+   *
+   * Each report is about one use: links or media. The states come from the origins with that use. When a URL has no
+   * origin with that use, the states saved on the URL are used (withoutOrigins()). For example, a draft links to a
+   * video, and a current media item is the same video. The video is current in the Media report and future in the
+   * Links report.
+   */
+  public function revisions(ReachabilityReport $report): Bridge\Revision\RevisionStates {
+    $origins = $this->database->select(TrackedUrls::ORIGIN_TABLE, 'o')->condition('o.' . $report->column(), 1)->fields('o', ['revisions'])->distinct()->execute()?->fetchCol() ?? [];
+    $urls = $this->database->select(TrackedUrls::TABLE, 'u')->condition('u.' . $report->column(), 1)->where(self::withoutOrigins($report))->fields('u', ['revisions'])->distinct()->execute()?->fetchCol() ?? [];
+
+    return \array_reduce([...$origins, ...$urls], static fn(int $bits, mixed $value): int => $bits | (\is_numeric($value) ? (int) $value : 0), 0)
+      |> Bridge\Revision\RevisionStates::fromBits(...);
   }
 
   /**
@@ -187,15 +209,31 @@ final readonly class UrlReport {
     if ($filter->search !== NULL) {
       $query->condition('u.url', '%' . $this->database->escapeLike($filter->search) . '%', 'LIKE');
     }
+    if ($filter->revision !== NULL) {
+      // The states are bits (RevisionStates::bits()). The bits come from the origins with the use of the report, or
+      // else from the URL.
+      $query->where(
+        \sprintf('(EXISTS (SELECT 1 FROM {%s} [o] WHERE [o].[url_hash] = [u].[url_hash] AND [o].[%s] = 1 AND ([o].[revisions] & :origin_revision) <> 0) OR (([u].[revisions] & :url_revision) <> 0 AND %s))', TrackedUrls::ORIGIN_TABLE, $report->column(), self::withoutOrigins($report)),
+        [':origin_revision' => $filter->revision->bit(), ':url_revision' => $filter->revision->bit()],
+      );
+    }
 
     return $query;
   }
 
   /**
+   * Gets the SQL condition for a URL (`u`) that has no origin with the use of the report.
+   */
+  private static function withoutOrigins(ReachabilityReport $report): string {
+    return \sprintf('NOT EXISTS (SELECT 1 FROM {%s} [w] WHERE [w].[url_hash] = [u].[url_hash] AND [w].[%s] = 1)', TrackedUrls::ORIGIN_TABLE, $report->column());
+  }
+
+  /**
    * Builds the entries of rows of the URL table, with the origins of each row that have the use of the report.
    *
-   * $rows have `url_hash`, `url`, `host`, `provider` and `created`, and `last_fetched` and `last_status` of the fetch
-   * state, NULL for a URL never fetched. The entries are in the order of the rows.
+   * $rows have `url_hash`, `url`, `host`, `provider`, `created` and `revisions`, and `last_fetched` and `last_status` of
+   * the fetch state, NULL for a URL never fetched. The entries are in the order of the rows. The revision states of an
+   * entry come from the origins, or from the URL when no origin has the use of the report.
    *
    * @phpstan-param list<array<string, mixed>> $rows
    * @phpstan-return list<\Drupal\reachability\Report\UrlEntry>
@@ -205,17 +243,21 @@ final readonly class UrlReport {
       return [];
     }
     $origins = [];
+    $states = [];
     $hashes = \array_map(static fn(array $row): string => self::text($row['url_hash'] ?? NULL), $rows);
     // The origins of the report's use: the content that links to the URL, or the media items of the URL.
-    $query = $this->database->select(TrackedUrls::ORIGIN_TABLE, 'o')->fields('o', ['url_hash', 'origin'])->condition('o.url_hash', $hashes, 'IN')->condition('o.' . $report->column(), 1)->orderBy('o.origin');
+    $query = $this->database->select(TrackedUrls::ORIGIN_TABLE, 'o')->fields('o', ['url_hash', 'origin', 'revisions'])->condition('o.url_hash', $hashes, 'IN')->condition('o.' . $report->column(), 1)->orderBy('o.origin');
     foreach ($query->execute() ?? [] as $row) {
       $row = (array) $row;
-      $origins[self::text($row['url_hash'] ?? NULL)][] = self::text($row['origin'] ?? NULL);
+      $hash = self::text($row['url_hash'] ?? NULL);
+      $origins[$hash][] = self::text($row['origin'] ?? NULL);
+      $states[$hash] = ($states[$hash] ?? 0) | (\is_numeric($row['revisions'] ?? NULL) ? (int) $row['revisions'] : 0);
     }
     $resolved = $this->origins(\array_merge(...\array_values($origins)));
 
     $entries = [];
     foreach ($rows as $row) {
+      $hash = self::text($row['url_hash'] ?? NULL);
       $url = self::text($row['url'] ?? NULL);
       $created = $row['created'] ?? NULL;
       $fetched = $row['last_fetched'] ?? NULL;
@@ -225,11 +267,12 @@ final readonly class UrlReport {
         host: self::text($row['host'] ?? NULL),
         provider: self::text($row['provider'] ?? NULL),
         created: \is_numeric($created) ? (int) $created : 0,
-        origins: \array_map(static fn(string $origin): Origin => $resolved[$origin], $origins[self::text($row['url_hash'] ?? NULL)] ?? []),
+        origins: \array_map(static fn(string $origin): Origin => $resolved[$origin], $origins[$hash] ?? []),
         graph: $this->graph($this->graphUrls->resolve($url)[1] ?? NULL),
         fetched: \is_numeric($fetched) ? (int) $fetched : NULL,
         status: \is_numeric($status) ? (int) $status : NULL,
-        hash: self::text($row['url_hash'] ?? NULL),
+        hash: $hash,
+        revisions: Bridge\Revision\RevisionStates::fromBits($states[$hash] ?? (\is_numeric($row['revisions'] ?? NULL) ? (int) $row['revisions'] : 0)),
       );
     }
 

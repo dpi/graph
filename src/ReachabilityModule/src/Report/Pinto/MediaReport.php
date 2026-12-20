@@ -51,6 +51,8 @@ final class MediaReport implements Reports\ReportPageInterface, RefinableCacheab
    *   The time of the request, for how long ago each URL was last fetched.
    * @param bool $filtered
    *   Whether a filter selects the URLs, for the text of an empty table.
+   * @param bool $revisions
+   *   Whether the table has the Revisions column (UrlReportTable::showsRevisions()).
    * @param \Closure(\Drupal\reachability\Report\UrlEntry): (int|null)|null $uses
    *   Counts what uses the media items of a URL, or NULL to count the media items.
    */
@@ -59,6 +61,7 @@ final class MediaReport implements Reports\ReportPageInterface, RefinableCacheab
     DateFormatterInterface $dateFormatter,
     \DateTimeImmutable $now,
     bool $filtered = FALSE,
+    bool $revisions = TRUE,
     ?\Closure $uses = NULL,
   ) {
     $rows = [];
@@ -68,15 +71,16 @@ final class MediaReport implements Reports\ReportPageInterface, RefinableCacheab
         Reports\UrlReportTable::url($entry),
         Reports\UrlReportTable::origins($entry->origins),
         Reports\UrlReportTable::text($entry->provider),
+        ...($revisions ? [Reports\UrlReportTable::revisions($entry->revisions)] : []),
         Reports\UrlReportTable::lastFetched($entry, $dateFormatter, $now),
         Reports\UrlReportTable::count(Reports\ReachabilityReport::Media, $entry, $uses === NULL ? NULL : $uses($entry)),
       ];
-      $rows[] = Reports\UrlReportTable::panels(Reports\ReachabilityReport::Media, $entry);
+      $rows[] = Reports\UrlReportTable::panels(Reports\ReachabilityReport::Media, $entry, $revisions);
     }
     $this->table = [
       '#type' => 'table',
       '#attributes' => ['class' => ['reachability-report']],
-      '#header' => Reports\UrlReportTable::header(Reports\ReachabilityReport::Media),
+      '#header' => Reports\UrlReportTable::header(Reports\ReachabilityReport::Media, $revisions),
       '#rows' => $rows,
       '#empty' => $filtered ? $this->t('No URL matches the filter.') : $this->t('No remote media is of a URL of another site.'),
     ];

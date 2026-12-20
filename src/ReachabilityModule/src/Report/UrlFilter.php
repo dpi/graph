@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Drupal\reachability\Report;
 
+use Dpi\Graph\Bridge\Drupal as Bridge;
+
 /**
- * Filters the URLs of a report by host, provider, text the URL contains, and the status of the last fetch.
+ * Filters the URLs of a report by host, provider, text the URL contains, the status of the last fetch, and the revision
+ * state the site uses the URL in.
  *
  * @internal
  */
@@ -32,9 +35,14 @@ final readonly class UrlFilter {
   public const STATUS = 'status';
 
   /**
+   * The URL query key of the revision state.
+   */
+  public const REVISION = 'revision';
+
+  /**
    * The URL query keys of the filter.
    */
-  public const KEYS = [self::HOST, self::PROVIDER, self::SEARCH, self::STATUS];
+  public const KEYS = [self::HOST, self::PROVIDER, self::SEARCH, self::STATUS, self::REVISION];
 
   /**
    * The host, lower case, or NULL for every host.
@@ -58,12 +66,19 @@ final readonly class UrlFilter {
    */
   public FetchStatus|int|null $status;
 
+  /**
+   * The revision state the site uses the URL in, or NULL for every state recorded.
+   */
+  public ?Bridge\Revision\RevisionState $revision;
+
   public function __construct(
     ?string $host = NULL,
     ?string $search = NULL,
     ?string $status = NULL,
     ?string $provider = NULL,
+    ?string $revision = NULL,
   ) {
+    $this->revision = ($revision ?? '') |> \trim(...) |> Bridge\Revision\RevisionState::tryFrom(...);
     $host = \strtolower(\trim($host ?? ''));
     $provider = ($provider ?? '') |> \trim(...) |> \strtolower(...);
     $search = \trim($search ?? '');
@@ -87,6 +102,7 @@ final readonly class UrlFilter {
       search: \is_string($query[self::SEARCH] ?? NULL) ? $query[self::SEARCH] : NULL,
       status: \is_string($query[self::STATUS] ?? NULL) ? $query[self::STATUS] : NULL,
       provider: \is_string($query[self::PROVIDER] ?? NULL) ? $query[self::PROVIDER] : NULL,
+      revision: \is_string($query[self::REVISION] ?? NULL) ? $query[self::REVISION] : NULL,
     );
   }
 
@@ -101,6 +117,7 @@ final readonly class UrlFilter {
       self::PROVIDER => $this->provider,
       self::SEARCH => $this->search,
       self::STATUS => $this->status instanceof FetchStatus ? $this->status->value : ($this->status === NULL ? NULL : (string) $this->status),
+      self::REVISION => $this->revision?->value,
     ], static fn(?string $value): bool => $value !== NULL);
   }
 
@@ -108,7 +125,7 @@ final readonly class UrlFilter {
    * Checks whether the filter selects every URL.
    */
   public function isEmpty(): bool {
-    return $this->host === NULL && $this->provider === NULL && $this->search === NULL && $this->status === NULL;
+    return $this->host === NULL && $this->provider === NULL && $this->search === NULL && $this->status === NULL && $this->revision === NULL;
   }
 
 }

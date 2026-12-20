@@ -156,7 +156,7 @@ site() {
 
 browser() {
   # The graph_dev recipe has already set the admin theme and installed the modules.
-  playwright 03-text-formats 04-content-types 05-media-types 06-paragraph-types 07-node-fields 07-taxonomy 08-languages 09-moderation 09-layout-builder 09-block-layout 09-webforms
+  playwright 03-text-formats 04-content-types 05-media-types 06-paragraph-types 07-node-fields 07-taxonomy 08-languages 09-moderation 09-layout-builder 09-block-layout 09-webforms 09-reachability
   # Takes the snapshot for --content, which only runs in DDEV.
   if [ -z "${BUILD_ON_HOST:-}" ]; then
     rm -f .ddev/db_snapshots/configured-*

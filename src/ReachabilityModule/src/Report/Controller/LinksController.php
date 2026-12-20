@@ -32,6 +32,7 @@ final class LinksController extends ReportControllerBase {
       dateFormatter: $this->dateFormatter,
       now: \DateTimeImmutable::createFromTimestamp($this->time->getCurrentTime()),
       filtered: !$filter->isEmpty(),
+      revisions: $this->table->showsRevisions(self::REPORT, $filter),
     );
   }
 

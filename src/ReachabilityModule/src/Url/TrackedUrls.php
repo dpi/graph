@@ -14,8 +14,10 @@ use Drupal\reachability\Fetch\FetchKind;
  *
  * - Each row is a URL (TrackedUrl), keyed by the hash of the URL.
  * - The origins of each URL are rows of ORIGIN_TABLE, indexed by origin.
- * - `origins_hash` fingerprints the origins and uses of a URL, so a sync finds
- *   changed URLs without reading the origin rows.
+ * - `origins_hash` fingerprints the origins, uses and revision states of a
+ *   URL, so a sync finds changed URLs without reading the origin rows.
+ * - `revisions` has the revision states of a URL, and of each origin, as bits
+ *   (RevisionStates::bits()).
  * - A sync (UrlSync) records each URL it has seen in SEEN_TABLE.
  * - Writes are batched per CHUNK.
  *
@@ -46,12 +48,12 @@ final readonly class TrackedUrls {
   /**
    * The columns of a URL row that add() writes.
    */
-  private const COLUMNS = ['url_hash', 'url', 'host', 'provider', 'created', 'origins_hash', 'link', 'media'];
+  private const COLUMNS = ['url_hash', 'url', 'host', 'provider', 'created', 'origins_hash', 'link', 'media', 'revisions'];
 
   /**
    * The columns of an origin row.
    */
-  private const ORIGIN_COLUMNS = ['url_hash', 'origin', 'link', 'media'];
+  private const ORIGIN_COLUMNS = ['url_hash', 'origin', 'link', 'media', 'revisions'];
 
   public function __construct(
     private Connection $database,
@@ -94,24 +96,26 @@ final readonly class TrackedUrls {
     foreach (\array_chunk($hashes, self::CHUNK) as $chunk) {
       $origins = [];
       $originUses = [];
-      $rows = $this->database->select(self::ORIGIN_TABLE, 'o')->fields('o', ['url_hash', 'origin', 'link', 'media'])->condition('url_hash', $chunk, 'IN')->execute();
+      $originRevisions = [];
+      $rows = $this->database->select(self::ORIGIN_TABLE, 'o')->fields('o', ['url_hash', 'origin', 'link', 'media', 'revisions'])->condition('url_hash', $chunk, 'IN')->execute();
       foreach ($rows ?? [] as $row) {
         $hash = (string) $row->url_hash;
         $origin = (string) $row->origin;
         $origins[$hash][] = $origin;
+        $originRevisions[$hash][$origin] = (int) $row->revisions;
         $use = ($row->link ? TrackedUrl::LINK : 0) | ($row->media ? TrackedUrl::MEDIA : 0);
         if ($use === TrackedUrl::MEDIA || $use === (TrackedUrl::LINK | TrackedUrl::MEDIA)) {
           $originUses[$hash][$origin] = $use;
         }
       }
-      $rows = $this->database->select(self::TABLE, 'u')->fields('u', ['url', 'url_hash', 'host', 'provider', 'link', 'media'])->condition('url_hash', $chunk, 'IN')->execute();
+      $rows = $this->database->select(self::TABLE, 'u')->fields('u', ['url', 'url_hash', 'host', 'provider', 'link', 'media', 'revisions'])->condition('url_hash', $chunk, 'IN')->execute();
       foreach ($rows ?? [] as $row) {
         $url = TrackedUrl::fromRow((array) $row);
         $sorted = $originUses[$url->hash] ?? [];
         \ksort($sorted, \SORT_STRING);
         $urlOrigins = $origins[$url->hash] ?? [];
         \sort($urlOrigins, \SORT_STRING);
-        $urls[$url->hash] = $url->withOrigins($urlOrigins)->withUses($url->link, $url->media, $sorted);
+        $urls[$url->hash] = $url->withOrigins($urlOrigins)->withUses($url->link, $url->media, $sorted)->withRevisions($url->revisions, $originRevisions[$url->hash] ?? []);
       }
     }
 
@@ -154,9 +158,9 @@ final readonly class TrackedUrls {
     $origins = [];
     $added = 0;
     foreach ($urls as $url) {
-      $rows[] = [$url->hash, $url->url, $url->host, $url->provider, $created, TrackedUrl::fingerprint($url->origins, $url->link, $url->media, $url->originUses), (int) $url->link, (int) $url->media];
+      $rows[] = [$url->hash, $url->url, $url->host, $url->provider, $created, $url->fingerprintOf(), (int) $url->link, (int) $url->media, $url->revisions];
       foreach ($url->origins as $origin) {
-        $origins[] = self::originRow($url->hash, $origin, $url->originUse($origin));
+        $origins[] = self::originRow($url, $origin);
       }
       if (\count($rows) >= self::CHUNK) {
         $added += $this->insertUrls($rows);
@@ -205,19 +209,19 @@ final readonly class TrackedUrls {
       $this->database->delete(self::ORIGIN_TABLE)->condition('url_hash', $hashes, 'IN')->execute();
 
       // One update of the chunk: CASE gives each URL the URL's own values.
-      $cases = ['origins_hash' => 'CASE [url_hash]', 'link' => 'CASE [url_hash]', 'media' => 'CASE [url_hash]'];
-      $arguments = ['origins_hash' => [], 'link' => [], 'media' => []];
+      $cases = ['origins_hash' => 'CASE [url_hash]', 'link' => 'CASE [url_hash]', 'media' => 'CASE [url_hash]', 'revisions' => 'CASE [url_hash]'];
+      $arguments = ['origins_hash' => [], 'link' => [], 'media' => [], 'revisions' => []];
       $rows = [];
       foreach ($hashes as $index => $hash) {
         $url = $chunk[$hash];
-        $values = ['origins_hash' => TrackedUrl::fingerprint($url->origins, $url->link, $url->media, $url->originUses), 'link' => (int) $url->link, 'media' => (int) $url->media];
+        $values = ['origins_hash' => $url->fingerprintOf(), 'link' => (int) $url->link, 'media' => (int) $url->media, 'revisions' => $url->revisions];
         foreach ($values as $column => $value) {
           $cases[$column] .= \sprintf(' WHEN :%s_hash%d THEN :%s_value%d', $column, $index, $column, $index);
           $arguments[$column][':' . $column . '_hash' . $index] = $hash;
           $arguments[$column][':' . $column . '_value' . $index] = $value;
         }
         foreach ($url->origins as $origin) {
-          $rows[] = self::originRow($hash, $origin, $url->originUse($origin));
+          $rows[] = self::originRow($url, $origin);
         }
       }
       $update = $this->database->update(self::TABLE);
@@ -402,8 +406,10 @@ final readonly class TrackedUrls {
    * @return list<int|string>
    *   The row, in the order of ORIGIN_COLUMNS.
    */
-  private static function originRow(string $hash, string $origin, int $use): array {
-    return [$hash, $origin, (int) (($use & TrackedUrl::LINK) !== 0), (int) (($use & TrackedUrl::MEDIA) !== 0)];
+  private static function originRow(TrackedUrl $url, string $origin): array {
+    $use = $url->originUse($origin);
+
+    return [$url->hash, $origin, (int) (($use & TrackedUrl::LINK) !== 0), (int) (($use & TrackedUrl::MEDIA) !== 0), $url->originRevisions[$origin] ?? $url->revisions];
   }
 
 }

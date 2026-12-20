@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\reachability\Report;
 
+use Dpi\Graph\Bridge\Drupal as Bridge;
 use Drupal\Component\Utility\Html;
 use Drupal\Core\Datetime\DateFormatterInterface;
 use Drupal\Core\Htmx\Htmx;
@@ -18,6 +19,8 @@ use Drupal\graph\Ui\Pinto\GraphTabNodeLink;
 use Drupal\reachability\Report\Controller\UsedByController;
 use Drupal\reachability\Report\Pinto\UrlHistoryBlock;
 use Drupal\reachability\Routing\HistoryRoutes;
+use Drupal\reachability\Settings\ReachabilitySettings;
+use Drupal\reachability\Settings\RevisionLabels;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
@@ -58,7 +61,25 @@ final readonly class UrlReportTable {
     private PagerManagerInterface $pagerManager,
     private UrlReport $urls,
     private RequestStack $requestStack,
+    private ReachabilitySettings $settings,
   ) {
+  }
+
+  /**
+   * Gets the revision states a report can show: the recorded states that one or more URLs have.
+   */
+  public function revisionStates(ReachabilityReport $report): Bridge\Revision\RevisionStates {
+    return $this->settings->revisions()->intersect($this->urls->revisions($report));
+  }
+
+  /**
+   * Checks whether a report page has the Revisions column.
+   *
+   * The column is skipped when the filter selects a state, because every URL then has that state. The column is also
+   * skipped when the URLs can have only one state. An export always has the states.
+   */
+  public function showsRevisions(ReachabilityReport $report, UrlFilter $filter): bool {
+    return $filter->revision === NULL && ($this->revisionStates($report) |> \count(...)) > 1;
   }
 
   /**
@@ -70,11 +91,12 @@ final readonly class UrlReportTable {
    *
    * @phpstan-return list<array{data: \Drupal\Core\StringTranslation\TranslatableMarkup|array<string, mixed>, field?: string, sort?: string}>
    */
-  public static function header(ReachabilityReport $report): array {
+  public static function header(ReachabilityReport $report, bool $revisions = TRUE): array {
     return [
       ['data' => new TranslatableMarkup('Status'), 'field' => 'status'],
       ['data' => new TranslatableMarkup('URL'), 'field' => 'url', 'sort' => TableSort::ASC],
       ...($report === ReachabilityReport::Media ? [['data' => $report->originsLabel()], ['data' => new TranslatableMarkup('Provider'), 'field' => 'provider']] : []),
+      ...($revisions ? [['data' => new TranslatableMarkup('Revisions')]] : []),
       ['data' => new TranslatableMarkup('Last fetched'), 'field' => 'fetched'],
       ['data' => $report->countLabel()],
     ];
@@ -235,7 +257,7 @@ final readonly class UrlReportTable {
    *
    * @phpstan-return array{data: list<array<string, mixed>>, class: list<string>, no_striping: true}
    */
-  public static function panels(ReachabilityReport $report, UrlEntry $entry): array {
+  public static function panels(ReachabilityReport $report, UrlEntry $entry, bool $revisions = TRUE): array {
     return [
       'data' => [
         [
@@ -243,7 +265,7 @@ final readonly class UrlReportTable {
             'history' => self::historyPanel($report, $entry),
             'used_by' => self::usedByPanel($report, $entry),
           ],
-          'colspan' => \count(self::header($report)),
+          'colspan' => self::header($report, $revisions) |> \count(...),
           'class' => ['reachability-panel-cell'],
         ],
       ],
@@ -368,6 +390,55 @@ final readonly class UrlReportTable {
       '#tag' => 'span',
       '#value' => Html::escape((string) FetchStatus::text($status)),
       '#attributes' => ['class' => ['reachability-status', 'reachability-status--' . FetchStatus::of($status)->tone()]],
+    ];
+  }
+
+  /**
+   * Builds the cell with the revision states in which the site uses a URL.
+   *
+   * Each state is a badge, such as Past and Current. Two or more badges overlap and show only the initial of the
+   * label. Hover or focus spreads the badges to show the full labels.
+   *
+   * The cell is empty for a URL whose states were not read.
+   *
+   * @phpstan-return array{data: array<string, mixed>}
+   */
+  public static function revisions(?Bridge\Revision\RevisionStates $revisions): array {
+    $badges = [];
+    foreach ($revisions ?? [] as $state) {
+      $label = (string) RevisionLabels::label($state);
+      $badges[$state->value] = [
+        '#type' => 'html_tag',
+        '#tag' => 'span',
+        '#value' => Html::escape($label),
+        '#attributes' => [
+          'class' => ['reachability-revision', 'reachability-revision--' . $state->value],
+          'title' => (string) RevisionLabels::description($state),
+          // A badge in a stack shows the initial of the label.
+          'data-initial' => \mb_substr($label, 0, 1),
+        ],
+      ];
+    }
+
+    if (\count($badges) < 2) {
+      return ['data' => ['#type' => 'container', '#attributes' => ['class' => ['reachability-revisions-cell']]] + $badges];
+    }
+
+    // Two or three states make a stack of overlapping badges that show initials. Hover or focus spreads the badges to
+    // full labels, over the neighbouring cells. So the column stays narrow and on one line.
+    $labels = \array_map(static fn(Bridge\Revision\RevisionState $state): string => (string) RevisionLabels::label($state), [...$revisions ?? []]);
+
+    return [
+      'data' => [
+        '#type' => 'container',
+        '#attributes' => [
+          'class' => ['reachability-revisions-cell', 'reachability-revisions-cell--stack'],
+          'style' => '--reachability-revisions: ' . \count($badges),
+          'tabindex' => '0',
+          'title' => \implode(', ', $labels),
+        ],
+        'badges' => ['#type' => 'container', '#attributes' => ['class' => ['reachability-revisions-cell__badges']]] + $badges,
+      ],
     ];
   }
 

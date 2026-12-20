@@ -55,6 +55,19 @@ reachability.settings:
             - 'off'
             - text
             - icon
+    revisions:
+      type: sequence
+      label: "The revision states a URL is recorded in: a URL the site uses only in other states is not tracked. The default revision is always recorded"
+      sequence:
+        type: string
+        label: 'A revision state'
+        constraints:
+          # \Dpi\Graph\Bridge\Drupal\Revision\RevisionState
+          Choice:
+            choices:
+              - past
+              - default
+              - latest
     reports:
       type: mapping
       label: "Whether each report is enabled, by the report's key (ReachabilityReport): true for enabled, false for disabled, null for the module's default (enabled). A disabled report has no page, menu link or export. Built into the container"

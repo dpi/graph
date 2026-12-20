@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\reachability\Form;
 
+use Dpi\Graph\Bridge\Drupal as Bridge;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\TypedConfigManagerInterface;
 use Drupal\Core\Datetime\DateFormatterInterface;
@@ -12,7 +13,9 @@ use Drupal\Core\Form\ConfigTarget;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\graph\Entity\Graph;
 use Drupal\reachability\Report\ReachabilityReport;
+use Drupal\reachability\Settings\ReachabilitySettings;
 use Drupal\reachability\Settings\ReachabilityTabStatus;
+use Drupal\reachability\Settings\RevisionLabels;
 
 /**
  * The reachability settings.
@@ -35,6 +38,7 @@ final class ReachabilitySettingsForm extends ConfigFormBase {
     ConfigFactoryInterface $configFactory,
     TypedConfigManagerInterface $typedConfigManager,
     protected readonly DateFormatterInterface $dateFormatter,
+    protected readonly ReachabilitySettings $settings,
   ) {
     parent::__construct($configFactory, $typedConfigManager);
   }
@@ -71,6 +75,32 @@ final class ReachabilitySettingsForm extends ConfigFormBase {
         toConfig: static fn(string $id): ?string => $id === '' ? NULL : $id,
       ),
     ];
+
+    $form['revisions'] = [
+      '#type' => 'checkboxes',
+      '#title' => $this->t('Revisions'),
+      '#description' => $this->t('The revisions whose URLs are recorded, and fetched. A URL the site uses only in other revisions is not tracked. The checked graph records the revisions set for that graph on the Graph entities page. The next sync applies a change.'),
+      '#options' => [],
+      '#attributes' => ['class' => ['reachability-revisions']],
+      '#wrapper_attributes' => ['class' => ['reachability-revisions']],
+      '#attached' => ['library' => ['reachability/settings']],
+      '#config_target' => new ConfigTarget(
+        'reachability.settings',
+        'revisions',
+        fromConfig: fn(mixed $values): array => $this->settings->revisions()->values(),
+        toConfig: static fn(array $checked): array => (\array_filter($checked) |> Bridge\Revision\RevisionStates::fromValues(...))
+          ->with(Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Default))
+          ->values(),
+      ),
+    ];
+    foreach (Bridge\Revision\RevisionState::cases() as $state) {
+      $form['revisions']['#options'][$state->value] = RevisionLabels::label($state);
+      $form['revisions'][$state->value] = [
+        '#description' => RevisionLabels::description($state),
+        // The default revision is always recorded.
+        '#disabled' => $state === Bridge\Revision\RevisionState::Default,
+      ];
+    }
 
     $form['sync-interval'] = [
       '#type' => 'select',
