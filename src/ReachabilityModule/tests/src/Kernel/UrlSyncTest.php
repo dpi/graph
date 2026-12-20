@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\reachability\Kernel;
 
+use Dpi\Graph\Bridge\Drupal as Bridge;
 use Dpi\Graph\GraphStoreInterface;
 use Dpi\Graph\Id\NodeId;
 use Dpi\Graph\Props\EdgeProps;
@@ -244,6 +245,62 @@ final class UrlSyncTest extends KernelTestBase {
     self::assertSame([1, 0, 2], [$result->removed, $result->changed, $result->unchanged]);
     self::assertSame(['https://example.com/foo' => ['drupal:node:2', 'drupal:node:3']], $this->origins());
     $this->assertFingerprints();
+  }
+
+  /**
+   * Tests that a sync saves the revision states of each URL and origin, limited to the states in the settings.
+   *
+   * Latest counts as a state only for a forward revision. An edge that is `default` and `latest` without `forward` is
+   * in one revision, the default revision. A remote media URL gets the states of the content that uses the media item.
+   */
+  public function testRevisions(): void {
+    $current = ['default' => TRUE, 'latest' => TRUE];
+    $draft = ['default' => FALSE, 'latest' => TRUE, 'forward' => TRUE];
+    $both = ['default' => TRUE, 'latest' => TRUE, 'forward' => TRUE];
+    $past = ['past' => TRUE, 'default' => FALSE, 'latest' => FALSE];
+    $this->addRevisionRemote('https://example.com/current', 'drupal:node:1', $current);
+    $this->addRevisionRemote('https://example.com/draft', 'drupal:node:2', $draft);
+    $this->addRevisionRemote('https://example.com/both', 'drupal:node:1', $both);
+    $this->addRevisionRemote('https://example.com/past', 'drupal:node:3', $past);
+    // A video of a media item that only a draft of node 4 uses. The edge from the media item to the URL has the states
+    // of the media item, not of node 4.
+    $this->addRevisionRemote('https://youtu.be/dQw4w9WgXcQ', 'drupal:media:5', $current, 'remote-media');
+    $this->store->upsertNode(NodeId::of('drupal:node:4'), NodeProps::of(['type' => 'test']));
+    $this->store->connect(NodeId::of('drupal:node:4'), NodeId::of('drupal:media:5'), EdgeProps::of(['relation' => 'reference'] + $draft));
+
+    // By default, current and latest are recorded, so the URL that only a past revision links to is not tracked.
+    self::assertSame(4, $this->sync()->added);
+    self::assertSame([
+      'https://example.com/both' => ['default', 'latest'],
+      'https://example.com/current' => ['default'],
+      'https://example.com/draft' => ['latest'],
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ' => ['latest'],
+    ], $this->revisions());
+    $this->assertFingerprints();
+
+    // Recording past tracks the URL of the past revision.
+    $this->config('reachability.settings')->set('revisions', ['past', 'default', 'latest'])->save();
+    $result = $this->sync();
+    self::assertSame([1, 0], [$result->added, $result->changed]);
+    self::assertSame(['past'], $this->revisions()['https://example.com/past']);
+
+    // After the draft is published, the URL is in the default revision, which is also the latest revision.
+    $this->store->disconnect(NodeId::of('drupal:node:2'), NodeId::of($this->remoteId('https://example.com/draft')));
+    $this->store->connect(NodeId::of('drupal:node:2'), NodeId::of($this->remoteId('https://example.com/draft')), EdgeProps::of(['relation' => 'link'] + $current));
+    $this->store->disconnect(NodeId::of('drupal:node:4'), NodeId::of('drupal:media:5'));
+    $this->store->connect(NodeId::of('drupal:node:4'), NodeId::of('drupal:media:5'), EdgeProps::of(['relation' => 'reference'] + $current));
+    $result = $this->sync();
+    self::assertSame([0, 2], [$result->added, $result->changed]);
+    self::assertSame(['default'], $this->revisions()['https://example.com/draft']);
+    self::assertSame(['default'], $this->revisions()['https://www.youtube.com/watch?v=dQw4w9WgXcQ']);
+    $this->assertFingerprints();
+
+    // When latest is not recorded, the URL that is only in a draft is removed.
+    $this->config('reachability.settings')->set('revisions', ['default'])->save();
+    $result = $this->sync();
+    self::assertSame(1, $result->removed);
+    self::assertArrayNotHasKey('https://example.com/past', $this->revisions());
+    self::assertSame(['default'], $this->revisions()['https://example.com/both']);
   }
 
   /**
@@ -587,6 +644,54 @@ final class UrlSyncTest extends KernelTestBase {
   }
 
   /**
+   * Adds a remote node of a link, with an edge from the origin that has the revision states in $states.
+   *
+   * @param string $link
+   *   The link, as written.
+   * @param string $origin
+   *   The origin of the node, such as the entity that links to the URL.
+   * @param array<string, bool> $states
+   *   The `past`, `default`, `latest` and `forward` props of the edge.
+   * @param string $relation
+   *   The relation of the edge.
+   */
+  private function addRevisionRemote(string $link, string $origin, array $states, string $relation = 'link'): RemoteNode {
+    $resource = (new RemoteUrls())->resource($link);
+    self::assertNotNull($resource);
+    $node = RemoteNode::of($resource);
+    $this->store->upsertNode($node->id(), NodeProps::of([...$node->props()->toArray(), Origins::PROP => [$origin]]));
+    $this->store->upsertNode(NodeId::of($origin), NodeProps::of(['type' => 'test']));
+    $this->store->connect(NodeId::of($origin), $node->id(), EdgeProps::of(['relation' => $relation] + $states));
+
+    return $node;
+  }
+
+  /**
+   * Gets the id of the remote node of a link.
+   */
+  private function remoteId(string $link): string {
+    $resource = (new RemoteUrls())->resource($link);
+    self::assertNotNull($resource);
+
+    return RemoteNode::of($resource)->id()->value;
+  }
+
+  /**
+   * Gets the revision states of each URL.
+   *
+   * @return array<string, list<string>>
+   *   The states of each URL, keyed by URL, in URL order.
+   */
+  private function revisions(): array {
+    $revisions = [];
+    foreach ($this->service(Connection::class)->select(TrackedUrls::TABLE, 'u')->fields('u', ['url', 'revisions'])->orderBy('url')->execute() ?? [] as $row) {
+      $revisions[(string) $row->url] = Bridge\Revision\RevisionStates::fromBits((int) $row->revisions)->values();
+    }
+
+    return $revisions;
+  }
+
+  /**
    * Links to a remote node from each origin, or from another node when there is no origin.
    *
    * A URL with no edge that links to the URL or embeds the URL has no use, and the sync skips the URL.
@@ -627,9 +732,27 @@ final class UrlSyncTest extends KernelTestBase {
    */
   private function assertFingerprints(): void {
     $origins = $this->origins();
-    foreach ($this->service(Connection::class)->select(TrackedUrls::TABLE, 'u')->fields('u', ['url', 'origins_hash', 'link', 'media'])->execute() ?? [] as $row) {
+    $revisions = [];
+    $uses = [];
+    foreach ($this->service(Connection::class)->select(TrackedUrls::ORIGIN_TABLE, 'o')->fields('o', ['url_hash', 'origin', 'link', 'media', 'revisions'])->execute() ?? [] as $row) {
+      $revisions[(string) $row->url_hash][(string) $row->origin] = (int) $row->revisions;
+      // A link origin is not listed (TrackedUrl::$originUses).
+      $use = match (TRUE) {
+        (bool) $row->link && (bool) $row->media => TrackedUrl::LINK | TrackedUrl::MEDIA,
+        (bool) $row->media => TrackedUrl::MEDIA,
+        default => TrackedUrl::LINK,
+      };
+      if ($use !== TrackedUrl::LINK) {
+        $uses[(string) $row->url_hash][(string) $row->origin] = $use;
+      }
+    }
+    foreach ($this->service(Connection::class)->select(TrackedUrls::TABLE, 'u')->fields('u', ['url', 'url_hash', 'origins_hash', 'link', 'media', 'revisions'])->execute() ?? [] as $row) {
       $row = (array) $row;
-      self::assertSame(TrackedUrl::fingerprint($origins[(string) $row['url']] ?? [], (bool) $row['link'], (bool) $row['media']), $row['origins_hash'], (string) $row['url']);
+      $originRevisions = $revisions[(string) $row['url_hash']] ?? [];
+      \ksort($originRevisions, \SORT_STRING);
+      $originUses = $uses[(string) $row['url_hash']] ?? [];
+      \ksort($originUses, \SORT_STRING);
+      self::assertSame(TrackedUrl::fingerprint($origins[(string) $row['url']] ?? [], (bool) $row['link'], (bool) $row['media'], $originUses, (int) $row['revisions'], $originRevisions), $row['origins_hash'], (string) $row['url']);
     }
   }
 

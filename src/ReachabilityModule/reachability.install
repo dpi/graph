@@ -70,6 +70,12 @@ function reachability_schema(): array {
           'not null' => TRUE,
           'default' => 0,
         ],
+        'revisions' => [
+          'type' => 'int',
+          'size' => 'tiny',
+          'not null' => TRUE,
+          'default' => 0,
+        ],
       ],
       'primary key' => ['id'],
       'unique keys' => [
@@ -212,6 +218,12 @@ function reachability_schema(): array {
           'default' => 0,
         ],
         'media' => [
+          'type' => 'int',
+          'size' => 'tiny',
+          'not null' => TRUE,
+          'default' => 0,
+        ],
+        'revisions' => [
           'type' => 'int',
           'size' => 'tiny',
           'not null' => TRUE,

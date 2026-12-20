@@ -353,12 +353,12 @@ final class ReportsTest extends KernelTestBase {
 
     // The export has every URL that matches, with a row per URL.
     $table = $report->export(Reports\ReachabilityReport::Media, new Reports\UrlFilter(host: 'www.youtube.com'));
-    self::assertSame(['URL', 'Status', 'Host', 'Provider', 'Last fetched', 'Media item'], $table->header());
+    self::assertSame(['URL', 'Status', 'Host', 'Provider', 'Last fetched', 'Revisions', 'Media item'], $table->header());
     $rows = \iterator_to_array($table->rows(), FALSE);
     self::assertCount(1, $rows);
-    self::assertSame([self::VIDEO, 404, 'www.youtube.com', 'youtube', \date(\DATE_ATOM, 1767225600), 'Keynote'], \array_slice($rows[0], 0, 6));
+    self::assertSame([self::VIDEO, 404, 'www.youtube.com', 'youtube', \date(\DATE_ATOM, 1767225600), 'Current', 'Keynote'], \array_slice($rows[0], 0, 7));
     self::assertSame('No response', \iterator_to_array($report->export(Reports\ReachabilityReport::Media, new Reports\UrlFilter(host: 'vimeo.com'))->rows(), FALSE)[0][1]);
-    self::assertSame('Linked from', $report->export(Reports\ReachabilityReport::Links, new Reports\UrlFilter())->header()[5]);
+    self::assertSame('Linked from', $report->export(Reports\ReachabilityReport::Links, new Reports\UrlFilter())->header()[6]);
 
     // The XLSX export fills the status cell with the colour of the status. CSV writes the status only.
     $file = tempnam(\sys_get_temp_dir(), 'xlsx');
@@ -437,8 +437,97 @@ final class ReportsTest extends KernelTestBase {
     ob_start();
     $export->sendContent();
     $csv = ob_get_clean();
-    self::assertStringContainsString(self::VIDEO . ",\"Not fetched\",www.youtube.com,youtube,,Keynote\n", $csv);
+    self::assertStringContainsString(self::VIDEO . ",\"Not fetched\",www.youtube.com,youtube,,Current,Keynote\n", $csv);
     self::assertStringNotContainsString(self::PAGE, $csv);
+  }
+
+  /**
+   * Tests that a report shows the revision states of a URL for the use of that report.
+   *
+   * Only a draft links to a video, and a current media item is the same video. The video is future in the Links report
+   * and current in the Media report. A URL without origins has the states saved on the URL.
+   */
+  public function testRevisionsOfUse(): void {
+    $page = $this->page('Recordings', [self::VIDEO, self::PAGE]);
+    $video = $this->video('Keynote', self::VIDEO);
+    $this->sync();
+    $database = $this->container->get('database');
+    self::assertInstanceOf(Connection::class, $database);
+    $hash = TrackedUrl::hash(self::VIDEO);
+    $database->update(TrackedUrls::TABLE)->fields(['revisions' => 6])->condition('url_hash', $hash)->execute();
+    $database->update(TrackedUrls::ORIGIN_TABLE)->fields(['revisions' => 4])->condition('url_hash', $hash)->condition('origin', 'drupal:entity:node:' . $page->id())->execute();
+    $database->update(TrackedUrls::ORIGIN_TABLE)->fields(['revisions' => 2])->condition('url_hash', $hash)->condition('origin', 'drupal:entity:media:' . $video->id())->execute();
+
+    $report = $this->container->get(Reports\UrlReport::class);
+    self::assertInstanceOf(Reports\UrlReport::class, $report);
+    $urls = static fn(Reports\ReachabilityReport $of, ?string $revision): array => \array_map(
+      static fn(Reports\UrlEntry $entry): string => $entry->url . ' ' . \implode('+', $entry->revisions?->values() ?? []),
+      $report->entries($of, new Reports\UrlFilter(revision: $revision))->entries,
+    );
+    self::assertSame([self::PAGE . ' default', self::VIDEO . ' latest'], $urls(Reports\ReachabilityReport::Links, NULL));
+    self::assertSame([self::VIDEO . ' default'], $urls(Reports\ReachabilityReport::Media, NULL));
+    self::assertSame([self::PAGE . ' default'], $urls(Reports\ReachabilityReport::Links, 'default'));
+    self::assertSame([self::VIDEO . ' latest'], $urls(Reports\ReachabilityReport::Links, 'latest'));
+    self::assertSame([], $urls(Reports\ReachabilityReport::Media, 'latest'));
+    self::assertSame(['default', 'latest'], $report->revisions(Reports\ReachabilityReport::Links)->values());
+    self::assertSame(['default'], $report->revisions(Reports\ReachabilityReport::Media)->values());
+
+    // Without origins, the report shows the states saved on the URL.
+    $database->delete(TrackedUrls::ORIGIN_TABLE)->condition('url_hash', $hash)->execute();
+    self::assertSame([self::VIDEO . ' default+latest'], $urls(Reports\ReachabilityReport::Media, 'latest'));
+    self::assertSame(['default', 'latest'], $report->revisions(Reports\ReachabilityReport::Media)->values());
+  }
+
+  /**
+   * Tests the Revisions column and filter of a report.
+   *
+   * The column and the filter are skipped when the URLs can have only one state, and Current counts as a state. The
+   * column is also skipped when the filter selects a state. Two or three states show as a stack of badges. Latest is
+   * labelled Future.
+   */
+  public function testRevisions(): void {
+    $other = 'https://elsewhere.example/';
+    $this->page('Talks', [self::PAGE, $other]);
+    $this->sync();
+    $this->setUpCurrentUser([], ['access reachability links report']);
+
+    // Every URL is current only: no column, no filter.
+    $content = (string) $this->request('/admin/reports/reachability/links')->getContent();
+    self::assertStringNotContainsString('>Revisions<', $content);
+    self::assertStringNotContainsString('name="revision"', $content);
+
+    // The page is in every state. The other URL is only in a draft.
+    $database = $this->container->get('database');
+    self::assertInstanceOf(Connection::class, $database);
+    foreach ([TrackedUrls::TABLE, TrackedUrls::ORIGIN_TABLE] as $table) {
+      $database->update($table)->fields(['revisions' => 7])->condition('url_hash', TrackedUrl::hash(self::PAGE))->execute();
+      $database->update($table)->fields(['revisions' => 4])->condition('url_hash', TrackedUrl::hash($other))->execute();
+    }
+    $this->config('reachability.settings')->set('revisions', ['past', 'default', 'latest'])->save();
+    $content = (string) $this->request('/admin/reports/reachability/links')->getContent();
+    self::assertStringContainsString('>Revisions<', $content);
+    self::assertSame(1, \substr_count($content, 'reachability-revisions-cell--stack'));
+    self::assertStringContainsString('data-initial="F"', $content);
+    self::assertStringContainsString('title="Past, Current, Future"', $content);
+    foreach (['past' => 'Past', 'default' => 'Current', 'latest' => 'Future'] as $value => $label) {
+      self::assertStringContainsString('<option value="' . $value . '">' . $label . '</option>', $content);
+    }
+
+    // With a state selected, the table lists the URLs in that state, without the column.
+    $past = (string) $this->request('/admin/reports/reachability/links?revision=past')->getContent();
+    self::assertStringContainsString(self::PAGE, $past);
+    self::assertStringNotContainsString($other, $past);
+    self::assertStringNotContainsString('>Revisions<', $past);
+    self::assertStringNotContainsString('reachability-revision ', $past);
+    $future = (string) $this->request('/admin/reports/reachability/links?revision=latest')->getContent();
+    self::assertStringContainsString(self::PAGE, $future);
+    self::assertStringContainsString($other, $future);
+
+    // Only current is recorded, which is one state, so there is no column and no filter.
+    $this->config('reachability.settings')->set('revisions', ['default'])->save();
+    $content = (string) $this->request('/admin/reports/reachability/links')->getContent();
+    self::assertStringNotContainsString('>Revisions<', $content);
+    self::assertStringNotContainsString('name="revision"', $content);
   }
 
   /**

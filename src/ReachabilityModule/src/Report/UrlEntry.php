@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\reachability\Report;
 
+use Dpi\Graph\Bridge\Drupal as Bridge;
 use Drupal\Core\Url;
 
 /**
@@ -33,6 +34,8 @@ final readonly class UrlEntry {
    *   fetched.
    * @param string|null $hash
    *   The hash of the URL, the key of the URL table, or NULL when not read.
+   * @param \Dpi\Graph\Bridge\Drupal\Revision\RevisionStates|null $revisions
+   *   The revision states the site uses the URL in, or NULL when not read.
    */
   public function __construct(
     public string $url,
@@ -44,7 +47,15 @@ final readonly class UrlEntry {
     public ?int $fetched = NULL,
     public ?int $status = NULL,
     public ?string $hash = NULL,
+    public ?Bridge\Revision\RevisionStates $revisions = NULL,
   ) {
+  }
+
+  /**
+   * Gets the entry with other revision states.
+   */
+  public function withRevisions(Bridge\Revision\RevisionStates $revisions): self {
+    return clone($this, ['revisions' => $revisions]);
   }
 
   /**

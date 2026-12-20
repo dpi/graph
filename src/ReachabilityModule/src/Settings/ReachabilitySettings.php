@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\reachability\Settings;
 
+use Dpi\Graph\Bridge\Drupal as Bridge;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
 
@@ -119,6 +120,19 @@ final readonly class ReachabilitySettings {
    */
   public function fetchMaxAge(): int {
     return $this->number('fetch-max-age', self::DEFAULT_FETCH_MAX_AGE);
+  }
+
+  /**
+   * Gets the revision states in which URLs are recorded.
+   *
+   * The default revision is always recorded. When the setting is missing, the default and latest revisions are
+   * recorded.
+   */
+  public function revisions(): Bridge\Revision\RevisionStates {
+    $values = $this->config()->get('revisions');
+    $states = \is_array($values) ? Bridge\Revision\RevisionStates::fromValues($values) : Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Latest);
+
+    return $states->with(Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Default));
   }
 
   /**
