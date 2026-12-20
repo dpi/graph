@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6a035d60e87f846659e0a45d2791a027",
+    "content-hash": "32800f5f57b87535d5a9abb2ef483497",
     "packages": [
         {
             "name": "asm89/stack-cors",
@@ -12518,41 +12518,43 @@
         },
         {
             "name": "drupal/entity_editor_tabs",
-            "version": "2.1.0",
+            "version": "2.2.0",
             "source": {
                 "type": "git",
                 "url": "https://git.drupalcode.org/project/entity_editor_tabs.git",
-                "reference": "2.1.0"
+                "reference": "2.2.0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://ftp.drupal.org/files/projects/entity_editor_tabs-2.1.0.zip",
-                "reference": "2.1.0",
-                "shasum": "bf3cc6b32ccb753a6d0a74556214b4885764da55"
+                "url": "https://ftp.drupal.org/files/projects/entity_editor_tabs-2.2.0.zip",
+                "reference": "2.2.0",
+                "shasum": "cac5bbab6a1d552d8774e5a4ca49cb1fb97671b2"
             },
             "require": {
-                "drupal/core": "^10.5 || ^11.2",
-                "drupal/entity_route_context": "^4.1.0",
-                "php": ">=8.2"
+                "drupal/core": "^11.4 || ^12",
+                "drupal/entity_route_context": "^4.2",
+                "php": ">=8.3",
+                "symfony/polyfill-php84": "^1.32"
             },
             "conflict": {
                 "drupal/coder": "<8.3.26"
             },
             "require-dev": {
-                "drupal/core-composer-scaffold": "^10.2 || ^11.2",
-                "drupal/core-dev": "^10.2 || ^11.2",
-                "drupal/layout_builder_operation_link": "^2",
-                "phpstan/phpstan": "^1.11 || ^2",
-                "phpstan/phpstan-deprecation-rules": "*",
-                "phpstan/phpstan-mockery": "^1.1 || ^2",
-                "phpstan/phpstan-strict-rules": "^1@stable || ^2@stable",
+                "composer/installers": "^2",
+                "drupal/core-dev": "^11.4 || ^12",
+                "drupal/layout_builder_operation_link": "^3",
+                "phpstan/extension-installer": "^1.3",
+                "phpstan/phpstan": "^2",
+                "phpstan/phpstan-deprecation-rules": "^2",
+                "phpstan/phpstan-phpunit": "^2",
+                "phpstan/phpstan-strict-rules": "^2",
                 "previousnext/coding-standard": "^1"
             },
             "type": "drupal-module",
             "extra": {
                 "drupal": {
-                    "version": "2.1.0",
-                    "datestamp": "1764835703",
+                    "version": "2.2.0",
+                    "datestamp": "1797780029",
                     "security-coverage": {
                         "status": "covered",
                         "message": "Covered by Drupal's security advisory policy"
@@ -12574,7 +12576,7 @@
                 }
             ],
             "description": "Improves entity tabs if content moderation or layout builder is enabled.",
-            "homepage": "https://www.drupal.org/project/entity_editor_tabs",
+            "homepage": "https://classic.drupal.org/project/entity_editor_tabs",
             "keywords": [
                 "Actively maintained",
                 "Content editing experience"
@@ -12582,7 +12584,7 @@
             "support": {
                 "source": "https://git.drupalcode.org/project/entity_editor_tabs"
             },
-            "published-time": "2025-12-04T08:08:19+00:00"
+            "published-time": "2026-12-20T15:20:09+00:00"
         },
         {
             "name": "drupal/entity_embed",
@@ -12731,32 +12733,37 @@
         },
         {
             "name": "drupal/entity_route_context",
-            "version": "4.2.0",
+            "version": "4.3.0",
             "source": {
                 "type": "git",
                 "url": "https://git.drupalcode.org/project/entity_route_context.git",
-                "reference": "4.2.0"
+                "reference": "4.3.0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://ftp.drupal.org/files/projects/entity_route_context-4.2.0.zip",
-                "reference": "4.2.0",
-                "shasum": "22330a9c1000a4070f561eef2ae4caa02d06766a"
+                "url": "https://ftp.drupal.org/files/projects/entity_route_context-4.3.0.zip",
+                "reference": "4.3.0",
+                "shasum": "3dcce9ceab3a8946c4078c0d9b1497ba073d1331"
             },
             "require": {
-                "drupal/core": ">=11.1",
+                "drupal/core": "^11.4 || ^12",
                 "php": ">=8.3"
             },
             "require-dev": {
-                "phpstan/phpstan-mockery": "^1.1 || ^2",
-                "phpstan/phpstan-strict-rules": "^1.3 || ^2",
+                "composer/installers": "^2",
+                "drupal/core-dev": "^11.4 || ^12",
+                "phpstan/extension-installer": "^1.3",
+                "phpstan/phpstan": "^2",
+                "phpstan/phpstan-deprecation-rules": "^2",
+                "phpstan/phpstan-phpunit": "^2",
+                "phpstan/phpstan-strict-rules": "^2",
                 "previousnext/coding-standard": "^1"
             },
             "type": "drupal-module",
             "extra": {
                 "drupal": {
-                    "version": "4.2.0",
-                    "datestamp": "1753354987",
+                    "version": "4.3.0",
+                    "datestamp": "1797780582",
                     "security-coverage": {
                         "status": "covered",
                         "message": "Covered by Drupal's security advisory policy"
@@ -12783,7 +12790,7 @@
                 "source": "https://git.drupalcode.org/project/entity_route_context",
                 "issues": "https://www.drupal.org/project/issues/entity_route_context"
             },
-            "published-time": "2025-07-24T11:03:00+00:00"
+            "published-time": "2026-12-20T15:29:22+00:00"
         },
         {
             "name": "drupal/flysystem",

@@ -156,7 +156,7 @@
         "drupal/core-dev": "^11.5",
         "drupal/dynamic_entity_reference": "^5.0@RC",
         "drupal/entity_clone": "^2.1@beta",
-        "drupal/entity_editor_tabs": "^2.1",
+        "drupal/entity_editor_tabs": "^2.2",
         "drupal/entity_embed": "^1.7",
         "drupal/flysystem": "3.0.0-beta3",
         "drupal/gin_everywhere": "^2.0",
