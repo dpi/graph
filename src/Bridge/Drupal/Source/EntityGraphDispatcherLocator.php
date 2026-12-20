@@ -47,16 +47,26 @@ final class EntityGraphDispatcherLocator
     private EventDispatcherInterface $current;
 
     /**
+     * The key() of the namespace that in() is running work for.
+     *
+     * Null when in() is not running.
+     */
+    private ?string $currentKey = null;
+
+    /**
      * @param EventDispatcherInterface $default
      *   the site dispatcher, for a namespace without a separate dispatcher, and
      *   for what is collected once for the site
      * @param ContainerInterface $dispatchers
      *   the dispatchers of the namespaces that have a separate dispatcher, by
      *   key()
+     * @param EntitySettingsByNamespace $entitySettings
+     *   the entity settings of each namespace, by key()
      */
     public function __construct(
         private readonly EventDispatcherInterface $default,
         private readonly ContainerInterface $dispatchers,
+        private readonly EntitySettingsByNamespace $entitySettings,
     ) {
         $this->current = $default;
     }
@@ -82,13 +92,38 @@ final class EntityGraphDispatcherLocator
      */
     public function in(string $connection, ?string $namespace, \Closure $work): mixed
     {
-        $previous = $this->current;
+        [$previous, $previousKey] = [$this->current, $this->currentKey];
         $this->current = $this->get($connection, $namespace);
+        $this->currentKey = self::key($connection, $namespace);
         try {
             return $work();
         } finally {
-            $this->current = $previous;
+            [$this->current, $this->currentKey] = [$previous, $previousKey];
         }
+    }
+
+    /**
+     * Gets the entity settings of the namespace that in() is running work for.
+     *
+     * Gets the default settings when in() is not running, or when the namespace
+     * has no settings.
+     */
+    public function currentEntitySettings(): EntitySettings
+    {
+        return null === $this->currentKey ? EntitySettings::of() : $this->entitySettings->get($this->currentKey);
+    }
+
+    /**
+     * Gets the entity settings of a namespace of a connection.
+     *
+     * Gets the default settings when the namespace has no settings.
+     *
+     * @param string|null $namespace
+     *   null for the default namespace of the connection
+     */
+    public function entitySettings(string $connection, ?string $namespace): EntitySettings
+    {
+        return $this->entitySettings->get(self::key($connection, $namespace));
     }
 
     /**

@@ -42,6 +42,24 @@ final class ReferenceEdgePropsTest extends TestCase
     }
 
     /**
+     * The `past` prop is written only when a past revision contains the reference, and is kept when edges are merged.
+     */
+    public function testPast(): void
+    {
+        $props = Bridge\Source\Edge\References::edge(Bridge\Source\Edge\Relation::REFERENCE, 'field_tags', 'en', default: false, latest: false, past: true);
+        self::assertTrue($props->past);
+        self::assertTrue($props->toArray()['past'] ?? null);
+        self::assertSame(['reference:field_tags:en:past'], $props->references);
+        self::assertArrayNotHasKey('past', Bridge\Source\Edge\References::edge(Bridge\Source\Edge\Relation::REFERENCE, 'field_tags', 'en')->toArray());
+        self::assertSame('reference:field_tags:en:none', Bridge\Source\Edge\References::of(Bridge\Source\Edge\Relation::REFERENCE, 'field_tags', 'en', false, false));
+
+        self::assertSame(
+            ['reference:field_tags:en:past+default', 'reference:field_tags:fr:latest'],
+            Bridge\Source\Edge\References::merge(['reference:field_tags:en:past', 'reference:field_tags:fr:latest'], ['reference:field_tags:en:default']),
+        );
+    }
+
+    /**
      * An edge that no field contains.
      */
     public function testEdgeNoField(): void

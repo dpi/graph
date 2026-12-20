@@ -45,6 +45,8 @@ final readonly class ReusableBlock
         public bool $default,
         public bool $latest,
         public Id\NodeId $origin,
+        public bool $past = false,
+        public ?bool $forward = null,
     ) {
     }
 
@@ -63,6 +65,8 @@ final readonly class ReusableBlock
             latest: $this->latest,
             origin: $this->origin,
             props: ['region' => $this->region],
+            past: $this->past,
+            forward: $this->forward,
         );
     }
 }

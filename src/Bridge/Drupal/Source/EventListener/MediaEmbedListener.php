@@ -52,7 +52,17 @@ final class MediaEmbedListener
         foreach ($event->textHtml($this->references) as $text) {
             foreach (Bridge\Html\HtmlEmbeds::of($text->html, Bridge\Html\HtmlEmbeds::MEDIA) as $embed) {
                 if (null !== $embed->uuid) {
-                    $event->load->defer(new Bridge\Source\Embed\UuidEmbed($event->from, $embed->entityType, $embed->uuid, $text->field->name, $text->langcode, $event->default, $event->latest));
+                    $event->load->defer(new Bridge\Source\Embed\UuidEmbed(
+                        from: $event->from,
+                        entityType: $embed->entityType,
+                        uuid: $embed->uuid,
+                        field: $text->field->name,
+                        langcode: $text->langcode,
+                        default: $event->default,
+                        latest: $event->latestIn($text->langcode),
+                        past: $event->past,
+                        forward: $event->forwardIn($text->langcode),
+                    ));
                 }
             }
         }

@@ -69,6 +69,12 @@ final class EntityGraphLoad
     private array $deferred = [];
 
     /**
+     * @var Id\IdMap<Id\NodeId, Id\NodeId>
+     *   the owner of each entity that is collected with an owner (own())
+     */
+    private Id\IdMap $owners;
+
+    /**
      * @param list<string> $languages
      *   the site languages. An edge in all the site languages is in every
      *   language.
@@ -82,6 +88,30 @@ final class EntityGraphLoad
     ) {
         $this->added = new Id\IdSet();
         $this->forget();
+        $this->disown();
+    }
+
+    /**
+     * Makes another node the origin of what an entity leads to.
+     *
+     * Until disown(), a node or an edge added with the entity as origin has
+     * the owner as origin. For example, an inline block is collected with the
+     * entity whose layout contains the block, so the references of the block
+     * are derived from that entity.
+     */
+    public function own(Id\NodeId $entity, Id\NodeId $owner): void
+    {
+        $this->owners[$entity] = $owner;
+    }
+
+    /**
+     * Forgets every owner (own()).
+     */
+    public function disown(): void
+    {
+        /** @var Id\IdMap<Id\NodeId, Id\NodeId> $owners */
+        $owners = new Id\IdMap();
+        $this->owners = $owners;
     }
 
     /**
@@ -105,7 +135,7 @@ final class EntityGraphLoad
     public function addNode(Node\NodeInterface $node, Props\NodePropsInterface $props, ?Id\NodeId $origin = null): void
     {
         $id = $node->id();
-        $origin ??= $id;
+        $origin = null === $origin ? $id : $this->owners->get($origin) ?? $origin;
         if (!isset($this->nodes[$origin])) {
             /** @var Id\IdMap<Id\NodeId, Node\NodeWithProps> $nodes */
             $nodes = new Id\IdMap();
@@ -128,6 +158,7 @@ final class EntityGraphLoad
     public function addNamedEntity(Bridge\Entity\EntityId $entity, Id\NodeId $origin): void
     {
         $id = Bridge\Node\DrupalEntityNode::for($entity);
+        $origin = $this->owners->get($origin) ?? $origin;
         if (!isset($this->named[$origin])) {
             /** @var Id\IdMap<Id\NodeId, Node\NodeWithProps<Bridge\Node\DrupalEntityNode>> $nodes */
             $nodes = new Id\IdMap();
@@ -143,7 +174,7 @@ final class EntityGraphLoad
      */
     public function addEdge(Bridge\Source\Edge\DrupalEntityReferenceEdge $edge): void
     {
-        $origin = $edge->origin();
+        $origin = $this->owners->get($edge->origin()) ?? $edge->origin();
         $this->edges[$origin] ??= new Bridge\Source\Edge\EdgeSet($this->languages);
         $this->edges[$origin][] = $edge;
     }

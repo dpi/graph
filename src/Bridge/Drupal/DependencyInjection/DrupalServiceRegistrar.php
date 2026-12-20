@@ -58,6 +58,8 @@ final class DrupalServiceRegistrar
             Bridge\Field\ReferenceMap::class,
             Bridge\Entity\DisplayModes::class,
             Bridge\Entity\EntityIds::class,
+            // Finds the inline blocks of Layout Builder, for LayoutSectionListener.
+            Bridge\Source\Embed\InlineBlocks::class,
             Bridge\Url\LinkUris::class,
             Bridge\Url\InboundPaths::class,
             Bridge\Url\Visitor::class,

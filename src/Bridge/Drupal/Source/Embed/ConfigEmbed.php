@@ -37,6 +37,8 @@ final readonly class ConfigEmbed
         public string $langcode,
         public bool $default,
         public bool $latest,
+        public bool $past = false,
+        public ?bool $forward = null,
     ) {
     }
 
@@ -53,6 +55,8 @@ final readonly class ConfigEmbed
             langcode: $this->langcode,
             default: $this->default,
             latest: $this->latest,
+            past: $this->past,
+            forward: $this->forward,
         );
     }
 }
