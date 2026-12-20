@@ -25,10 +25,25 @@ use Symfony\Contracts\EventDispatcher\Event;
  * Listeners add the edges of the revision, and the other nodes that those edges
  * lead to.
  *
- * The event is dispatched for the default revision of each entity. The event is
- * dispatched again for the latest revision when the latest revision is a
- * forward revision. So a listener may run twice for one entity. Each edge added
- * here is in the revisions that $default and $latest name.
+ * The event is dispatched once for each revision of an entity that is in a
+ * revision state the graph records (EntitySettings). That is the default
+ * revision, the latest revision when it is a forward revision, and each past
+ * revision. So a listener may run several times for one entity. Each edge
+ * added here gets the revision states of the revision ($past, $default and
+ * $latest).
+ *
+ * Each translation has a latest revision, so a revision may be latest in some
+ * languages only (ResolvedRevision). An edge is latest when the revision is
+ * latest in the language of the edge (latestIn()). Nothing is added for a
+ * language in which the revision has no state (in()).
+ *
+ * A revision of an embedded entity, such as a paragraph, gets the states of
+ * the host revisions that reference the revision (RevisionResolver). For
+ * example, a paragraph revision that only an older host revision references
+ * is past, although the paragraph may have no newer revision.
+ *
+ * A listener can name a revision of another entity that the revision owns
+ * (ownRevision()), such as an inline block in a layout.
  *
  * A lookup better done once for the whole chunk, such as an id by uuid, is
  * deferred (EntityGraphLoad::defer()) and done on ChunkCollectedEvent.
@@ -42,30 +57,87 @@ final class CollectRevisionEvent extends Event
     private array $rendered = [];
 
     /**
+     * Whether the revision is default.
+     *
+     * For an embedded entity, the revision is default when the default
+     * revision of the host references the revision.
+     */
+    public readonly bool $default;
+
+    /**
+     * Whether the revision is latest in one or more languages (latestIn()).
+     */
+    public readonly bool $latest;
+
+    /**
+     * Whether the revision is past.
+     */
+    public readonly bool $past;
+
+    /**
      * @param ContentEntityInterface $entity
-     *   the revision, which is the default revision, the latest revision, or
-     *   both
+     *   the revision
      * @param Id\NodeId $from
      *   the entity node id, the same for every revision of the entity
-     * @param bool $default
-     *   whether the revision is the default revision
-     * @param bool $latest
-     *   whether the revision is the latest revision
+     * @param Bridge\Revision\ResolvedRevision $in
+     *   the revision states of the revision
      */
     public function __construct(
         public readonly Bridge\Source\Load\EntityGraphLoad $load,
         public readonly ContentEntityInterface $entity,
         public readonly Id\NodeId $from,
-        public readonly bool $default,
-        public readonly bool $latest,
+        private readonly Bridge\Revision\ResolvedRevision $in,
     ) {
+        $this->default = $in->has(Bridge\Revision\RevisionState::Default);
+        $this->latest = $in->has(Bridge\Revision\RevisionState::Latest);
+        $this->past = $in->has(Bridge\Revision\RevisionState::Past);
+    }
+
+    /**
+     * Checks whether the revision has a revision state in a language.
+     *
+     * For example, a revision that is only the latest French revision has no
+     * state in English.
+     *
+     * @param string $langcode
+     *   a language, or EdgeSet::LANGCODE_ALL
+     */
+    public function in(string $langcode): bool
+    {
+        return $this->default || $this->past || $this->latestIn($langcode);
+    }
+
+    /**
+     * Checks whether the revision is latest in a language.
+     *
+     * A language without a translation uses the source language.
+     *
+     * @param string $langcode
+     *   a language, or EdgeSet::LANGCODE_ALL
+     */
+    public function latestIn(string $langcode): bool
+    {
+        return $this->in->latestIn($this->reads($langcode));
+    }
+
+    /**
+     * Checks whether the revision is forward in a language.
+     *
+     * A forward revision is latest, and newer than the default revision.
+     *
+     * @param string $langcode
+     *   a language, or EdgeSet::LANGCODE_ALL
+     */
+    public function forwardIn(string $langcode): bool
+    {
+        return $this->in->forwardIn($this->reads($langcode));
     }
 
     /**
      * Adds an edge from this entity, in this revision.
      *
-     * When $followed is false, the edge is in neither revision. No search
-     * follows the edge.
+     * When $followed is false, the edge is in no revision. No search follows
+     * the edge.
      *
      * @param Id\NodeId $to
      *   the node that the edge leads to
@@ -81,6 +153,9 @@ final class CollectRevisionEvent extends Event
      */
     public function addEdge(Id\NodeId $to, string $relation, ?string $field, string $langcode, bool $followed = true, array $props = []): void
     {
+        if (!$this->in($langcode)) {
+            return;
+        }
         $this->load->addEdge(new Bridge\Source\Edge\DrupalEntityReferenceEdge(
             from: $this->from,
             to: $to,
@@ -88,8 +163,10 @@ final class CollectRevisionEvent extends Event
             field: $field,
             langcode: $langcode,
             default: $followed && $this->default,
-            latest: $followed && $this->latest,
+            latest: $followed && $this->latestIn($langcode),
             props: $props,
+            past: $followed && $this->past,
+            forward: $followed && $this->forwardIn($langcode),
         ));
     }
 
@@ -98,8 +175,8 @@ final class CollectRevisionEvent extends Event
      * revision.
      *
      * For example, from the source URL of a redirect to the redirect target.
-     * When $followed is false, the edge is in neither revision. No search
-     * follows the edge.
+     * When $followed is false, the edge is in no revision. No search follows
+     * the edge.
      *
      * The edge is derived from this entity.
      *
@@ -113,6 +190,9 @@ final class CollectRevisionEvent extends Event
      */
     public function addEdgeBetween(Id\NodeId $from, Id\NodeId $to, string $relation, ?string $field, string $langcode, bool $followed = true): void
     {
+        if (!$this->in($langcode)) {
+            return;
+        }
         $this->load->addEdge(new Bridge\Source\Edge\DrupalEntityReferenceEdge(
             from: $from,
             to: $to,
@@ -120,8 +200,10 @@ final class CollectRevisionEvent extends Event
             field: $field,
             langcode: $langcode,
             default: $followed && $this->default,
-            latest: $followed && $this->latest,
+            latest: $followed && $this->latestIn($langcode),
             origin: $this->from,
+            past: $followed && $this->past,
+            forward: $followed && $this->forwardIn($langcode),
         ));
     }
 
@@ -135,6 +217,30 @@ final class CollectRevisionEvent extends Event
     public function addNode(Node\NodeInterface $node, Props\NodePropsInterface $props): void
     {
         $this->load->addNode($node, $props, $this->from);
+    }
+
+    /**
+     * Names a revision of another entity that this revision owns.
+     *
+     * An owned revision belongs to this revision, such as the revision of an
+     * inline block that a layout contains. The source collects the owned
+     * revision after the chunk, with the revision states of this revision.
+     * This entity is the origin of what the owned entity leads to.
+     *
+     * A listener to ChunkLoadedEvent names the owned entity in the chunk of
+     * the owned entity, so the owned entity is not collected twice.
+     *
+     * @param string $entityTypeId
+     *   the entity type of the owned revision, such as `block_content`
+     */
+    public function ownRevision(string $entityTypeId, int|string $revisionId): void
+    {
+        $this->load->defer(new Bridge\Source\Load\OwnedRevision(
+            entityTypeId: $entityTypeId,
+            revisionId: $revisionId,
+            owner: $this->from,
+            in: $this->in,
+        ));
     }
 
     /**
@@ -170,6 +276,9 @@ final class CollectRevisionEvent extends Event
      */
     public function addLink(string $link, Node\LinkTargetInterface $to, Props\NodePropsInterface $toProps, string $relation, ?string $field, string $langcode, bool $followed = true, array $props = []): void
     {
+        if (!$this->in($langcode)) {
+            return;
+        }
         $this->addNode($to, $toProps);
         $this->addEdge(
             to: $to->id(),
@@ -209,7 +318,8 @@ final class CollectRevisionEvent extends Event
      * For a translatable field, gets one entity per language: the translation
      * that Drupal would render, or the source where there is no translation.
      * For a field that is not translatable, gets the entity once, for every
-     * language.
+     * language. A language in which the revision has no state is skipped
+     * (in()).
      *
      * @return \Generator<string, ContentEntityInterface>
      *   langcode, or EdgeSet::LANGCODE_ALL => the translation
@@ -219,14 +329,31 @@ final class CollectRevisionEvent extends Event
         $languages = $this->load->languages;
         $source = $this->entity->getUntranslated();
         if (!$translatable || !$this->entity->isTranslatable() || [] === $languages) {
-            yield Bridge\Source\Edge\EdgeSet::LANGCODE_ALL => $source;
+            if ($this->in(Bridge\Source\Edge\EdgeSet::LANGCODE_ALL)) {
+                yield Bridge\Source\Edge\EdgeSet::LANGCODE_ALL => $source;
+            }
 
             return;
         }
 
         foreach ($languages as $langcode) {
-            yield $langcode => $this->entity->hasTranslation($langcode) ? $this->entity->getTranslation($langcode) : $source;
+            if ($this->in($langcode)) {
+                yield $langcode => $this->entity->hasTranslation($langcode) ? $this->entity->getTranslation($langcode) : $source;
+            }
         }
+    }
+
+    /**
+     * Gets the language that is read for a language.
+     *
+     * That is the language itself, or the source language when the entity has
+     * no translation in the language.
+     */
+    private function reads(string $langcode): string
+    {
+        return Bridge\Source\Edge\EdgeSet::LANGCODE_ALL === $langcode || $this->entity->hasTranslation($langcode)
+            ? $langcode
+            : $this->entity->getUntranslated()->language()->getId();
     }
 
     /**

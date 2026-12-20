@@ -24,17 +24,6 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
 /**
  * Registers the event dispatchers and listeners of EntityGraphSource.
  *
- * The pass:
- * - adds the site dispatcher (DISPATCHER);
- * - adds a dispatcher for each namespace of a connection
- *   (EntityGraphDispatcherLocator);
- * - tags each #[AsEventListener] method of an enabled listener with
- *   `kernel.event_listener`, once for each dispatcher that enables the
- *   listener.
- *
- * Listeners that no namespace enables are skipped. Listener classes that are
- * already defined are kept unchanged.
- *
  * Add the pass before the optimization passes (the default), so autowiring and
  * the event subscriber pass see the definitions.
  *
@@ -134,10 +123,14 @@ final class EntityGraphListenersPass implements CompilerPassInterface
         // namespace enables the listeners of both entries.
         $dispatchers = [];
         $enabled = [];
+        $entitySettings = [];
         foreach ($this->namespaces as $namespace) {
             $key = $namespace->key();
             $dispatchers[$key] = self::DISPATCHER . '.' . $key;
             $enabled[$key] = [...$enabled[$key] ?? [], ...$namespace->listeners];
+            if (null !== $namespace->entities) {
+                $entitySettings[$key] = $namespace->entities;
+            }
             // Public, the same as the site dispatcher.
             $container->setDefinition($dispatchers[$key], (new Definition(EventDispatcher::class))->setPublic(true));
         }
@@ -181,7 +174,15 @@ final class EntityGraphListenersPass implements CompilerPassInterface
             ->addTag('container.service_locator'));
         if (!$container->hasDefinition(Bridge\Source\EntityGraphDispatcherLocator::class)) {
             $container->setDefinition(Bridge\Source\EntityGraphDispatcherLocator::class, (new Definition(Bridge\Source\EntityGraphDispatcherLocator::class))
-                ->setArguments([new Reference(self::DISPATCHER), new Reference(self::NAMESPACE_DISPATCHERS)])
+                ->setArguments([
+                    new Reference(self::DISPATCHER),
+                    new Reference(self::NAMESPACE_DISPATCHERS),
+                    // The container cannot hold objects, so the settings are
+                    // stored as a string and rebuilt by the factory.
+                    (new Definition(Bridge\Source\EntitySettingsByNamespace::class))
+                        ->setFactory([Bridge\Source\EntitySettingsByNamespace::class, 'unserialize'])
+                        ->setArguments([Bridge\Source\EntitySettingsByNamespace::of($entitySettings)->serialize()]),
+                ])
                 ->setPublic(true));
         }
 
@@ -195,6 +196,9 @@ final class EntityGraphListenersPass implements CompilerPassInterface
             $source = $container->getDefinition(Bridge\Source\EntityGraphSource::class);
             if (!\array_key_exists('$eventDispatcher', $source->getArguments())) {
                 $source->setArgument('$eventDispatcher', new Reference(Bridge\Source\CurrentNamespaceDispatcher::class));
+            }
+            if (!\array_key_exists('$namespaces', $source->getArguments())) {
+                $source->setArgument('$namespaces', new Reference(Bridge\Source\EntityGraphDispatcherLocator::class));
             }
         }
     }

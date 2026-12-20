@@ -127,6 +127,19 @@ final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Sour
      */
     private ?\Closure $step = null;
 
+    /**
+     * The entity settings to use, or null to use the settings of the current
+     * namespace (EntityGraphDispatcherLocator::currentEntitySettings()).
+     */
+    private ?EntitySettings $settings = null;
+
+    private readonly Bridge\Revision\RevisionResolver $revisions;
+
+    /**
+     * @param EntityGraphDispatcherLocator|null $namespaces
+     *   the entity settings of each namespace. When null, the default
+     *   settings are used (EntitySettings::of()).
+     */
     public function __construct(
         private readonly EntityTypeManagerInterface $entityTypeManager,
         private readonly LanguageManagerInterface $languageManager,
@@ -135,7 +148,32 @@ final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Sour
         private readonly Source\FileSystem\FileSystems $fileSystems,
         private readonly EntityTypeBundleInfoInterface $bundleInfo,
         private readonly ?MemoryCacheInterface $entityMemoryCache = null,
+        private readonly ?EntityGraphDispatcherLocator $namespaces = null,
     ) {
+        $this->revisions = new Bridge\Revision\RevisionResolver($entityTypeManager, $ids);
+    }
+
+    /**
+     * Makes a copy that uses these entity settings for every namespace.
+     *
+     * @param EntitySettings|null $settings
+     *   null to use the settings of the current namespace
+     */
+    #[\NoDiscard]
+    public function withEntitySettings(?EntitySettings $settings): self
+    {
+        return clone($this, ['settings' => $settings, 'combined' => null, 'counts' => []]);
+    }
+
+    /**
+     * Gets the entity settings in use.
+     *
+     * These are the settings from withEntitySettings(), or else the settings
+     * of the current namespace.
+     */
+    public function entitySettings(): EntitySettings
+    {
+        return $this->settings ?? $this->namespaces?->currentEntitySettings() ?? EntitySettings::of();
     }
 
     /**
@@ -317,10 +355,11 @@ final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Sour
      * Collects what the graph must have of one entity.
      *
      * The manifest contains the entity node, the other nodes the entity leads
-     * to and the entity edges, from the default revision and the forward
-     * revision. The entity is collected as manifests() collects a chunk. The
-     * manifest skips what is found once for every entity, such as the bundle
-     * node and the front page, though the entity edges may lead to those nodes.
+     * to and the entity edges, from each revision in a revision state the
+     * graph records (entitySettings()). The entity is collected as manifests()
+     * collects a chunk. The manifest skips what is found once for every entity,
+     * such as the bundle node and the front page, though the entity edges may
+     * lead to those nodes.
      *
      * The entity is loaded again, and not added to the storage cache. An entity
      * that does not exist (deleted), or is skipped (a reserved user), has an
@@ -409,8 +448,15 @@ final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Sour
     /**
      * Collects a chunk of entities of one type into $load.
      *
-     * The chunk collects the default revision of each entity, then the forward
-     * revisions among those, then what was deferred to the end of the chunk.
+     * The default revision of each entity is collected first. Then the other
+     * revisions that are in a recorded revision state (RevisionResolver) are
+     * collected, a chunk of revisions at a time. Then the work deferred to the
+     * end of the chunk is done. Last, the revisions that the revisions of the
+     * chunk own are collected (collectOwned()).
+     *
+     * An owned entity is collected with the owner. So in a chunk that contains
+     * an owned entity (ChunkLoadedEvent), only the node of the owned entity is
+     * added.
      *
      * Returns the number of entities, without those skipped.
      *
@@ -428,35 +474,199 @@ final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Sour
                 return 0;
             }
         }
+        $settings = $this->entitySettings();
         $revisionable = $storage instanceof RevisionableStorageInterface && $entityType->isRevisionable();
         $latest = $revisionable ? $this->ids->latestRevisionIds($entityTypeId, $ids) : [];
+        $states = $revisionable ? $this->revisions->resolve($entityTypeId, $ids, $settings->revisions) : [];
+
+        $nodes = iterator_to_array(self::load($storage, $ids), false);
+        $loaded = $this->eventDispatcher->dispatch(new Event\ChunkLoadedEvent(
+            entityTypeId: $entityTypeId,
+            entities: array_map(static fn (Bridge\Node\DrupalEntityNode $node): ContentEntityInterface => $node->entity, $nodes),
+        ));
 
         $count = 0;
-        $forward = [];
-        foreach (self::load($storage, $ids) as $node) {
+        /** @var array<int|string, Bridge\Revision\ResolvedRevision> $others the states of every revision that is not a default revision, by revision id */
+        $others = [];
+        foreach ($nodes as $node) {
             $entity = $node->entity;
-            $latestRevisionId = $latest[$this->ids->id($entityTypeId, $entity)] ?? null;
-            $hasForward = null !== $latestRevisionId && $latestRevisionId !== $this->ids->revisionId($entityTypeId, $entity);
-            if ($hasForward) {
-                $forward[] = $latestRevisionId;
+            $id = $this->ids->id($entityTypeId, $entity);
+            $revisionId = $revisionable ? $this->ids->revisionId($entityTypeId, $entity) : null;
+            $latestRevisionId = $latest[$id] ?? null;
+            if ($loaded->isOwned($entity)) {
+                $load->addEntity(node: $node, props: $this->ownedProps($node, $settings));
+                ++$count;
+                continue;
             }
+            $revisions = $states[$id] ?? [];
+            $hasPast = [] !== array_filter($revisions, static fn (Bridge\Revision\ResolvedRevision $in): bool => $in->has(Bridge\Revision\RevisionState::Past));
 
-            $load->addEntity(node: $node, props: $this->props(node: $node, hasForward: $hasForward));
-            $this->eventDispatcher->dispatch(new Event\CollectRevisionEvent($load, $entity, $node->id(), true, !$hasForward));
+            $load->addEntity(node: $node, props: $this->props(
+                node: $node,
+                hasForward: null !== $latestRevisionId && $latestRevisionId !== $revisionId,
+                hasPast: $settings->records(Bridge\Revision\RevisionState::Past) ? $hasPast : null,
+            ));
+            if (null === $revisionId) {
+                $in = Bridge\Revision\ResolvedRevision::of(Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Default, Bridge\Revision\RevisionState::Latest))->intersect($settings->revisions);
+                $this->dispatchRevision($load, $entity, $node->id(), $in);
+            } else {
+                if (isset($revisions[$revisionId])) {
+                    $this->dispatchRevision($load, $entity, $node->id(), $revisions[$revisionId]);
+                }
+                unset($revisions[$revisionId]);
+                $others += $revisions;
+            }
             ++$count;
         }
 
-        if ([] !== $forward && $storage instanceof RevisionableStorageInterface) {
-            foreach ($storage->loadMultipleRevisions($forward) as $revision) {
-                if ($revision instanceof ContentEntityInterface) {
-                    $this->eventDispatcher->dispatch(new Event\CollectRevisionEvent($load, $revision, Bridge\Node\DrupalEntityNode::for(Bridge\Entity\EntityId::fromEntity($revision)), false, true));
+        if ([] !== $others && $storage instanceof RevisionableStorageInterface) {
+            foreach (array_chunk(array_keys($others), $this->chunk) as $revisionIds) {
+                foreach ($storage->loadMultipleRevisions($revisionIds) as $revision) {
+                    $in = $revision instanceof ContentEntityInterface ? $others[$this->ids->revisionId($entityTypeId, $revision)] ?? null : null;
+                    if (null !== $in) {
+                        $this->dispatchRevision($load, $revision, Bridge\Node\DrupalEntityNode::for(Bridge\Entity\EntityId::fromEntity($revision)), $in);
+                    }
                 }
+                $this->forgetRevisions($storage, $revisionIds);
             }
         }
 
         $this->eventDispatcher->dispatch(new Event\ChunkCollectedEvent($load, $entityTypeId));
+        $this->collectOwned($load);
 
         return $count;
+    }
+
+    /**
+     * Collects the revisions that the revisions of a chunk own.
+     *
+     * The listeners name the owned revisions
+     * (CollectRevisionEvent::ownRevision()). Each owned revision is collected
+     * with the revision states of the owner revisions. The owner is the origin
+     * of what the owned entity leads to (EntityGraphLoad::own()), so a sync of
+     * the owner also updates the references of the owned entity.
+     *
+     * The node of each owned entity is added for the owner too, with the same
+     * props as when the chunk of the owned entity is collected. A sync of the
+     * owner then finds the references of an entity that the owner no longer
+     * owns, and removes them.
+     *
+     * Two owners can own the same entity. The entity is then collected once
+     * for each owner. The owners are split into groups in which no two owners
+     * own the same entity, and each group is collected as a chunk.
+     *
+     * An owned revision of an entity type that the source does not load is
+     * skipped. An owned revision cannot own other revisions.
+     */
+    private function collectOwned(Load\EntityGraphLoad $load): void
+    {
+        /** @var array<string, array<string, array<int|string, Bridge\Revision\ResolvedRevision>>> $owned the states of each owned revision, by entity type, then by the node id of the owner, then by revision id */
+        $owned = [];
+        foreach ($load->takeDeferred(Load\OwnedRevision::class) as $revision) {
+            $in = $owned[$revision->entityTypeId][$revision->owner->value][$revision->revisionId] ?? null;
+            $owned[$revision->entityTypeId][$revision->owner->value][$revision->revisionId] = $in?->with($revision->in) ?? $revision->in;
+        }
+
+        $settings = $this->entitySettings();
+        foreach ($owned as $entityTypeId => $owners) {
+            $storage = in_array($entityTypeId, $this->entityTypeIds(), true) ? $this->entityTypeManager->getStorage($entityTypeId) : null;
+            if (!$storage instanceof RevisionableStorageInterface) {
+                continue;
+            }
+            $entityIds = array_map(array_keys(...), array_values($owners))
+                |> (static fn (array $revisionIds): array => array_merge([], ...$revisionIds))
+                |> (fn (array $revisionIds): array => $this->ids->byRevisionId($entityTypeId, $revisionIds));
+
+            /** @var list<array{array<int|string, true>, array<int|string, array{Id\NodeId, Bridge\Revision\ResolvedRevision}>}> $groups the entity ids of each group, and the owner and the states of each revision of the group */
+            $groups = [];
+            foreach ($owners as $owner => $revisions) {
+                $revisions = array_intersect_key($revisions, $entityIds);
+                $ids = array_intersect_key($entityIds, $revisions)
+                    |> (static fn (array $ids): array => array_fill_keys($ids, true));
+                $group = array_find_key($groups, static fn (array $group): bool => [] === array_intersect_key($group[0], $ids)) ?? count($groups);
+                $groups[$group] ??= [[], []];
+                $groups[$group][0] += $ids;
+                foreach ($revisions as $revisionId => $in) {
+                    $groups[$group][1][$revisionId] = [Id\NodeId::of($owner), $in];
+                }
+            }
+
+            foreach ($groups as [, $revisions]) {
+                /** @var array<int|string, Id\NodeId> $ownerOf the owner of each entity, by entity id */
+                $ownerOf = [];
+                foreach (array_chunk(array_keys($revisions), $this->chunk) as $revisionIds) {
+                    foreach ($storage->loadMultipleRevisions($revisionIds) as $revision) {
+                        $ownedBy = $revision instanceof ContentEntityInterface ? $revisions[$this->ids->revisionId($entityTypeId, $revision)] ?? null : null;
+                        if (!$revision instanceof ContentEntityInterface || null === $ownedBy) {
+                            continue;
+                        }
+                        $from = Bridge\Node\DrupalEntityNode::for(Bridge\Entity\EntityId::fromEntity($revision));
+                        $ownerOf[$this->ids->id($entityTypeId, $revision)] = $ownedBy[0];
+                        $load->own($from, $ownedBy[0]);
+                        $this->dispatchRevision($load, $revision, $from, $ownedBy[1]);
+                    }
+                    $this->forgetRevisions($storage, $revisionIds);
+                }
+                foreach (array_chunk(array_keys($ownerOf), $this->chunk) as $ids) {
+                    foreach (self::load($storage, $ids) as $node) {
+                        $load->addNode($node, $this->ownedProps($node, $settings), $ownerOf[$this->ids->id($entityTypeId, $node->entity)]);
+                    }
+                    $this->forget($storage, $ids);
+                }
+                $this->eventDispatcher->dispatch(new Event\ChunkCollectedEvent($load, $entityTypeId));
+                $load->disown();
+            }
+        }
+
+        // The revisions that an owned revision names are not collected.
+        $load->takeDeferred(Load\OwnedRevision::class);
+    }
+
+    /**
+     * Gets the props of the node of an owned entity.
+     *
+     * An owned entity is collected with the revisions of the owner, so the
+     * node says nothing about the revisions of the owned entity.
+     */
+    private function ownedProps(Bridge\Node\DrupalEntityNode $node, EntitySettings $settings): Bridge\Props\EntityNodeProps
+    {
+        return $this->props(
+            node: $node,
+            hasForward: false,
+            hasPast: $settings->records(Bridge\Revision\RevisionState::Past) ? false : null,
+        );
+    }
+
+    /**
+     * Dispatches a CollectRevisionEvent for a revision with these states.
+     *
+     * Nothing is dispatched for a revision without a state.
+     */
+    private function dispatchRevision(Load\EntityGraphLoad $load, ContentEntityInterface $revision, Id\NodeId $from, Bridge\Revision\ResolvedRevision $in): void
+    {
+        if ($in->isEmpty()) {
+            return;
+        }
+        $this->eventDispatcher->dispatch(new Event\CollectRevisionEvent(
+            load: $load,
+            entity: $revision,
+            from: $from,
+            in: $in,
+        ));
+    }
+
+    /**
+     * Deletes revisions from the entity memory cache.
+     *
+     * Does nothing when there is no entity memory cache.
+     *
+     * @param list<int|string> $revisionIds
+     */
+    private function forgetRevisions(EntityStorageInterface $storage, array $revisionIds): void
+    {
+        $entityTypeId = $storage->getEntityTypeId();
+        // The same cache ids as ContentEntityStorageBase::buildRevisionCacheId().
+        $this->entityMemoryCache?->deleteMultiple(array_map(static fn (int|string $id): string => "values:{$entityTypeId}:revision:{$id}", $revisionIds));
     }
 
     /**
@@ -539,8 +749,12 @@ final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Sour
      * Gets the properties that every entity node has.
      *
      * The listeners to CollectEntityPropsEvent add the other properties.
+     *
+     * @param bool|null $hasPast
+     *   whether the entity has a past revision, or null when the graph records
+     *   no past revisions
      */
-    private function props(Bridge\Node\DrupalEntityNode $node, bool $hasForward): Bridge\Props\EntityNodeProps
+    private function props(Bridge\Node\DrupalEntityNode $node, bool $hasForward, ?bool $hasPast): Bridge\Props\EntityNodeProps
     {
         $entity = $node->entity;
         $props = [
@@ -554,6 +768,9 @@ final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Sour
         ];
         if ($entity->getEntityType()->isRevisionable()) {
             $props['hasForward'] = $hasForward;
+            if (null !== $hasPast) {
+                $props['hasPast'] = $hasPast;
+            }
         }
 
         return Bridge\Props\EntityNodeProps::of(

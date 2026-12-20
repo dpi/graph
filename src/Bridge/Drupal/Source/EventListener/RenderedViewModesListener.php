@@ -27,7 +27,9 @@ use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
  * builder renders the entity through the renderer, as that user, then switches
  * back. The modes are `default`, and each view mode with a separate display for
  * the entity bundle. The modes are rendered in each language that reads the
- * entity (CollectRevisionEvent::translations()), in this revision.
+ * entity (CollectRevisionEvent::translations()), in this revision. A past
+ * revision is not rendered, because an entity can have many past revisions
+ * and rendering each one is slow.
  *
  * The HTML is added to the event (addRenderedHtml(), Relation::VIEW_MODE_LINK,
  * with the mode as the `viewMode`, such as `teaser`). The link listeners read
@@ -78,7 +80,7 @@ final class RenderedViewModesListener
     public function collect(Bridge\Source\Event\CollectRevisionEvent $event): void
     {
         $entity = $event->entity;
-        if (!$this->entityTypeManager->hasHandler($entity->getEntityTypeId(), 'view_builder')) {
+        if (($event->past && !$event->default && !$event->latest) || !$this->entityTypeManager->hasHandler($entity->getEntityTypeId(), 'view_builder')) {
             return;
         }
 

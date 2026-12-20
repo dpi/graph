@@ -33,10 +33,16 @@ use Dpi\Graph\Traversal;
  * The search returns only the node before each reached node, so the edges
  * along each usage trail are read afterwards. Each distinct edge is one
  * fewestHops() query of one hop. Profiling is opt in, with withProfiling().
+ *
+ * The searches follow every edge. With a perspective (withPerspective()), the
+ * searches follow only the edges in the perspective, such as the edges of the
+ * default revisions.
  */
 final class UsageResolver
 {
     private Bridge\Profile\Profiling $profiling = Bridge\Profile\Profiling::Off;
+
+    private ?Bridge\Revision\Perspective $perspective = null;
 
     public function __construct(
         private readonly GraphStoreInterface $graph,
@@ -200,6 +206,19 @@ final class UsageResolver
     }
 
     /**
+     * Makes a copy that follows only the edges in a perspective, such as the
+     * references of the default revisions.
+     *
+     * @param Bridge\Revision\Perspective|null $perspective
+     *   null to follow every edge
+     */
+    #[\NoDiscard]
+    public function withPerspective(?Bridge\Revision\Perspective $perspective): self
+    {
+        return clone($this, ['perspective' => $perspective]);
+    }
+
+    /**
      * @param Filter\Terminals $terminals
      *   the nodes that the search reaches but does not pass
      * @param \Closure(Props\NodePropsInterface): bool $listed
@@ -236,10 +255,11 @@ final class UsageResolver
 
         /** @var Id\IdMap<Edge\Edge, array{0: Edge\EdgeWithProps, 1: Bridge\Profile\Timing|null}> $edges each edge and the edge lookup timing */
         $edges = new Id\IdMap();
+        $filter = $this->perspective?->filter();
 
         return new UsageResult(
             usages: array_map(
-                callback: function (array $usage) use ($nodeId, $direction, $edges): Usage {
+                callback: function (array $usage) use ($nodeId, $direction, $edges, $filter): Usage {
                     [$end, $hops, $trail] = $usage;
                     $ids = [$end->node->id(), ...$trail->ids()];
                     $ids = Traversal\Direction::Out === $direction
@@ -267,6 +287,7 @@ final class UsageResolver
                                             from: $from,
                                             to: $to,
                                             maxHops: 1,
+                                            filter: $filter,
                                         ),
                                     ),
                             );
@@ -328,6 +349,8 @@ final class UsageResolver
         Filter\Terminals $terminals,
         int $maxHops,
     ): array {
+        $filter = $this->perspective?->filter();
+
         return Bridge\Profile\Timing::measure(
             profiling: $this->profiling,
             label: "reachable({$nodeId}, {$direction->name}, {$maxHops} hops)",
@@ -335,7 +358,7 @@ final class UsageResolver
             query: static fn (GraphStoreInterface $graph): Traversal\ReachableResult => $graph->algorithm(Algorithm\Reachable\Reachable::class)->find(new Algorithm\Reachable\ReachableQuery(
                 from: $nodeId,
                 maxHops: $maxHops,
-                filter: null,
+                filter: $filter,
                 direction: $direction,
                 terminals: $terminals,
             )),

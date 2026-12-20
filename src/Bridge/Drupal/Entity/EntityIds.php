@@ -19,6 +19,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\Query\QueryAggregateInterface;
 use Drupal\Core\Entity\Query\QueryInterface;
 use Drupal\Core\Entity\RevisionableInterface;
+use Drupal\Core\Field\FieldStorageDefinitionInterface;
 
 /**
  * Reads entity ids and revision ids.
@@ -124,6 +125,48 @@ final class EntityIds
     }
 
     /**
+     * Gets the newest revision that changed each translation of these
+     * entities, in one query.
+     *
+     * Returns an empty array for an entity type that is not translatable, or
+     * that does not store which translations a revision changed.
+     *
+     * @param list<int|string> $ids
+     *
+     * @return array<int|string, array<string, int|string>>
+     *   entity id => langcode => revision id
+     */
+    public function latestTranslationRevisionIds(string $entityTypeId, array $ids): array
+    {
+        $entityType = $this->entityTypeManager->getDefinition($entityTypeId);
+        if ([] === $ids || !$entityType->isRevisionable() || !$entityType->isTranslatable() || !$entityType->hasKey('langcode') || !$entityType->hasKey('revision_translation_affected')) {
+            return [];
+        }
+        $idKey = $this->key($entityTypeId, 'id');
+        $revisionKey = $this->key($entityTypeId, 'revision');
+        $langcodeKey = $this->key($entityTypeId, 'langcode');
+        $query = $this->aggregateQuery($entityTypeId)
+            ->allRevisions()
+            ->condition($idKey, $ids, 'IN')
+            ->condition($this->key($entityTypeId, 'revision_translation_affected'), 1)
+            ->groupBy($idKey)
+            ->groupBy($langcodeKey)
+            ->aggregate($revisionKey, 'MAX');
+
+        $latest = [];
+        foreach (Bridge\Source\Load\QueryResults::rows($query->execute()) as $row) {
+            $id = $row[$idKey] ?? null;
+            $langcode = $row[$langcodeKey] ?? null;
+            $revisionId = $row[$revisionKey . '_max'] ?? null;
+            if ((is_int($id) || is_string($id)) && is_string($langcode) && (is_int($revisionId) || is_string($revisionId))) {
+                $latest[$this->id($entityTypeId, $id)][$langcode] = $this->revisionId($entityTypeId, $revisionId);
+            }
+        }
+
+        return $latest;
+    }
+
+    /**
      * Gets the ids of the content entities with these uuids, in one query,
      * without loading the entities.
      *
@@ -155,6 +198,34 @@ final class EntityIds
             if (is_string($uuid) && (is_int($id) || is_string($id))) {
                 $ids[$uuid] = $this->id($entityTypeId, $id);
             }
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Gets the ids of the content entities with these revisions, in one query,
+     * without loading the entities.
+     *
+     * The result skips a revision id that matches no revision.
+     *
+     * @param list<int|string> $revisionIds
+     *
+     * @return array<int|string, int|string>
+     *   revision id => entity id
+     */
+    public function byRevisionId(string $entityTypeId, array $revisionIds): array
+    {
+        if ([] === $revisionIds) {
+            return [];
+        }
+        $query = $this->query($entityTypeId)
+            ->allRevisions()
+            ->condition($this->key($entityTypeId, 'revision'), array_values(array_unique($revisionIds)), 'IN');
+
+        $ids = [];
+        foreach (Bridge\Source\Load\QueryResults::ids($query) as $revisionId => $id) {
+            $ids[$this->revisionId($entityTypeId, $revisionId)] = $this->id($entityTypeId, $id);
         }
 
         return $ids;
@@ -244,6 +315,15 @@ final class EntityIds
         }
 
         return array_filter($entityType->getRevisionMetadataKeys(), 'is_string');
+    }
+
+    /**
+     * Gets the storage definition of a field of an entity type, or null when
+     * the entity type has no such field.
+     */
+    public function fieldStorageDefinition(string $entityTypeId, string $field): ?FieldStorageDefinitionInterface
+    {
+        return $this->entityFieldManager->getFieldStorageDefinitions($entityTypeId)[$field] ?? null;
     }
 
     /**

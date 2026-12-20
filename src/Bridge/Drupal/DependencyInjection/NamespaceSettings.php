@@ -26,11 +26,14 @@ final readonly class NamespaceSettings
      * @param list<string> $listeners
      *   the ids of the listeners enabled for the namespace
      *   (EntityGraphListenersPass::LISTENER_CLASSES)
+     * @param Bridge\Source\EntitySettings|null $entities
+     *   the entity settings of the namespace, or null for the default settings
      */
     public function __construct(
         public string $connection,
         public ?string $namespace,
         public array $listeners = [],
+        public ?Bridge\Source\EntitySettings $entities = null,
     ) {
     }
 

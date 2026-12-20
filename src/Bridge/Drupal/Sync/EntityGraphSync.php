@@ -39,6 +39,16 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 final class EntityGraphSync
 {
     /**
+     * The most levels of children that are followed down from an entity.
+     */
+    private const MAX_DEPTH = 8;
+
+    /**
+     * The most parents in one query for children.
+     */
+    private const PARENTS_PER_QUERY = 500;
+
+    /**
      * @param iterable<Source\GraphSourceInterface> $sources
      *   the sources. The sources that give the manifest of an origin
      *   (OriginSourceInterface) are synced.
@@ -87,36 +97,20 @@ final class EntityGraphSync
     }
 
     /**
-     * Finds the entities embedded in an entity, at any depth, of types the
-     * graph has (applies()).
-     *
-     * For example, the paragraphs of a page, and the paragraphs of those
-     * paragraphs.
-     *
-     * An embedded entity is an entity that Entity Reference Revisions calls
-     * composite. The entity type names a field for the parent id
-     * (`entity_revision_parent_id_field`).
-     *
-     * The node of an embedded entity has some properties of the parent entity,
-     * such as the label of a paragraph (`Page > field_content`). A save of the
-     * parent entity may not save the paragraphs again. Syncing an entity then
-     * also syncs what is embedded in the entity.
-     *
-     * Finds the embedded entities of the default and latest revisions of the
-     * entity, in each translation. Finds none when the entity does not exist.
-     * When given the entity rather than the entity id, finds the embedded
-     * entities of the entity as given, in each translation. For example, a just
-     * deleted entity cannot be loaded, but what was embedded in the entity may
-     * still exist. Entity Reference Revisions deletes the paragraphs of a
-     * deleted host later, from a queue.
+     * Finds the entities embedded in an entity.
      */
     public function embedded(Bridge\Entity\EntityId|ContentEntityInterface $drupalEntity): Bridge\Entity\EntityIdSet
     {
         // $found is used for recursion to prevent duplicate work.
         return Bridge\Entity\EntityIdSet::collect(function (Bridge\Entity\EntityIdSet $found) use ($drupalEntity): \Generator {
-            foreach ($this->revisions($drupalEntity) as $revision) {
+            $revisions = $this->revisions($drupalEntity);
+            foreach ($revisions as $revision) {
                 yield from $this->findEmbedded($revision, $found);
             }
+            $id = $drupalEntity instanceof ContentEntityInterface ? Bridge\Entity\EntityId::fromEntity($drupalEntity) : $drupalEntity;
+            // An embedded entity found in a revision can be the parent of an
+            // embedded entity that none of these revisions reference.
+            yield from $this->children([$id, ...$found->toList()], $found);
         });
     }
 
@@ -180,6 +174,74 @@ final class EntityGraphSync
                 }
             }
         }
+    }
+
+    /**
+     * Yields the embedded entities that have one of these entities as parent,
+     * at any depth.
+     *
+     * The children of every parent of one level are found together. Each level
+     * costs one query for each embedded entity type and parent entity type, so
+     * the number of queries does not grow with the number of children.
+     *
+     * @param list<Bridge\Entity\EntityId> $parents
+     * @param Bridge\Entity\EntityIdSet $found
+     *   the embedded entities found so far. A child in $found is not yielded,
+     *   but the children of that child are still looked up.
+     *
+     * @return \Generator<Bridge\Entity\EntityId>
+     */
+    private function children(array $parents, Bridge\Entity\EntityIdSet $found): \Generator
+    {
+        $types = $this->parentFields();
+        $seen = Bridge\Entity\EntityIdSet::of($parents);
+        for ($depth = 0; $depth < self::MAX_DEPTH && [] !== $parents && [] !== $types; ++$depth) {
+            $byType = Bridge\Entity\EntityIdSet::of($parents)->byType();
+            $parents = [];
+            foreach ($types as $entityTypeId => [$typeField, $idField]) {
+                foreach ($byType as $parentTypeId => $parentIds) {
+                    foreach (array_chunk($parentIds, self::PARENTS_PER_QUERY) as $chunk) {
+                        $ids = $this->entityTypeManager->getStorage($entityTypeId)->getQuery()
+                            ->accessCheck(false)
+                            ->condition($typeField, $parentTypeId)
+                            ->condition($idField, array_map(strval(...), $chunk), 'IN')
+                            ->execute();
+                        foreach (is_array($ids) ? $ids : [] as $id) {
+                            $child = Bridge\Entity\EntityId::of($entityTypeId, $id);
+                            if ($seen->contains($child)) {
+                                continue;
+                            }
+                            $seen->add($child);
+                            $parents[] = $child;
+                            if (!$found->contains($child)) {
+                                yield $child;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Gets the parent fields of each embedded entity type that the graph has.
+     *
+     * @return array<string, array{string, string}>
+     *   the field of the parent entity type and the field of the parent id, by
+     *   entity type
+     */
+    private function parentFields(): array
+    {
+        $fields = [];
+        foreach ($this->entityTypeManager->getDefinitions() as $entityTypeId => $entityType) {
+            $typeField = $entityType->get('entity_revision_parent_type_field');
+            $idField = $entityType->get('entity_revision_parent_id_field');
+            if (is_string($typeField) && is_string($idField) && $this->applies((string) $entityTypeId)) {
+                $fields[(string) $entityTypeId] = [$typeField, $idField];
+            }
+        }
+
+        return $fields;
     }
 
     /**

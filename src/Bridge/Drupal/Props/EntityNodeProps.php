@@ -17,11 +17,6 @@ use Dpi\Graph\Props;
 /**
  * The properties of a content entity node (DrupalEntityNode).
  *
- * The properties are `type`, `kind` and `label` (DrupalNodePropsTrait), the
- * `bundle`, and the entity `entityType`, `entityId`, `uuid` and `present`
- * (EntityPropsTrait). For a revisionable entity, `hasForward` says whether the
- * entity has forward revisions.
- *
  * The listeners to CollectEntityPropsEvent add the other properties.
  */
 final class EntityNodeProps implements Props\NodePropsInterface
@@ -37,6 +32,16 @@ final class EntityNodeProps implements Props\NodePropsInterface
      */
     public ?bool $hasForward {
         get => $this->bool('hasForward');
+    }
+
+    /**
+     * Checks whether the entity has a past revision (RevisionState::Past).
+     *
+     * Null when the entity is not revisionable, or when the graph does not
+     * record past revisions.
+     */
+    public ?bool $hasPast {
+        get => $this->bool('hasPast');
     }
 
     /**

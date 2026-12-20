@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace Dpi\Graph\Bridge\Drupal\Map;
 
 use Dpi\Graph\Algorithm;
+use Dpi\Graph\Bridge\Drupal as Bridge;
 use Dpi\Graph\Edge;
 use Dpi\Graph\Filter;
 use Dpi\Graph\GraphStoreInterface;
@@ -76,6 +77,9 @@ final class NeighborhoodSearch
      * @param int $maxNodes
      *   the maximum number of nodes in a neighborhood, including the node
      *   searched around
+     * @param Bridge\Revision\Perspective|null $perspective
+     *   which edges the search follows, such as only the edges of the default
+     *   revisions. Null follows every edge.
      */
     public function __construct(
         private readonly GraphStoreInterface $graph,
@@ -83,6 +87,7 @@ final class NeighborhoodSearch
         private readonly array $usesCarriers = [],
         private readonly array $usedByCarriers = [],
         private readonly int $maxNodes = \PHP_INT_MAX,
+        private readonly ?Bridge\Revision\Perspective $perspective = null,
     ) {
         $this->read = new Node\Nodes();
         $this->edges = new Edge\Edges();
@@ -289,6 +294,8 @@ final class NeighborhoodSearch
      * Reads the edges of nodes in a direction, for the nodes not read before,
      * in one read.
      *
+     * An edge that does not match the perspective is skipped.
+     *
      * @param list<Id\NodeId> $ids
      *
      * @return list<Edge\Edge>
@@ -302,10 +309,14 @@ final class NeighborhoodSearch
             foreach ($unread as $id) {
                 $edgesOf[$id] = [];
             }
+            $filter = $this->perspective?->filter();
             foreach ($this->graph->algorithm(Algorithm\Neighbours\Neighbours::class)->find(new Algorithm\Neighbours\NeighboursQuery(
                 ids: $unread,
                 direction: $direction,
             )) as $edge => $props) {
+                if (null !== $filter && !$filter->edgeMatches($props->toArray())) {
+                    continue;
+                }
                 $this->edges[$edge] = $props;
                 $near = $this->near($edge, $direction);
                 $edgesOf[$near] = [...$edgesOf->get($near, []), $edge];

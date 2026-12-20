@@ -63,7 +63,16 @@ final class EntityEmbedListener
         foreach ($event->textHtml($this->references) as $text) {
             foreach (Bridge\Html\HtmlEmbeds::of($text->html, Bridge\Html\HtmlEmbeds::ENTITY) as $embed) {
                 if ($this->entityTypeManager->getDefinition($embed->entityType, false) instanceof ConfigEntityTypeInterface) {
-                    $event->load->defer(new Bridge\Source\Embed\ConfigEmbed($event->from, $embed, $text->field->name, $text->langcode, $event->default, $event->latest));
+                    $event->load->defer(new Bridge\Source\Embed\ConfigEmbed(
+                        from: $event->from,
+                        embed: $embed,
+                        field: $text->field->name,
+                        langcode: $text->langcode,
+                        default: $event->default,
+                        latest: $event->latestIn($text->langcode),
+                        past: $event->past,
+                        forward: $event->forwardIn($text->langcode),
+                    ));
                 } elseif (null !== $embed->id) {
                     $event->addEdge(
                         to: Bridge\Node\DrupalEntityNode::for(Bridge\Entity\EntityId::of($embed->entityType, $embed->id)),
@@ -72,7 +81,17 @@ final class EntityEmbedListener
                         langcode: $text->langcode,
                     );
                 } elseif (null !== $embed->uuid) {
-                    $event->load->defer(new Bridge\Source\Embed\UuidEmbed($event->from, $embed->entityType, $embed->uuid, $text->field->name, $text->langcode, $event->default, $event->latest));
+                    $event->load->defer(new Bridge\Source\Embed\UuidEmbed(
+                        from: $event->from,
+                        entityType: $embed->entityType,
+                        uuid: $embed->uuid,
+                        field: $text->field->name,
+                        langcode: $text->langcode,
+                        default: $event->default,
+                        latest: $event->latestIn($text->langcode),
+                        past: $event->past,
+                        forward: $event->forwardIn($text->langcode),
+                    ));
                 }
             }
         }

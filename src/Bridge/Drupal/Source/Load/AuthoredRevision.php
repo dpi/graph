@@ -29,6 +29,10 @@ final readonly class AuthoredRevision
      *   the translation that each language reads
      *   (CollectRevisionEvent::translations()). A langcode, or
      *   EdgeSet::LANGCODE_ALL, => the langcode of the translation.
+     * @param list<string> $latest
+     *   the keys of $languages in which the revision is latest
+     * @param list<string> $forward
+     *   the keys of $languages in which the revision is forward
      */
     public function __construct(
         public Id\NodeId $from,
@@ -36,7 +40,9 @@ final readonly class AuthoredRevision
         public int|string $revisionId,
         public array $languages,
         public bool $default,
-        public bool $latest,
+        public array $latest,
+        public bool $past = false,
+        public array $forward = [],
     ) {
     }
 }

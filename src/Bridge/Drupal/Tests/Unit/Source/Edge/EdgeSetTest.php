@@ -71,7 +71,7 @@ final class EdgeSetTest extends TestCase
         );
 
         self::assertCount(1, $edges);
-        self::assertSame(['relation' => 'reference', 'field' => 'field_media_image,thumbnail', 'langcode' => 'en', 'default' => true, 'latest' => true, 'references' => ['reference:field_media_image:en:default', 'reference:thumbnail:en:latest']], self::values($edges->edges())[0][2]);
+        self::assertSame(['relation' => 'reference', 'field' => 'field_media_image,thumbnail', 'langcode' => 'en', 'default' => true, 'latest' => true, 'forward' => true, 'references' => ['reference:field_media_image:en:default', 'reference:thumbnail:en:latest']], self::values($edges->edges())[0][2]);
     }
 
     /**
@@ -145,7 +145,7 @@ final class EdgeSetTest extends TestCase
         );
 
         self::assertSame(
-            ['relation' => 'owner,last-modified-by,created-by,revised-by', 'field' => 'uid', 'langcode' => '*', 'default' => true, 'latest' => true, 'references' => ['created-by::fr:default+latest', 'last-modified-by::en:default+latest', 'last-modified-by::fr:default', 'owner:uid:*:default+latest', 'revised-by::fr:none']],
+            ['relation' => 'owner,last-modified-by,created-by,revised-by', 'field' => 'uid', 'langcode' => '*', 'default' => true, 'latest' => true, 'forward' => true, 'references' => ['created-by::fr:default+latest', 'last-modified-by::en:default+latest', 'last-modified-by::fr:default', 'owner:uid:*:default+latest', 'revised-by::fr:none']],
             self::values($edges->edges())[0][2],
             'One edge, each relation, field and language once, in every language when in each in the same revisions; a field only for a relation a field contains',
         );
@@ -179,7 +179,7 @@ final class EdgeSetTest extends TestCase
         );
 
         self::assertSame(
-            ['relation' => 'component', 'langcode' => '*', 'default' => true, 'latest' => true, 'references' => ['component::*:default+latest'], 'region' => 'first,second'],
+            ['relation' => 'component', 'langcode' => '*', 'default' => true, 'latest' => true, 'forward' => true, 'references' => ['component::*:default+latest'], 'region' => 'first,second'],
             self::values($edges->edges())[0][2],
         );
     }
@@ -311,5 +311,20 @@ final class EdgeSetTest extends TestCase
         }
 
         return $values;
+    }
+
+    /**
+     * An edge is forward when a forward revision contains the edge, and not when one revision is both default and latest.
+     */
+    public function testForward(): void
+    {
+        $edges = new Bridge\Source\Edge\EdgeSet(['en']);
+        $edges[] = new Bridge\Source\Edge\DrupalEntityReferenceEdge(from: Id\NodeId::of('node:1'), to: Id\NodeId::of('media:2'), relation: Bridge\Source\Edge\Relation::REFERENCE, field: 'field_video', langcode: 'en', default: true, latest: true);
+        $edges[] = new Bridge\Source\Edge\DrupalEntityReferenceEdge(from: Id\NodeId::of('node:1'), to: Id\NodeId::of('media:3'), relation: Bridge\Source\Edge\Relation::REFERENCE, field: 'field_video', langcode: 'en', default: false, latest: true);
+        $props = \array_column(self::values($edges->edges()), 2);
+
+        self::assertArrayNotHasKey('forward', $props[0]);
+        self::assertTrue($props[1]['forward']);
+        self::assertFalse(Bridge\Source\Edge\ReferenceEdgeProps::of($props[0])->forward);
     }
 }
