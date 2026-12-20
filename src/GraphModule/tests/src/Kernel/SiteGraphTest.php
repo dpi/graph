@@ -357,8 +357,9 @@ final class SiteGraphTest extends KernelTestBase {
     self::assertSame(['private://contracts/signed.pdf', 'public://unused.txt'], $uris);
 
     $types = ['file', 'media', 'node', 'paragraph'];
+    $entitySource = $this->build($types);
     $entities = $this->newGraph();
-    GraphSourceLoader::load($this->container->get(EntityGraphSource::class)->withEntityTypes($types), $entities);
+    GraphSourceLoader::load($entitySource, $entities);
     self::assertSame([$signed], self::everything($entities)['files'], 'The file entity\'s file');
     self::assertTrue(self::everything($entities)['nodes'][$signed][FileNodeInterface::PRESENT], 'Looked up');
     $filesOnly = $this->newGraph();
@@ -368,10 +369,9 @@ final class SiteGraphTest extends KernelTestBase {
     self::assertTrue(self::everything($filesOnly)['nodes'][$unused][DrupalFileSystemSource::ORPHANED]);
 
     // The site, then the same sources in the other order, into another graph.
-    $this->build($types);
     $other = $this->newGraph();
     foreach ([BlockGraphSource::class, MenuGraphSource::class, EntityGraphSource::class, DrupalFileSystemSource::class] as $source) {
-      GraphSourceLoader::load($source === EntityGraphSource::class ? $this->container->get($source)->withEntityTypes($types) : $this->container->get($source), $other);
+      GraphSourceLoader::load($source === EntityGraphSource::class ? $entitySource : $this->container->get($source), $other);
     }
 
     self::assertSame(self::everything($this->graph, TRUE), self::everything($other, TRUE));
