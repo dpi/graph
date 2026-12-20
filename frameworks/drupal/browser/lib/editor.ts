@@ -110,6 +110,45 @@ export class Editor {
     await field.getByRole('textbox', { name: named('Alternative text') }).fill(alt);
   }
 
+  /**
+   * Replaces the image of an image field of the form with an image file from fixtures/images.
+   *
+   * The image in the field is removed first. The new file is uploaded under the name `as` when given.
+   */
+  async replaceUpload(label: string, fileName: string, alt: string, as?: string, scope: Scope = this.page) {
+    const field = scope.getByRole('group').filter({ has: this.page.getByText(label, { exact: true }) }).last();
+    await field.getByRole('button', { name: 'Remove' }).click();
+    await this.waitForAjax();
+    await this.uploadToField(label, fileName, alt, as, scope);
+  }
+
+  /**
+   * Replaces the image file of an image media item, by name, with an image file from fixtures/images.
+   *
+   * The media item keeps its name, and saving makes a new revision. So the first file is in a past revision of the
+   * media item only.
+   */
+  async replaceMediaImage(mediaName: string, fileName: string, alt: string, as?: string) {
+    const page = this.page;
+    await page.goto(`/media/${await this.mediaId(mediaName)}/edit`);
+    await page.getByRole('button', { name: 'Remove' }).click();
+    await this.waitForAjax();
+    await page.locator('input[type="file"]').setInputFiles(fixture(fileName, as));
+    await this.waitForAjax();
+    await page.getByRole('textbox', { name: named('Alternative text') }).fill(alt);
+    await page.getByRole('checkbox', { name: 'Create new revision' }).check();
+    await this.save();
+    await expect(page.getByRole('status', { name: 'Status message' })).toContainText('has been updated');
+  }
+
+  /** Deletes a media item, by name. What references the media item keeps the reference. */
+  async deleteMedia(mediaName: string) {
+    const page = this.page;
+    await page.goto(`/media/${await this.mediaId(mediaName)}/delete`);
+    await this.save('Delete');
+    await expect(page.getByRole('status', { name: 'Status message' })).toContainText('has been deleted');
+  }
+
   /** Gets the ID of a media item by name, from the media item link in the media overview. */
   async mediaId(mediaName: string): Promise<number> {
     const page = this.page;
@@ -164,6 +203,17 @@ export class Editor {
     await scope.getByRole('textbox', { name: named(label) })
       .or(scope.getByRole('spinbutton', { name: named(label) }))
       .fill(value);
+  }
+
+  /** Empties a formatted text field in CKEditor, so richText() replaces the text of an earlier revision. */
+  async clearRichText(label: string, scope: Scope = this.page) {
+    const editable = scope.locator('.js-form-type-textarea')
+      .filter({ has: this.page.locator('label').getByText(label, { exact: true }) })
+      .getByRole('textbox', { name: /Rich Text Editor/ });
+    await editable.click();
+    await editable.press('Control+a');
+    await editable.press('Delete');
+    await expect(editable).toHaveText('');
   }
 
   /**

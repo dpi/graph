@@ -76,6 +76,8 @@ final class AuditReportsTest extends KernelTestBase {
     self::assertIsArray($chosen);
     self::assertSame(\array_fill_keys(\array_column(AuditReport::cases(), 'value'), NULL), $chosen);
     $this->assertConfigSchemaByName('auditfiles.settings');
+    // As installed, the reports count the current and future revision states.
+    self::assertSame(['default', 'latest'], $this->config('auditfiles.settings')->get('revisions'));
 
     self::assertSame(AuditReport::cases(), $this->container->get(EnabledReports::class)->all());
     foreach (AuditReport::cases() as $report) {
@@ -178,6 +180,43 @@ final class AuditReportsTest extends KernelTestBase {
     $this->assertConfigSchemaByName('auditfiles.settings');
     self::assertFalse($this->present(AuditReport::UnusedFiles));
     self::assertTrue($this->present(AuditReport::MediaFiles));
+  }
+
+  /**
+   * Tests the revision states of the settings form.
+   *
+   * The settings page has a checkbox for each state: Past, Current and Future. Current is always counted, so the
+   * checkbox of Current is disabled. Saving the page saves the checked states, and Current.
+   */
+  public function testRevisionsForm(): void {
+    $form = $this->container->get('form_builder')->getForm(AuditfilesSettingsForm::class);
+    $revisions = $form['revisions'];
+    self::assertSame('checkboxes', $revisions['#type']);
+    self::assertSame(['past' => 'Past', 'default' => 'Current', 'latest' => 'Future'], \array_map(\strval(...), $revisions['#options']));
+    self::assertSame(['default', 'latest'], $revisions['#default_value']);
+    self::assertTrue($revisions['default']['#disabled']);
+    self::assertFalse($revisions['past']['#disabled']);
+    self::assertSame('A revision newer than the current revision, such as a draft not yet published.', (string) $revisions['latest']['#description']);
+    self::assertContains('auditfiles/settings', $revisions['#attached']['library']);
+    self::assertNotNull($this->container->get('library.discovery')->getLibraryByName('auditfiles', 'settings'));
+
+    $submit = function (array $checked): mixed {
+      $form_state = (new FormState())->setValues([
+        'graph' => 'auditfiles',
+        'status-report' => 1,
+        'revisions' => $checked,
+        'reports' => \array_fill_keys(\array_column(AuditReport::cases(), 'value'), 1),
+      ]);
+      $this->container->get('form_builder')->submitForm(AuditfilesSettingsForm::class, $form_state);
+      self::assertSame([], $form_state->getErrors());
+      $this->assertConfigSchemaByName('auditfiles.settings');
+
+      return $this->config('auditfiles.settings')->get('revisions');
+    };
+    // An unchecked checkbox, submitted programmatically, is NULL. The disabled checkbox of Current is not submitted.
+    self::assertSame(['past', 'default'], $submit(['past' => 'past', 'latest' => NULL]));
+    self::assertSame(['default'], $submit(['past' => NULL, 'latest' => NULL]));
+    self::assertSame(['past', 'default', 'latest'], $submit(['past' => 'past', 'default' => 'default', 'latest' => 'latest']));
   }
 
   /**

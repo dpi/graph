@@ -84,6 +84,15 @@ config:
           - 'https://graph.ddev.site/'
           - 'http://web/'
           - 'http://localhost/'
+    # A graph records no past revisions unless told to. The File audit graph records past revisions here, so the File
+    # audit reports can count Past (14-audit-revision-states).
+    graph.graph.auditfiles:
+      setProperties:
+        entities:
+          revisions:
+            - past
+            - default
+            - latest
     s3fs.settings:
       simpleConfigUpdate:
         bucket: graph-s3fs

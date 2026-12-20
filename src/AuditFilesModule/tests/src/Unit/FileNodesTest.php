@@ -9,7 +9,10 @@ use Dpi\Graph\AdapterGraphStore;
 use Dpi\Graph\Bridge\Drupal as Bridge;
 use Dpi\Graph\Id;
 use Dpi\Graph\Props;
+use Drupal\auditfiles\AuditedRevisions;
 use Drupal\auditfiles\FileNodes;
+use Drupal\auditfiles\Settings\AuditfilesSettings;
+use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Routing\RouteProviderInterface;
 use PHPUnit\Framework\Attributes;
 use PHPUnit\Framework\TestCase;
@@ -33,7 +36,7 @@ final class FileNodesTest extends TestCase {
     $graph->upsertNode(Id\NodeId::of(Bridge\Node\DrupalEntityNode::PREFIX . 'file:1'), Props\NodeProps::of([Bridge\Node\DrupalEntityNode::PRESENT => TRUE]));
 
     $this->expectException(\UnexpectedValueException::class);
-    \iterator_to_array((new FileNodes($graph, $this->createStub(RouteProviderInterface::class)))->entities());
+    \iterator_to_array((new FileNodes($graph, $this->createStub(RouteProviderInterface::class), $this->revisions()))->entities());
   }
 
   /**
@@ -48,14 +51,21 @@ final class FileNodesTest extends TestCase {
 
     $routes = $this->createStub(RouteProviderInterface::class);
     $routes->method('getRoutesByNames')->willReturn(['graph.node' => new Route('/admin/graph/{subject}')]);
-    $url = (new FileNodes($graph, $routes))->graph($id);
+    $url = (new FileNodes($graph, $routes, $this->revisions()))->graph($id);
     self::assertNotNull($url);
     self::assertSame('graph.node', $url->getRouteName());
     self::assertSame(['subject' => $id->value], $url->getRouteParameters());
 
     $routes = $this->createStub(RouteProviderInterface::class);
     $routes->method('getRoutesByNames')->willReturn([]);
-    self::assertNull((new FileNodes($graph, $routes))->graph($id));
+    self::assertNull((new FileNodes($graph, $routes, $this->revisions()))->graph($id));
+  }
+
+  /**
+   * Gets the counted revision states, with settings that are never read.
+   */
+  private function revisions(): AuditedRevisions {
+    return new AuditedRevisions(new AuditfilesSettings($this->createStub(ConfigFactoryInterface::class)));
   }
 
 }

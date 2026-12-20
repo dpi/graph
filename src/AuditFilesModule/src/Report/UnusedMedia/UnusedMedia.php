@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\auditfiles\Report\UnusedMedia;
 
-use Dpi\Graph\Filter;
 use Dpi\Graph\Node;
 use Drupal\auditfiles\Export;
 use Drupal\auditfiles\FileNodes;
@@ -18,8 +17,9 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
  * items are the media nodes with `present` and `managedFile`, and no edge to the node, in label order. Media of remote
  * content, such as a remote video, are not listed.
  *
- * Any edge to a media item counts: a reference field, or an embed in text, in the default or the latest revision. A
- * media item is still listed when only something that the audited graph does not read uses the media item. Examples are
+ * Any edge to a media item counts, such as a reference field or an embed in text, in a counted revision state
+ * (AuditedRevisions). For example, only an older revision of a page references a media item. The media item is listed
+ * unless Past is counted. A media item is still listed when only something that the audited graph does not read uses the media item. Examples are
  * a View, or rendered output when the graph does not render pages. The store selects the media (FileNodes), so no other
  * node is read.
  *
@@ -106,13 +106,14 @@ final readonly class UnusedMedia implements Reports\FileReportInterface {
   }
 
   /**
-   * Reads the media of a file with no edge to the media node, whose label matches the query filter, in no order.
+   * Reads the media of a file with no counted edge to the media node, whose label matches the query filter, in no
+   * order.
    *
    * @return \Generator<\Dpi\Graph\Bridge\Drupal\Node\DrupalEntityNode, \Dpi\Graph\Props\NodePropsInterface>
    *   The nodes.
    */
   private function nodes(Reports\ReportQuery $query): \Generator {
-    yield from $this->files->media(FileNodes::labelContains($query->search), [Filter\EdgeExists::noneIn()], conditions: $query->conditions);
+    yield from $this->files->media(FileNodes::labelContains($query->search), $this->files->revisions->noEdgeIn(), conditions: $query->conditions);
   }
 
 }

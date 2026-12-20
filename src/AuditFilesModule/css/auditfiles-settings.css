@@ -1,0 +1,42 @@
+/*
+ * Styles the revision states in the File audit settings as one row of checkboxes in a rounded box. Each option has
+ * padding, a label and a description, and a border separates the options.
+ *
+ * The colours come from the admin theme (the --admin-color-* tokens of core's admin theme), with fixed colours as the
+ * fallback.
+ */
+.auditfiles-revisions .form-checkboxes {
+  display: flex;
+  flex-wrap: wrap;
+  overflow: hidden;
+  border: 1px solid var(--admin-color-border, light-dark(#d3d4d9, #43454a));
+  border-radius: var(--admin-radius-m, 0.5rem);
+  background: var(--admin-color-bg-surface, light-dark(#fff, #2a2a2d));
+}
+
+.auditfiles-revisions .form-checkboxes > .form-item {
+  flex: 1 1 12rem;
+  margin: 0;
+  /* The padding at the start leaves room for the checkbox, which the admin theme places before the label. */
+  padding: 0.75rem 1rem 0.75rem 2.75rem;
+}
+
+.auditfiles-revisions .form-checkboxes > .form-item + .form-item {
+  border-inline-start: 1px solid var(--admin-color-border, light-dark(#d3d4d9, #43454a));
+}
+
+.auditfiles-revisions .form-checkboxes > .form-item:has(input:checked:not(:disabled)) {
+  background: var(--admin-color-primary-soft, light-dark(#eef3fe, #2b2e33));
+}
+
+.auditfiles-revisions .form-checkboxes > .form-item:has(input:disabled) {
+  background: var(--admin-color-bg-disabled, light-dark(#f3f4f6, #313134));
+}
+
+.auditfiles-revisions .form-checkboxes .form-item__label {
+  font-weight: 600;
+}
+
+.auditfiles-revisions .form-checkboxes .form-item__description {
+  margin-block-start: 0.25rem;
+}

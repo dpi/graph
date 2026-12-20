@@ -14,7 +14,7 @@ test('Add fields to content types, including references between them', async ({ 
     await drupal.addField(person, { label: 'Biography', group: 'Formatted text', type: 'Long text' });
   });
 
-  await test.step('Venue: address, capacity, photos, floor plan, tour video, website', async () => {
+  await test.step('Venue: address, capacity, photos, floor plan, tour video, website, signage, directions', async () => {
     await drupal.addField(venue, { label: 'Address', group: 'Plain text', type: 'Long text' });
     await drupal.addField(venue, { label: 'Capacity', group: 'Number', type: 'Integer' });
     await drupal.addField(venue, { label: 'Photos', group: 'Media', targets: ['Image'], unlimited: true });
@@ -25,6 +25,12 @@ test('Add fields to content types, including references between them', async ({ 
     // Links of other sites, so a moderated venue has links in past, current and draft revisions, and in two or three of
     // them at once (14-revision-states, the Reachability Links report).
     await drupal.addField(venue, { label: 'Website', group: 'Link', unlimited: true });
+    // An image uploaded to the venue itself. A venue is moderated, so the file of a past revision or of a draft is
+    // referenced in one revision state only (14-audit-revision-states, the Stale usage report of the File audit).
+    await drupal.addField(venue, { label: 'Signage', group: 'File upload', type: 'Image' });
+    // Rich text on a moderated type, so a link in text to a file is in one revision state only
+    // (14-audit-revision-states, the Broken file links report of the File audit).
+    await drupal.addField(venue, { label: 'Directions', group: 'Formatted text', type: 'Long text' });
   });
 
   await test.step('Event: date, venue and speakers references, paragraph body', async () => {

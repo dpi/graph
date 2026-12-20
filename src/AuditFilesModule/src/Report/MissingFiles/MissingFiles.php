@@ -102,16 +102,25 @@ final readonly class MissingFiles implements Reports\FileReportInterface {
   /**
    * Reads the missing files with a uri that match the query filter, in no order.
    *
+   * A file is read when content links to the file in a counted revision state (AuditedRevisions). The files are read
+   * once for each counted state, and each file is returned once.
+   *
    * @return \Generator<\Dpi\Graph\Source\FileSystem\FileNodeInterface, \Dpi\Graph\Props\NodePropsInterface>
    *   The nodes.
    */
   private function nodes(Reports\ReportQuery $query): \Generator {
-    foreach ($this->files->files(
-      conditions: [Filter\Condition::ne(Source\FileSystem\FileNodeInterface::PRESENT, TRUE), ...$query->conditions],
-      text: FileNodes::uriContains($query->search),
-    ) as $node => $props) {
-      if ($props->string('uri') !== NULL) {
-        yield $node => $props;
+    $read = [];
+    foreach ($this->files->revisions->edgeIn() as $linked) {
+      $nodes = $this->files->files(
+        conditions: [Filter\Condition::ne(Source\FileSystem\FileNodeInterface::PRESENT, TRUE), ...$query->conditions],
+        text: FileNodes::uriContains($query->search),
+        edges: [$linked],
+      );
+      foreach ($nodes as $node => $props) {
+        if ($props->string('uri') !== NULL && !isset($read[$node->id()->value])) {
+          $read[$node->id()->value] = TRUE;
+          yield $node => $props;
+        }
       }
     }
   }

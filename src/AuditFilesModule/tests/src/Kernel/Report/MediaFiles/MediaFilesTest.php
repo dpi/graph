@@ -7,6 +7,7 @@ namespace Drupal\Tests\auditfiles\Kernel\Report\MediaFiles;
 use Dpi\Graph\Bridge\Drupal as Bridge;
 use Dpi\Graph\GraphStoreInterface;
 use Drupal\auditfiles\AuditedGraph;
+use Drupal\auditfiles\AuditedRevisions;
 use Drupal\auditfiles\FileNodes;
 use Drupal\auditfiles\Report as Reports;
 use Drupal\auditfiles\Report\MediaFiles\Pinto as MediaFilesPinto;
@@ -188,7 +189,7 @@ final class MediaFilesTest extends KernelTestBase {
   }
 
   private function mediaFiles(): Reports\MediaFiles\MediaFiles {
-    return new Reports\MediaFiles\MediaFiles(new FileNodes($this->graph, $this->container->get('router.route_provider')));
+    return new Reports\MediaFiles\MediaFiles(new FileNodes($this->graph, $this->container->get('router.route_provider'), new AuditedRevisions($this->container->get(AuditfilesSettings::class))));
   }
 
 }

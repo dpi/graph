@@ -20,6 +20,9 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
  * other edge to the node, in `uri` order. The store selects the nodes by edges and `uri` (FileNodes). Without the file
  * usage source, the report is not available.
  *
+ * Another edge counts only in a counted revision state (AuditedRevisions). For example, only an older revision of a
+ * page references a file. The file is listed unless Past is counted.
+ *
  * @implements Reports\FileReportInterface<Reports\UsedNotReferenced\UsedNotReferencedFileCollection>
  *
  * @internal
@@ -116,7 +119,7 @@ final readonly class UsedNotReferenced implements Reports\FileReportInterface {
       yield from $this->files->entities(
         edges: [
           Filter\EdgeExists::in([FileNodes::usage()]),
-          Filter\EdgeExists::noneIn([FileNodes::reference()]),
+          ...$this->files->revisions->noEdgeIn([FileNodes::reference()]),
         ],
         text: FileNodes::uriContains($query->search),
         conditions: $query->conditions,

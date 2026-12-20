@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\auditfiles\Report\FilesOutsideMedia;
 
-use Dpi\Graph\Id;
 use Dpi\Graph\Node;
 use Drupal\auditfiles\Export;
 use Drupal\auditfiles\FileNodes;
@@ -91,7 +90,8 @@ final readonly class FilesOutsideMedia implements Reports\FileReportInterface {
   /**
    * Finds the file entities that no media item is of, whose `uri` matches the query filter, in `uri` order.
    *
-   * Media thumbnails are skipped. No file entity is found when the report is not available.
+   * A media item is of a file entity in a counted revision state (MediaFileMap::isSource()). Media thumbnails are
+   * skipped. No file entity is found when the report is not available.
    *
    * @return array<string, \Dpi\Graph\Node\NodeWithProps<\Dpi\Graph\Bridge\Drupal\Node\DrupalEntityNode>>
    *   The nodes, keyed by sort key.
@@ -101,20 +101,12 @@ final readonly class FilesOutsideMedia implements Reports\FileReportInterface {
       return [];
     }
 
-    /** @var \Dpi\Graph\Id\IdMap<\Dpi\Graph\Id\NodeId, true> $media */
-    $media = new Id\IdMap();
-    foreach ($this->map->links() as $link) {
-      if ($link->file !== NULL) {
-        $media[$link->file] = TRUE;
-      }
-    }
-
     $files = [];
     foreach ($this->files->entities(
       text: FileNodes::uriContains($query->search),
       conditions: $query->conditions,
     ) as $node => $props) {
-      if (!isset($media[$node->id()]) && !$this->map->isThumbnail($node->id())) {
+      if (!$this->map->isSource($node->id()) && !$this->map->isThumbnail($node->id())) {
         $files[($props->string('uri') ?? '') . "\0" . $node->id()->value] = new Node\NodeWithProps($node, $props);
       }
     }

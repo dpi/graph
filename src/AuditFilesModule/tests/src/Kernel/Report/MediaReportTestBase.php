@@ -162,7 +162,7 @@ abstract class MediaReportTestBase extends KernelTestBase {
   /**
    * Creates a permanent file entity, with the file on disk unless the contents are NULL.
    */
-  private function createFile(string $uri, ?string $contents): FileInterface {
+  final protected function createFile(string $uri, ?string $contents): FileInterface {
     if ($contents !== NULL) {
       file_put_contents($uri, $contents);
     }
@@ -176,7 +176,7 @@ abstract class MediaReportTestBase extends KernelTestBase {
   /**
    * Creates a media item of a file entity.
    */
-  private function createFileMedia(string $type, string $name, FileInterface $file): MediaInterface {
+  final protected function createFileMedia(string $type, string $name, FileInterface $file): MediaInterface {
     $mediaType = $this->container->get('entity_type.manager')->getStorage('media_type')->load($type);
     self::assertInstanceOf(MediaTypeInterface::class, $mediaType);
     $field = (string) $mediaType->getSource()->getSourceFieldDefinition($mediaType)?->getName();
@@ -197,7 +197,7 @@ abstract class MediaReportTestBase extends KernelTestBase {
   }
 
   final protected function files(): FileNodes {
-    return new FileNodes($this->graph, $this->container->get('router.route_provider'));
+    return new FileNodes($this->graph, $this->container->get('router.route_provider'), $this->auditedRevisions());
   }
 
   final protected function map(): MediaFileMap {

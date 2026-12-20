@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\auditfiles\Traits;
 
+use Drupal\auditfiles\AuditedRevisions;
 use Drupal\auditfiles\Report as Reports;
 use Drupal\auditfiles\Settings\AuditfilesSettings;
 use Drupal\Core\Link;
@@ -19,6 +20,13 @@ trait ReportTableTrait {
    */
   protected function reportTable(): Reports\FileReportTable {
     return new Reports\FileReportTable($this->container->get('pager.manager'), $this->container->get(AuditfilesSettings::class));
+  }
+
+  /**
+   * Gets the counted revision states, as the settings of the test choose the states.
+   */
+  protected function auditedRevisions(): AuditedRevisions {
+    return new AuditedRevisions($this->container->get(AuditfilesSettings::class));
   }
 
   /**

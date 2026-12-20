@@ -98,7 +98,8 @@ final readonly class FileReports {
    * - `file-entity`: the file entities.
    * - `usage`: the files that Drupal records usage of.
    * - `references`: the references to files in content. A reference is an edge to a file entity, such as from a file
-   *   or image field, or an edge to a file, such as from a link in text.
+   *   or image field, or an edge to a file, such as from a link in text. Only the edges in a counted revision state are
+   *   counted (AuditedRevisions).
    * - `media`: the media of a file entity (FileNodes::media()).
    *
    * @return array<string, int|null>
@@ -160,7 +161,7 @@ final readonly class FileReports {
   }
 
   /**
-   * Counts the edges to the nodes, except the edges of one relation.
+   * Counts the edges to the nodes in a counted revision state, except the edges of one relation.
    *
    * @param list<\Dpi\Graph\Id\NodeId> $nodes
    *   The nodes.
@@ -171,7 +172,9 @@ final readonly class FileReports {
     $count = 0;
     foreach (\array_chunk($nodes, self::CHUNK) as $chunk) {
       foreach ($this->graph->edges(new Filter\Criteria\EdgeCriteria(to: $chunk, conditions: [Filter\Condition::ne('relation', $relation)])) as $edge => $props) {
-        $count++;
+        if ($this->files->revisions->counts($props)) {
+          $count++;
+        }
       }
     }
 

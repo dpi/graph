@@ -17,6 +17,9 @@ use Drupal\graph\Settings\GraphPresets;
  * Graph tab preset of the file, and stops at the Used by anchors. So a referrer is the page, not the paragraph of the
  * page. The search reads the audited graph (auditfiles.usage_resolver).
  *
+ * The search follows the references of the counted revision states (AuditedRevisions::perspectives()). The search runs
+ * once for each state, and a referrer that several searches find is listed once.
+ *
  * @internal
  */
 final readonly class FileReferrers {
@@ -33,12 +36,18 @@ final readonly class FileReferrers {
    * Finds the referrers of a file that the current user can view.
    *
    * @return list<Referrer>
-   *   The referrers, in the same order as on the Graph tab.
+   *   The referrers of each counted state, in the same order as on the Graph tab.
    */
   public function of(Node\NodeInterface $file): array {
     $preset = $this->presets->for($file);
-    $usedBy = $this->usage->usedBy($file->id(), $preset->usedByAnchors, $preset->usedByCarriers, reach: $preset->usedByReach);
-    $this->entities->preload(...$usedBy);
+    $usedBy = [];
+    foreach ($this->files->revisions->perspectives() as $perspective) {
+      $usages = $this->usage->withPerspective($perspective)->usedBy($file->id(), $preset->usedByAnchors, $preset->usedByCarriers, reach: $preset->usedByReach);
+      foreach ($usages as $usage) {
+        $usedBy[$usage->end->node->id()->value] ??= $usage;
+      }
+    }
+    $this->entities->preload(...\array_values($usedBy));
     $referrers = [];
     foreach ($usedBy as $usage) {
       $node = $usage->end->node;
