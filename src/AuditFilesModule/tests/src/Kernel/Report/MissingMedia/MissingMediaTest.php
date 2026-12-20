@@ -81,7 +81,7 @@ final class MissingMediaTest extends MediaReportTestBase {
   }
 
   private function missingMedia(): Reports\MissingMedia\MissingMedia {
-    return new Reports\MissingMedia\MissingMedia(new BrokenReferences($this->graph, $this->container->get(GraphEntities::class), $this->container->get('router.route_provider')));
+    return new Reports\MissingMedia\MissingMedia(new BrokenReferences($this->graph, $this->container->get(GraphEntities::class), $this->container->get('router.route_provider')), $this->auditedRevisions());
   }
 
 }

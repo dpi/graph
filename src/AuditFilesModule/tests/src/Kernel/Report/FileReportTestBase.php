@@ -122,7 +122,7 @@ abstract class FileReportTestBase extends KernelTestBase {
   }
 
   final protected function fileNodes(): FileNodes {
-    return new FileNodes($this->graph, $this->container->get('router.route_provider'));
+    return new FileNodes($this->graph, $this->container->get('router.route_provider'), $this->auditedRevisions());
   }
 
   final protected function fileSystems(): Source\FileSystem\FileSystems {

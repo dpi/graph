@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\auditfiles\Report\MissingMedia;
 
+use Drupal\auditfiles\AuditedRevisions;
 use Drupal\auditfiles\Export;
 use Drupal\auditfiles\Report as Reports;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -17,6 +18,9 @@ use Drupal\graph\Report\BrokenReferences;
  * references to media in the audited graph (BrokenReferences). The entries are in order of the missing media item id,
  * then the referrer. The filter matches the referrer label, or the id or uuid of the missing media item.
  *
+ * A reference is listed only in a counted revision state (AuditedRevisions). For example, only an older revision of a
+ * page references a deleted media item. The reference is listed only when Past is counted.
+ *
  * The audited graph has broken references only when the graph enables the `missing-entities` feature. Without the
  * feature, the report has no entries.
  *
@@ -28,6 +32,7 @@ final readonly class MissingMedia implements Reports\FileReportInterface {
 
   public function __construct(
     private BrokenReferences $references,
+    private AuditedRevisions $revisions,
   ) {
   }
 
@@ -76,7 +81,7 @@ final readonly class MissingMedia implements Reports\FileReportInterface {
     $search = $query->search === NULL ? NULL : \mb_strtolower($query->search);
 
     return \array_filter(
-      $this->references->of('media'),
+      $this->references->of('media', $this->revisions->all() ? NULL : $this->revisions->states()),
       static fn (BrokenReference $reference): bool => $search === NULL
         || \str_contains(\mb_strtolower($reference->referrer), $search)
         || \str_contains(\mb_strtolower($reference->missing), $search),

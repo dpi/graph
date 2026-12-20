@@ -140,7 +140,7 @@ abstract class FileUsageReportTestBase extends KernelTestBase {
   }
 
   final protected function fileNodes(): FileNodes {
-    return new FileNodes($this->graph, $this->container->get('router.route_provider'));
+    return new FileNodes($this->graph, $this->container->get('router.route_provider'), $this->auditedRevisions());
   }
 
   /**

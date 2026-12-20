@@ -11,6 +11,7 @@ use Dpi\Graph\Edge;
 use Dpi\Graph\GraphStoreInterface;
 use Dpi\Graph\Id;
 use Drupal\auditfiles\AuditedGraph;
+use Drupal\auditfiles\AuditedRevisions;
 use Drupal\auditfiles\AuditReport;
 use Drupal\auditfiles\DependencyInjection\FileUsageNodePass;
 use Drupal\auditfiles\EnabledReports;
@@ -335,7 +336,7 @@ final class FileUsageTest extends KernelTestBase {
    */
   private function requirements(): AuditfilesRequirements {
     $graphs = $this->graphs();
-    $files = new FileNodes($this->graph, $this->container->get('router.route_provider'));
+    $files = new FileNodes($this->graph, $this->container->get('router.route_provider'), new AuditedRevisions($this->container->get(AuditfilesSettings::class)));
     $entities = $this->container->get(GraphEntities::class);
     $referrers = new Reports\FileReferrers(new Bridge\Usage\UsageResolver($this->graph), $entities, $this->container->get(GraphPresets::class), $files);
     $map = new MediaFileMap($this->graph, $files);
@@ -356,7 +357,7 @@ final class FileUsageTest extends KernelTestBase {
         AuditReport::UnusedMedia->value => static fn(): Reports\UnusedMedia\UnusedMedia => new Reports\UnusedMedia\UnusedMedia($files),
         AuditReport::FilesOutsideMedia->value => fn(): Reports\FilesOutsideMedia\FilesOutsideMedia => new Reports\FilesOutsideMedia\FilesOutsideMedia($files, $map, $referrers, $this->container->get('module_handler')),
         AuditReport::SharedMediaFiles->value => static fn(): Reports\SharedMediaFiles\SharedMediaFiles => new Reports\SharedMediaFiles\SharedMediaFiles($files, $map, $entities),
-        AuditReport::MissingMedia->value => fn(): Reports\MissingMedia\MissingMedia => new Reports\MissingMedia\MissingMedia(new BrokenReferences($this->graph, $entities, $this->container->get('router.route_provider'))),
+        AuditReport::MissingMedia->value => fn(): Reports\MissingMedia\MissingMedia => new Reports\MissingMedia\MissingMedia(new BrokenReferences($this->graph, $entities, $this->container->get('router.route_provider')), new AuditedRevisions($this->container->get(AuditfilesSettings::class))),
       ]),
     ), $this->container->get(EnabledReports::class));
   }

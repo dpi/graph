@@ -23,6 +23,8 @@ use Drupal\Core\Url;
  * returns each node as the class in the `class` of NodeCriteria. A node of another class means the node factory does
  * not have the class, which is an error.
  *
+ * The reports count a reference only in the counted revision states ($revisions).
+ *
  * @internal
  */
 final readonly class FileNodes {
@@ -30,6 +32,7 @@ final readonly class FileNodes {
   public function __construct(
     private GraphStoreInterface $graph,
     private RouteProviderInterface $routes,
+    public AuditedRevisions $revisions,
   ) {
   }
 
@@ -161,7 +164,7 @@ final readonly class FileNodes {
   }
 
   /**
-   * Reads the file nodes that match the conditions and text.
+   * Reads the file nodes that match the conditions, text and edges.
    *
    * @param list<\Dpi\Graph\Filter\Condition> $conditions
    *   The conditions.
@@ -169,6 +172,8 @@ final readonly class FileNodes {
    *   The text matches, in addition to the match of the id.
    * @param \Drupal\auditfiles\FileSystemKind|null $kind
    *   The file system kind of the files. NULL for every kind.
+   * @param list<\Dpi\Graph\Filter\EdgeExists> $edges
+   *   The tests of the node edges.
    *
    * @return \Generator<\Dpi\Graph\Source\FileSystem\FileNodeInterface, \Dpi\Graph\Props\NodePropsInterface>
    *   The nodes, local files first, in no order.
@@ -176,11 +181,12 @@ final readonly class FileNodes {
    * @throws \UnexpectedValueException
    *   When the node factory builds a node that is not a FileNodeInterface.
    */
-  public function files(array $conditions = [], array $text = [], ?FileSystemKind $kind = NULL): \Generator {
+  public function files(array $conditions = [], array $text = [], ?FileSystemKind $kind = NULL, array $edges = []): \Generator {
     foreach ($kind === NULL ? FileSystemKind::cases() : [$kind] as $each) {
       $criteria = new Filter\Criteria\NodeCriteria(
         conditions: $conditions,
         text: [Filter\TextMatch::startsWith('id', $each->prefix()), ...$text],
+        edges: $edges,
         class: Source\FileSystem\FileNodeInterface::class,
       );
       yield from $this->graph->nodes($criteria);

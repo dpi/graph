@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace Drupal\auditfiles\Settings;
 
+use Dpi\Graph\Bridge\Drupal as Bridge;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
 
 /**
  * Reads the auditfiles.settings config.
  *
- * The settings are whether the status report has the reports (AuditfilesRequirements), and how many entries a report
- * page lists (FileReportTable). The audited graph is not read here, because the audited graph is built into the
+ * The settings are whether the status report has the reports (AuditfilesRequirements), how many entries a report page
+ * lists (FileReportTable), and the revision states that the reports count (AuditedRevisions). The audited graph is not read here, because the audited graph is built into the
  * container (AuditedGraph).
  *
  * Each setting is read from the config on each use, so a change saved during the request is used.
@@ -41,6 +42,20 @@ final class AuditfilesSettings {
       $items = $this->config()->get('items-per-page');
 
       return \is_int($items) && $items > 0 ? $items : 50;
+  }
+  }
+
+  /**
+   * The revision states in which the reports count a reference.
+   *
+   * The default revision is always counted. When the setting is missing, the default and latest revisions are counted.
+   */
+  public Bridge\Revision\RevisionStates $revisions {
+  get {
+      $values = $this->config()->get('revisions');
+      $states = \is_array($values) ? Bridge\Revision\RevisionStates::fromValues($values) : Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Latest);
+
+      return $states->with(Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Default));
   }
   }
 

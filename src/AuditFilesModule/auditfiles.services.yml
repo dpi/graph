@@ -13,6 +13,7 @@ services:
   Drupal\auditfiles\FileUsageGraphs: ~
 
   Drupal\auditfiles\Settings\AuditfilesSettings: ~
+  Drupal\auditfiles\AuditedRevisions: ~
 
   # AuditfilesServiceProvider defines the graph store of the audited graph, auditfiles.graph_store, which the reports
   # read instead of the store of the default connection.
