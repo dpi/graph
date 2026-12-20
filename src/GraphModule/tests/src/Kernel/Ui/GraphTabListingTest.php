@@ -15,6 +15,8 @@ use Drupal\graph\Ui\Controller\EntityGraphController;
 use Drupal\graph\Ui\Controller\GraphController;
 use Drupal\graph\Ui\ParamConverter\GraphNodeConverter;
 use Drupal\graph\Ui\Redirect\EntityGraphNodeRedirect;
+use Drupal\graph\Ui\Tab\GraphTabBuilder;
+use Drupal\graph\Ui\Tab\UsageTable;
 use Drupal\node\Entity\Node;
 use Drupal\Tests\SchemaCheckTestTrait;
 use Drupal\webform\Entity\Webform;
@@ -30,6 +32,8 @@ use function Safe\file_put_contents;
  * The tab also shows the node props, unless the settings disable the table.
  */
 #[CoversClass(GraphController::class)]
+#[CoversClass(GraphTabBuilder::class)]
+#[CoversClass(UsageTable::class)]
 #[CoversClass(EntityGraphController::class)]
 #[Group('graph')]
 #[RunTestsInSeparateProcesses]
@@ -51,7 +55,7 @@ final class GraphTabListingTest extends GraphTabTestBase {
    * The Properties table lists the node props.
    */
   public function testProperties(): void {
-    $tab = $this->container->get('class_resolver')->getInstanceFromDefinition(GraphController::class)->tab(Bridge\Node\DrupalEntityNode::fromEntity($this->article), $this->presetFor(Bridge\Node\DrupalEntityNode::fromEntity($this->article)));
+    $tab = $this->container->get('class_resolver')->getInstanceFromDefinition(GraphTabBuilder::class)->tab(Bridge\Node\DrupalEntityNode::fromEntity($this->article), $this->presetFor(Bridge\Node\DrupalEntityNode::fromEntity($this->article)));
     self::assertSame('Hello', $tab->props['label'] ?? NULL);
     self::assertSame('article', $tab->props['bundle'] ?? NULL);
   }

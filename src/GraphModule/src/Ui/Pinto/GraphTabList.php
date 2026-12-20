@@ -11,11 +11,7 @@ use Pinto\List\ObjectListInterface;
 use Pinto\List\ObjectListTrait;
 
 /**
- * Lists the Graph tab theme objects (GraphController).
- *
- * The theme objects are the page, each of the two sections, the link to the graph of a listed node, the timing of a
- * query, the path of a usage, a badge, and the map. The template of each case is the case value with hyphens, in
- * templates/.
+ * Lists the Graph tab theme objects (GraphTabBuilder).
  *
  * @internal
  */
@@ -46,6 +42,10 @@ enum GraphTabList: string implements ObjectListInterface {
 
   #[Definition(GraphTabBadge::class)]
   case Badge = 'graph_tab_badge';
+
+  #[Definition(RevisionControl\RevisionControl::class)]
+  #[DependencyOn(dependency: 'core/drupal.htmx')]
+  case RevisionControl = 'graph_revision_control';
 
   public function templateDirectory(): string {
     return '@graph/templates';

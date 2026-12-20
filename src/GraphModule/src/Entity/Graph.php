@@ -62,6 +62,7 @@ use Drupal\graph\Sync\GraphUpdates;
     'namespace',
     'sources',
     'listeners',
+    'entities',
     'updates',
   ],
 )]
@@ -105,6 +106,15 @@ final class Graph extends ConfigEntityBase {
    * @var list<string>|null
    */
   protected ?array $listeners = NULL;
+
+  /**
+   * The entity settings of the graph, as an array (EntitySettings::toArray()).
+   *
+   * An empty array means the default settings. The default and latest revisions are then recorded.
+   *
+   * @var array<string, mixed>
+   */
+  protected array $entities = [];
 
   /**
    * How the graph is kept up to date, a GraphUpdates enum value.
@@ -151,6 +161,19 @@ final class Graph extends ConfigEntityBase {
     return $this;
   }
 
+  /**
+   * Gets the entity settings of the graph.
+   */
+  public function entitySettings(): Bridge\Source\EntitySettings {
+    return Bridge\Source\EntitySettings::fromArray($this->entities);
+  }
+
+  public function setEntitySettings(Bridge\Source\EntitySettings $settings): static {
+    $this->entities = $settings->toArray();
+
+    return $this;
+  }
+
   public function updates(): GraphUpdates {
     return GraphUpdates::tryFrom($this->updates) ?? GraphUpdates::Seed;
   }
@@ -159,6 +182,8 @@ final class Graph extends ConfigEntityBase {
     parent::preSave($storage);
     // When no features are set, save the features enabled by default.
     $this->listeners ??= Bridge\DependencyInjection\EntityGraphListenersPass::enabledByDefault();
+    // When nothing is set, save the defaults.
+    $this->entities = $this->entitySettings()->toArray();
   }
 
   /**

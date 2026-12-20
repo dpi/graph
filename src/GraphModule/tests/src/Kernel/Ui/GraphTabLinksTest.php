@@ -11,6 +11,8 @@ use Drupal\Core\ParamConverter\ParamNotConvertedException;
 use Drupal\Core\Url;
 use Drupal\graph\Ui\Controller\EntityGraphController;
 use Drupal\graph\Ui\Controller\GraphController;
+use Drupal\graph\Ui\Tab\GraphTabBuilder;
+use Drupal\graph\Ui\Tab\UsageTable;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -25,6 +27,8 @@ use function Safe\file_put_contents;
  * the page of a node by id.
  */
 #[CoversClass(GraphController::class)]
+#[CoversClass(GraphTabBuilder::class)]
+#[CoversClass(UsageTable::class)]
 #[CoversClass(EntityGraphController::class)]
 #[Group('graph')]
 #[RunTestsInSeparateProcesses]

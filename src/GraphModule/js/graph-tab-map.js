@@ -12,6 +12,10 @@
  * page's node and Focus button label. A page without the map, or a request that fails, loads as a new page instead
  * (the server answers with HX-Redirect).
  *
+ * The map follows the edges in the revision state of the tab (data-revision: past, default or latest). The revision
+ * control swaps the tab in place, and soft navigation keeps the map. The data-graph-map-next element of the new tab
+ * has the new state, and the map then draws itself again in that state.
+ *
  * Each control has a key, and + and - zoom, as a map's keys are: pressed alone, while the map has the focus (the
  * canvas, clicked or tabbed to, or a control). ? shows each control's key on the control, and ? again or Escape hides
  * the keys.
@@ -316,6 +320,10 @@ class GraphMap {
   // The node of the page: another node's, after the node's graph opens in place.
   #subject;
 
+  // The revision state whose edges the map follows (past, default or latest). This is the state of the tab, and
+  // changes when the revision control swaps the tab.
+  #revision;
+
   // How many hops out from each node the map has been expanded, starting with the subject.
   #expanded = new Map();
 
@@ -359,6 +367,7 @@ class GraphMap {
     this.#legend = element('legend');
 
     this.#subject = root.dataset.subject;
+    this.#revision = root.dataset.revision || 'default';
     this.#hops = Number(root.dataset.hops);
     this.#maxHops = Number(root.dataset.maxHops);
     this.#maxNodes = Number(root.dataset.maxNodes);
@@ -590,6 +599,7 @@ class GraphMap {
     url.searchParams.set('hops', String(hops));
     url.searchParams.set('uses', this.#uses.checked ? '1' : '0');
     url.searchParams.set('used_by', this.#usedBy.checked ? '1' : '0');
+    url.searchParams.set('revision', this.#revision);
     const response = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin', signal });
     if (!response.ok) {
       throw new Error(`${response.status} ${response.statusText}`);
@@ -882,10 +892,20 @@ class GraphMap {
   }
 
   /**
-   * Makes the map follow a page's data-graph-map-next element: the map takes the node of the page, and the Focus
-   * button's label, which htmx drops for the kept map.
+   * Makes the map follow the data-graph-map-next element of a page.
+   *
+   * The map takes the node and the revision state of the page, and draws the map again when the state changed. The
+   * map also takes the label of the Focus button, because htmx does not update the label of a map that is kept.
    */
   follow(next) {
+    const revision = next.dataset.revision || 'default';
+    if (revision !== this.#revision) {
+      this.#revision = revision;
+      this.#root.dataset.revision = revision;
+      if (next.dataset.subject === this.#subject) {
+        this.#redraw(this.#expanded.get(this.#subject) || this.#hops);
+      }
+    }
     if (next.dataset.subject !== this.#subject) {
       this.#rebase(next.dataset.subject);
     }

@@ -1,0 +1,31 @@
+{#
+/**
+ * @file
+ * The revision control of the Graph tab, which chooses the revisions that the tab follows: Past, Current or Latest.
+ *
+ * Available variables:
+ * - label: the label of the control.
+ * - options: an option per revision state the graph records. Unavailable state are dimmed.
+ *
+ * @see \Drupal\graph\Ui\Pinto\RevisionControl\RevisionControl
+ * @see \Drupal\graph\Ui\Pinto\RevisionControl\RevisionOption
+ */
+#}
+{% types {
+  label: 'string|\\Stringable',
+  options: 'list<\\Drupal\\graph\\Ui\\Pinto\\RevisionControl\\RevisionOption>',
+} %}
+<nav class="graph-revision-control" aria-label="{{ label }}" data-graph-revision-control>
+  <span class="graph-revision-control__label" aria-hidden="true">{{ label }}</span>
+  <ul class="graph-revision-control__options">
+    {% for option in options %}
+      <li class="graph-revision-control__item">
+        {% if option.available %}
+          <a href="{{ option.url }}"{{ option.htmx.addClass('graph-revision-control__option', option.current ? 'graph-revision-control__option--current') }} title="{{ option.description }}" data-revision="{{ option.state.value }}"{% if option.current %} aria-current="true"{% endif %}>{{ option.label }}</a>
+        {% else %}
+          <span class="graph-revision-control__option graph-revision-control__option--unavailable" title="{{ option.description }}" data-revision="{{ option.state.value }}" aria-disabled="true">{{ option.label }}</span>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+</nav>

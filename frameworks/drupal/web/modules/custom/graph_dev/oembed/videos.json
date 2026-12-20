@@ -1,5 +1,11 @@
 {
   "remote:youtube:GraphDemo01": {"title": "Opening keynote recording", "author_name": "Falkor Conference"},
   "remote:youtube:GraphDemo02": {"title": "Grace Hopper on the nanosecond", "author_name": "Falkor Conference"},
-  "remote:vimeo:900000001": {"title": "Venue tour: Babbage Hall", "author_name": "Falkor Conference"}
+  "remote:vimeo:900000001": {"title": "Venue tour: Babbage Hall", "author_name": "Falkor Conference"},
+  "remote:youtube:GraphTour01": {"title": "Elliott Hall tour, as it was", "author_name": "Falkor Conference"},
+  "remote:youtube:GraphTour02": {"title": "Elliott Hall tour, as it is", "author_name": "Falkor Conference"},
+  "remote:vimeo:900000002": {"title": "Elliott Hall tour, as it will be", "author_name": "Falkor Conference"},
+  "remote:youtube:GraphTour03": {"title": "Pilot ACE Hall tour", "author_name": "Falkor Conference"},
+  "remote:youtube:GraphTour04": {"title": "Colossus Hall tour", "author_name": "Falkor Conference"},
+  "remote:youtube:GraphTour05": {"title": "Manchester Baby Hall tour", "author_name": "Falkor Conference"}
 }

@@ -33,6 +33,11 @@ graph.listeners:
   route_name: graph.listeners
   base_route: graph.status
   weight: 20
+graph.entities:
+  title: 'Entities'
+  route_name: graph.entities
+  base_route: graph.status
+  weight: 25
 graph.file_systems:
   title: 'File systems'
   route_name: graph.file_systems

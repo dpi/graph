@@ -6,6 +6,7 @@ namespace Drupal\graph\Ui;
 
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\graph\GraphServiceProvider;
+use Drupal\graph\Ui\ArgumentResolver\ChosenRevisionResolver;
 use Drupal\graph\Ui\Controller\EntityGraphController;
 use Drupal\graph\Ui\Controller\GraphController;
 use Drupal\graph\Ui\Controller\GraphNeighborhoodController;
@@ -17,27 +18,20 @@ use Drupal\graph\Ui\Redirect\GraphNodeRedirectInterface;
 use Drupal\graph\Ui\Routing\GraphRouteEnhancer;
 use Drupal\graph\Ui\Routing\GraphRoutes;
 use Drupal\graph\Ui\Routing\GraphRouteSubscriber;
+use Drupal\graph\Ui\Tab\ApplicableStates;
+use Drupal\graph\Ui\Tab\GraphTabBuilder;
+use Drupal\graph\Ui\Tab\MapData;
+use Drupal\graph\Ui\Tab\TimingText;
+use Drupal\graph\Ui\Tab\UsageTable;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Reference;
 
 /**
  * Registers the UI services, hooks and theme objects when the UI is enabled.
  *
  * The graph.ui parameter decides whether the UI is enabled, and is resolved here from the parameter or from config.
  * With the UI disabled, none of the UI services, hooks or Graph tab theme objects are in the container.
- *
- * Nothing in the UI is found by discovery:
- * - the services are not in graph.services.yml.
- * - the hooks are outside the Hook namespace that the core HookCollectorPass scans.
- * - the theme objects are outside the Pinto namespace that Pinto scans.
- *
- * The site services.yml, which may set graph.ui, is loaded after register() of the module. So the UI is registered in a
- * compiler pass, in two steps (GraphServiceProvider):
- *
- * - services(): registers the services, with the tags, and the theme objects (pinto.lists). Runs before the passes that
- *   collect tagged services, and before the Pinto pass.
- * - hooks(): registers the hooks of each hook class (#[Hook]). Runs after HookCollectorPass collects the other module
- *   hooks, and before HookCollectorKeyValueWritePass stores the hooks.
  *
  * @internal
  */
@@ -50,6 +44,12 @@ final readonly class GraphUiPass implements CompilerPassInterface {
     GraphController::class => [],
     EntityGraphController::class => [],
     GraphNeighborhoodController::class => [],
+    ChosenRevisionResolver::class => [],
+    GraphTabBuilder::class => [],
+    ApplicableStates::class => [],
+    UsageTable::class => [],
+    TimingText::class => [],
+    MapData::class => [],
     GraphRoutes::class => [],
     GraphRouteSubscriber::class => ['event_subscriber'],
     GraphRouteEnhancer::class => ['route_enhancer'],
@@ -104,6 +104,8 @@ final readonly class GraphUiPass implements CompilerPassInterface {
       }
     }
 
+    self::addArgumentResolver($container);
+
     $lists = $container->hasParameter('pinto.lists') ? $container->getParameter('pinto.lists') : [];
     $container->setParameter('pinto.lists', [...(\is_array($lists) ? $lists : []), Pinto\GraphTabList::class]);
   }
@@ -119,6 +121,27 @@ final readonly class GraphUiPass implements CompilerPassInterface {
     $setByParameter = $container->hasParameter('graph.ui') && $container->getParameter('graph.ui') === FALSE;
     $container->setParameter('graph.ui', !$setByParameter && GraphServiceProvider::fromConfig('ui') !== FALSE);
     $container->setParameter('graph.ui_set_by_parameter', $setByParameter);
+  }
+
+  /**
+   * Adds the resolver of the chosen revision state (ChosenRevisionResolver) to the argument resolver of the site.
+   *
+   * The resolvers are a list in the second argument of the argument resolver (`core.services.yml`). The resolver is
+   * added before the resolver of default values, so an argument with a default gets the state of the request.
+   */
+  private static function addArgumentResolver(ContainerBuilder $container): void {
+    if (!$container->hasDefinition('http_kernel.controller.argument_resolver')) {
+      return;
+    }
+    $definition = $container->getDefinition('http_kernel.controller.argument_resolver');
+    $resolvers = $definition->getArgument(1);
+    if (!\is_array($resolvers)) {
+      return;
+    }
+    $resolvers = \array_values($resolvers);
+    $default = \array_find_key($resolvers, static fn(mixed $resolver): bool => $resolver instanceof Reference && (string) $resolver === 'argument_resolver.default');
+    \array_splice($resolvers, $default ?? \count($resolvers), 0, [new Reference(ChosenRevisionResolver::class)]);
+    $definition->setArgument(1, $resolvers);
   }
 
   /**

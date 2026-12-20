@@ -31,6 +31,9 @@ use Drupal\graph\Ui\GraphTabAccess;
 use Drupal\graph\Ui\Hook\GraphTabHooks;
 use Drupal\graph\Ui\Pinto as UiPinto;
 use Drupal\graph\Ui\Routing\GraphRouteSubscriber;
+use Drupal\graph\Ui\Tab\GraphTabBuilder;
+use Drupal\graph\Ui\Tab\MapData;
+use Drupal\graph\Ui\Tab\UsageTable;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\graph\Traits\ForbiddenOperationsTrait;
 use Drupal\Tests\SchemaCheckTestTrait;
@@ -47,10 +50,13 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  *
  * @phpstan-type Neighborhood array{hops: int, truncated: bool, took: float|int|null, connection: string|null, nodes: list<array<string, mixed>>, edges: list<MapEdge>}
  *
- * @phpstan-import-type MapEdge from GraphNeighborhoodController
+ * @phpstan-import-type MapEdge from MapData
  */
 #[CoversClass(GraphController::class)]
+#[CoversClass(GraphTabBuilder::class)]
+#[CoversClass(UsageTable::class)]
 #[CoversClass(GraphNeighborhoodController::class)]
+#[CoversClass(MapData::class)]
 #[CoversClass(GraphEntities::class)]
 #[CoversClass(GraphTabHooks::class)]
 #[CoversClass(GraphRouteSubscriber::class)]
@@ -294,13 +300,14 @@ final class GraphMapTest extends GraphTabTestBase {
     $map = $this->map($this->article);
     self::assertNotNull($map);
     self::assertFalse($map->softNavigation);
-    [$html, $libraries] = $this->rendered($this->page($this->article));
+    [$html] = $this->rendered($this->page($this->article));
     self::assertStringContainsString('data-graph-map', $html);
-    self::assertStringNotContainsString('data-soft-navigation', $html);
-    self::assertStringNotContainsString('data-hx-', $html);
     self::assertStringNotContainsString(UiPinto\GraphMap::NEXT, $html);
     self::assertStringNotContainsString('id="' . UiPinto\GraphMap::HTML_ID . '"', $html);
-    self::assertNotContains('core/drupal.htmx', $libraries);
+    // The revision control has htmx attributes too, so only the map is checked.
+    self::assertSame(1, \preg_match('~<section class="graph-map".*?</section>~s', $html, $map));
+    self::assertStringNotContainsString('data-soft-navigation', $map[0]);
+    self::assertStringNotContainsString('data-hx-', $map[0]);
   }
 
   /**
@@ -726,7 +733,7 @@ final class GraphMapTest extends GraphTabTestBase {
   private function tab(Node\NodeInterface $node): UiPinto\GraphTab {
     $this->useGraph();
 
-    return $this->container->get('class_resolver')->getInstanceFromDefinition(GraphController::class)->tab($node, $this->presetFor($node));
+    return $this->container->get('class_resolver')->getInstanceFromDefinition(GraphTabBuilder::class)->tab($node, $this->presetFor($node));
   }
 
   /**

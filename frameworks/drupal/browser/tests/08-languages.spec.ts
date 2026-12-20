@@ -15,7 +15,7 @@ test('Make content and paragraphs translatable', async ({ page }) => {
   await test.step('Content types', () =>
     drupal.enableTranslation('Content', ['Person', 'Venue', 'Event', 'Landing page'], {
       Person: ['Photo', 'Expertise'],
-      Venue: ['Capacity', 'Photos'],
+      Venue: ['Capacity', 'Photos', 'Tour video', 'Website'],
       Event: ['Date', 'Venue', 'Speakers', 'Body', 'Track', 'Topics'],
       'Landing page': ['Sections', 'Featured events'],
     }));

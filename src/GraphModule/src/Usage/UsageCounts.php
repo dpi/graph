@@ -41,4 +41,18 @@ final readonly class UsageCounts implements \Countable {
     return $this->usedBy + $this->uses;
   }
 
+  /**
+   * Checks whether both counts are zero.
+   */
+  public function isEmpty(): bool {
+    return $this->count() === 0;
+  }
+
+  /**
+   * Checks whether the Used by count and the Uses count are the same as in $other.
+   */
+  public function equals(self $other): bool {
+    return $this->usedBy === $other->usedBy && $this->uses === $other->uses;
+  }
+
 }

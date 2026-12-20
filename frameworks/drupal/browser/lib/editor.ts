@@ -453,6 +453,34 @@ export class Editor {
   }
 
   /**
+   * Removes a paragraph from a Paragraphs field, by the paragraph's row (from paragraphs()).
+   *
+   * The paragraph stays in the earlier revisions of the host.
+   */
+  async removeParagraph(fieldLabel: string, row: Locator, scope: Scope = this.page) {
+    const items = this.paragraphs(fieldLabel, scope);
+    const before = await items.count();
+    // The sidebar panel of the form covers the actions of a wide row, so the panel is hidden meanwhile.
+    const hide = this.page.getByRole('button', { name: 'Hide sidebar panel' });
+    const hidden = await hide.isVisible();
+    if (hidden) await hide.click();
+    // The actions of the paragraph come first in the row, before the actions of nested paragraphs.
+    await row.getByRole('button', { name: 'Toggle Actions' }).first().click();
+    await row.getByRole('button', { name: 'Remove', exact: true }).first().click();
+    await this.waitForAjax();
+    await expect(items).toHaveCount(before - 1);
+    if (hidden) await this.page.getByRole('button', { name: 'Show sidebar panel' }).click();
+  }
+
+  /**
+   * Replaces the item of a single reference field with another, by title.
+   */
+  async repick(label: string, title: string, scope: Scope = this.page) {
+    await scope.getByRole('textbox', { name: named(label) }).fill('');
+    await this.pick(label, title, scope);
+  }
+
+  /**
    * Gets the paragraphs already in a Paragraphs field.
    *
    * On new content, a field that allows a single paragraph type starts with one paragraph of that type. The result
@@ -728,7 +756,8 @@ export class Editor {
 
   /** Describes the revision being saved in its revision log message. */
   async logMessage(message: string) {
-    await this.type('Revision log message', message);
+    // A translation form labels the revision fields "(all languages)" when untranslatable fields are hidden.
+    await this.page.getByRole('textbox', { name: /^Revision log message( \(all languages\))?( ?\*)?$/ }).fill(message);
   }
 
   /**

@@ -115,6 +115,14 @@ graph.listeners:
   requirements:
     _permission: 'administer graph'
 
+graph.entities:
+  path: '/admin/config/graph/entities'
+  defaults:
+    _form: '\Drupal\graph\Form\GraphEntitiesForm'
+    _title: 'Graph entities'
+  requirements:
+    _permission: 'administer graph'
+
 graph.file_systems:
   path: '/admin/config/graph/file-systems'
   defaults:

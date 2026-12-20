@@ -172,7 +172,7 @@ final class GraphLocalTask extends LocalTaskDefault implements ContainerFactoryP
       if ($preset->tabCounts === GraphTabCounts::None) {
         return [];
       }
-      $counts = $this->counter->forPreset($node, $preset);
+      $counts = $this->counter->forPreset($node, $preset, Bridge\Revision\Perspective::of());
     }
     catch (\Exception $e) {
       $this->uncacheable = TRUE;

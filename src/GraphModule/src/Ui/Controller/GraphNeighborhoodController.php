@@ -6,46 +6,37 @@ namespace Drupal\graph\Ui\Controller;
 
 use Dpi\Graph\AdapterGraphStore;
 use Dpi\Graph\Bridge\Drupal as Bridge;
-use Dpi\Graph\Edge;
 use Dpi\Graph\GraphStoreInterface;
 use Dpi\Graph\Id;
 use Dpi\Graph\Node;
-use Dpi\Graph\Props;
 use Dpi\Graph\Traversal;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
-use Drupal\Core\Url;
 use Drupal\graph\Display\GraphEntities;
-use Drupal\graph\Settings\GraphFacets;
 use Drupal\graph\Settings\GraphProfiling;
 use Drupal\graph\Settings\GraphSettings;
 use Drupal\graph\Settings\Preset;
+use Drupal\graph\Ui\Tab\MapData;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Stopwatch\Stopwatch;
+use Symfony\Component\Stopwatch\StopwatchEvent;
 
 /**
  * Returns the neighborhood of a node as JSON, for the Graph tab map.
  *
- * The route is graph.neighborhood. The neighborhood is every node within `?hops=` edges of the node, and the edges
- * between those nodes (NeighborhoodSearch). The search uses the carriers of the node preset, and returns only the nodes
- * the user can view.
- *
  * @internal
- *
- * @phpstan-type MapNode array{id: string, label: string, kind: string, type: string, hops: int, url: string|null, graph: string}
- * @phpstan-type MapEdge array{from: string, to: string, relation: string, field: string}
  */
 final class GraphNeighborhoodController implements ContainerInjectionInterface {
 
   public function __construct(
     private readonly GraphStoreInterface $graph,
     private readonly GraphEntities $entities,
-    private readonly GraphFacets $facets,
     private readonly GraphSettings $settings,
+    private readonly MapData $mapData,
   ) {
   }
 
@@ -74,7 +65,9 @@ final class GraphNeighborhoodController implements ContainerInjectionInterface {
   /**
    * Returns the neighborhood as JSON.
    *
-   * Not found when the layout of the node preset has no map.
+   * The neighborhood has the nodes within $hops edges of the node. $uses follows the edges to the nodes that the node
+   * uses, and $usedBy follows the edges from the nodes that use the node. Not found when the layout of the node preset
+   * has no map, or the node is not in the graph.
    */
   public function __invoke(
     string $id,
@@ -82,48 +75,78 @@ final class GraphNeighborhoodController implements ContainerInjectionInterface {
     #[MapQueryParameter] int $hops = 1,
     #[MapQueryParameter] bool $uses = TRUE,
     #[MapQueryParameter(name: 'used_by')] bool $usedBy = TRUE,
+    Bridge\Revision\RevisionState $state = Bridge\Revision\RevisionState::Default,
   ): JsonResponse {
     if (!$preset->mapEnabled()) {
       throw new NotFoundHttpException();
     }
-    $event = $this->settings->profiling !== GraphProfiling::Off
-      ? (new Stopwatch(TRUE))->start('neighborhood')
-      : NULL;
+    $timer = $this->timer();
     $subject = $this->load($id) ?? throw new NotFoundHttpException();
     $hops = \clamp($hops, 1, GraphSettings::NEIGHBORHOOD_MAX_HOPS);
-    $directions = [
-      ...($uses ? [Traversal\Direction::Out] : []),
-      ...($usedBy ? [Traversal\Direction::In] : []),
-    ];
 
-    $search = new Bridge\Map\NeighborhoodSearch(
+    $neighborhood = $this->search($preset, $state)->around($subject, $hops, ...self::directions($uses, $usedBy));
+    $nodes = $this->mapData->nodes($neighborhood, $state);
+    $edges = $this->mapData->edges($neighborhood);
+
+    return self::privateJson([
+      'hops' => $hops,
+      'truncated' => $neighborhood->truncated,
+      // The time from the request to the response, the same as the section totals. NULL when profiling is disabled.
+      'took' => $timer === NULL ? NULL : \round($timer->stop()->getDuration(), 2),
+      'connection' => $this->graph instanceof AdapterGraphStore ? $this->graph->connection : NULL,
+      'nodes' => $nodes,
+      'edges' => $edges,
+    ]);
+  }
+
+  /**
+   * Starts the timer of the response, or returns NULL when profiling is disabled.
+   */
+  private function timer(): ?StopwatchEvent {
+    if ($this->settings->profiling === GraphProfiling::Off) {
+      return NULL;
+    }
+
+    return (new Stopwatch(TRUE))->start('neighborhood');
+  }
+
+  /**
+   * Creates the search, with the carriers of the preset and the edges of the revision state.
+   *
+   * The search skips the nodes that the user cannot view, and stops at GraphSettings::NEIGHBORHOOD_MAX_NODES nodes.
+   */
+  private function search(Preset $preset, Bridge\Revision\RevisionState $state): Bridge\Map\NeighborhoodSearch {
+    return new Bridge\Map\NeighborhoodSearch(
       graph: $this->graph,
       visibility: $this->entities,
       usesCarriers: $preset->usesCarriers,
       usedByCarriers: $preset->usedByCarriers,
       maxNodes: GraphSettings::NEIGHBORHOOD_MAX_NODES,
+      perspective: Bridge\Revision\Perspective::of($state),
     );
-    $neighborhood = $search->around($subject, $hops, ...$directions);
+  }
 
-    $nodes = [];
-    foreach ($neighborhood->nodes as $node => $props) {
-      $nodes[] = $this->node($node, $props, $neighborhood);
-    }
-    $edges = [];
-    foreach ($neighborhood->edges as $edge => $props) {
-      $edges[] = self::edge($edge, $props);
-    }
+  /**
+   * Gets the directions to follow: out for Uses, and in for Used by.
+   *
+   * @phpstan-return list<\Dpi\Graph\Traversal\Direction>
+   */
+  private static function directions(bool $uses, bool $usedBy): array {
+    return [
+      ...($uses ? [Traversal\Direction::Out] : []),
+      ...($usedBy ? [Traversal\Direction::In] : []),
+    ];
+  }
 
-    $response = new JsonResponse([
-      'hops' => $hops,
-      'truncated' => $neighborhood->truncated,
-      // The time from the request to the response, the same as the section totals. NULL when profiling is disabled.
-      'took' => $event === NULL ? NULL : \round($event->stop()->getDuration(), 2),
-      'connection' => $this->graph instanceof AdapterGraphStore ? $this->graph->connection : NULL,
-      'nodes' => $nodes,
-      'edges' => $edges,
-    ]);
-    // The graph changes without invalidating any cache tag, so the response is private.
+  /**
+   * Creates a JSON response that is not cached.
+   *
+   * The graph changes without invalidating any cache tag, so the response is private.
+   *
+   * @phpstan-param array<string, mixed> $data
+   */
+  private static function privateJson(array $data): JsonResponse {
+    $response = new JsonResponse($data);
     $response->setPrivate();
     $response->headers->addCacheControlDirective('no-store');
 
@@ -131,45 +154,8 @@ final class GraphNeighborhoodController implements ContainerInjectionInterface {
   }
 
   /**
-   * Converts a neighborhood node to the format the map draws.
-   *
-   * @phpstan-return MapNode
+   * Loads the node, or returns NULL when the id is not a node id or the node is not in the graph.
    */
-  private function node(Node\NodeInterface $node, Props\NodePropsInterface $props, Bridge\Map\Neighborhood $neighborhood): array {
-    return [
-      'id' => $node->id()->value,
-      'label' => $this->entities->text($node, $props),
-      'kind' => $this->entities->kind($node, $props),
-      'type' => $this->typeLabel($props),
-      'hops' => $neighborhood->hops($node),
-      'url' => $this->entities->url($node, $props)?->toString(),
-      'graph' => Url::fromRoute('graph.node', ['subject' => $node->id()->value])->toString(),
-    ];
-  }
-
-  /**
-   * Converts a neighborhood edge to the format the map draws.
-   *
-   * @phpstan-return MapEdge
-   */
-  private static function edge(Edge\Edge $edge, Props\EdgePropsInterface $props): array {
-    $props = Bridge\Source\Edge\ReferenceEdgeProps::of($props);
-
-    return [
-      'from' => $edge->from->id()->value,
-      'to' => $edge->to->id()->value,
-      'relation' => \implode(',', $props->relations),
-      'field' => \implode(',', $props->fields),
-    ];
-  }
-
-  /**
-   * Gets the label that says what a node is, the same as the Type column (GraphFacets::nodeLabel()).
-   */
-  private function typeLabel(Props\NodePropsInterface $props): string {
-    return $this->facets->nodeLabel($props);
-  }
-
   private function load(string $id): ?Node\NodeWithProps {
     try {
       return $this->graph->loadNode(Id\NodeId::of($id));

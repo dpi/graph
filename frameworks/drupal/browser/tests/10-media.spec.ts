@@ -36,6 +36,16 @@ const videos = [
   'https://www.youtube.com/watch?v=GraphDemo01&t=42s',
   'https://youtu.be/GraphDemo02?si=Z3JhcGg',
   'https://player.vimeo.com/video/900000001?badge=0',
+  // The tour videos of a venue, one in each revision state (14-revision-states): Elliott Hall tour, as it was, as it
+  // is, and as it will be. Nothing else uses them.
+  'https://www.youtube.com/watch?v=GraphTour01',
+  'https://www.youtube.com/watch?v=GraphTour02',
+  'https://vimeo.com/900000002',
+  // The tour videos of three venues, each kept in two or three revision states (14-revision-states): Pilot ACE Hall
+  // tour, Colossus Hall tour and Manchester Baby Hall tour.
+  'https://www.youtube.com/watch?v=GraphTour03',
+  'https://www.youtube.com/watch?v=GraphTour04',
+  'https://www.youtube.com/watch?v=GraphTour05',
 ];
 
 for (const url of videos) {

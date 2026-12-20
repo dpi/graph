@@ -8,6 +8,9 @@ use Dpi\Graph\AdapterGraphStore;
 use Dpi\Graph\Bridge\Drupal as Bridge;
 use Drupal\graph\Ui\Controller\EntityGraphController;
 use Drupal\graph\Ui\Controller\GraphController;
+use Drupal\graph\Ui\Tab\GraphTabBuilder;
+use Drupal\graph\Ui\Tab\TimingText;
+use Drupal\graph\Ui\Tab\UsageTable;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -20,6 +23,9 @@ use function Safe\preg_replace;
  * reported by the store, and the connection searched.
  */
 #[CoversClass(GraphController::class)]
+#[CoversClass(GraphTabBuilder::class)]
+#[CoversClass(UsageTable::class)]
+#[CoversClass(TimingText::class)]
 #[CoversClass(EntityGraphController::class)]
 #[Group('graph')]
 #[RunTestsInSeparateProcesses]

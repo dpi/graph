@@ -155,7 +155,7 @@ final class GraphServiceProvider implements ServiceProviderInterface, CompilerPa
   }
 
   /**
-   * Gets the connection, namespace and enabled features of each graph (graph.graph.* listeners).
+   * Gets the settings of each graph (graph.graph.*).
    *
    * The list is empty when there is no config yet, for example while installing.
    *
@@ -177,6 +177,7 @@ final class GraphServiceProvider implements ServiceProviderInterface, CompilerPa
           connection: $graph['connection'],
           namespace: \is_string($graph['namespace'] ?? NULL) && $graph['namespace'] !== '' ? $graph['namespace'] : NULL,
           listeners: \is_array($graph['listeners'] ?? NULL) ? \array_filter($graph['listeners'], 'is_string') |> \array_values(...) : [],
+          entities: Bridge\Source\EntitySettings::fromArray(\is_array($graph['entities'] ?? NULL) ? $graph['entities'] : []),
         );
       }
     }

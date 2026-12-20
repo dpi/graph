@@ -14,12 +14,17 @@ test('Add fields to content types, including references between them', async ({ 
     await drupal.addField(person, { label: 'Biography', group: 'Formatted text', type: 'Long text' });
   });
 
-  await test.step('Venue: address, capacity, photos, floor plan', async () => {
+  await test.step('Venue: address, capacity, photos, floor plan, tour video, website', async () => {
     await drupal.addField(venue, { label: 'Address', group: 'Plain text', type: 'Long text' });
     await drupal.addField(venue, { label: 'Capacity', group: 'Number', type: 'Integer' });
     await drupal.addField(venue, { label: 'Photos', group: 'Media', targets: ['Image'], unlimited: true });
     // A document in the private file system (05-media-types).
     await drupal.addField(venue, { label: 'Floor plan', group: 'Media', targets: ['Document'] });
+    // A remote video, so a moderated venue has external media in past, current and draft revisions (14-revision-states).
+    await drupal.addField(venue, { label: 'Tour video', group: 'Media', targets: ['Remote video'] });
+    // Links of other sites, so a moderated venue has links in past, current and draft revisions, and in two or three of
+    // them at once (14-revision-states, the Reachability Links report).
+    await drupal.addField(venue, { label: 'Website', group: 'Link', unlimited: true });
   });
 
   await test.step('Event: date, venue and speakers references, paragraph body', async () => {

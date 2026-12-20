@@ -10,6 +10,8 @@
  * - usesCarriers: the labels of the carriers Uses passes through, or "nothing".
  * - usedByDirect: whether Used by lists only what references the entity itself.
  * - direct: whether Uses lists only what the entity references itself.
+ * - control: the revision control (Past, Current, Latest), or nothing when the graph records only the default
+ *   revisions.
  * - layout: the rows of the tab (GraphTabRow).
  *
  * @see \Drupal\graph\Ui\Pinto\GraphTab
@@ -22,8 +24,12 @@
   usesCarriers: 'string|\\Stringable',
   usedByDirect: 'bool',
   direct: 'bool',
+  control: 'array<string, mixed>|null',
   layout: 'list<\\Drupal\\graph\\Ui\\Pinto\\GraphTabRow>',
 } %}
+{# The id is GraphTab::HTML_ID, which the revision control swaps in place. #}
+<div id="graph-tab" class="graph-tab">
+{{ control }}
 {% for row in layout %}
   {% if row.intro %}
   <p>
@@ -46,3 +52,4 @@
     {% endfor %}
   </div>
 {% endfor %}
+</div>

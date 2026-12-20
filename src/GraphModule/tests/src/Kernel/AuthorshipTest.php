@@ -130,7 +130,7 @@ final class AuthorshipTest extends KernelTestBase {
 
     $this->build(['node', 'user']);
 
-    self::assertSame([self::nodeId($this->ann)->value => ['owner:uid:*:default+latest']], $this->references($article));
+    self::assertSame([self::nodeId($this->ann)->value => ['owner:uid:*:past+default+latest']], $this->references($article));
   }
 
   /**
@@ -154,11 +154,13 @@ final class AuthorshipTest extends KernelTestBase {
 
     $this->build(['node', 'user']);
 
+    // The past revisions are recorded too, with each language as it was in each past revision.
     $both = 'default+latest';
+    $all = 'past+default+latest';
     self::assertSame([
-      self::nodeId($this->ann)->value => ["created-by::en:$both", "last-modified-by::en:$both", "revised-by::en:$both"],
-      self::nodeId($this->bea)->value => ["last-modified-by::fr:$both", "revised-by::*:$both"],
-      self::nodeId($this->cy)->value => ["created-by::fr:$both", "revised-by::fr:$both"],
+      self::nodeId($this->ann)->value => ["created-by::en:$all", 'created-by::fr:past', "last-modified-by::en:$all", 'last-modified-by::fr:past', "revised-by::en:$all", 'revised-by::fr:past'],
+      self::nodeId($this->bea)->value => ['last-modified-by::en:past', "last-modified-by::fr:$all", "revised-by::*:$all"],
+      self::nodeId($this->cy)->value => ["created-by::fr:$all", 'last-modified-by::fr:past', "revised-by::fr:$all"],
     ], $this->references($article));
     self::assertSame([
       self::nodeId($this->cy)->value => ["created-by::*:$both", "last-modified-by::*:$both", "revised-by::*:$both"],
@@ -182,7 +184,7 @@ final class AuthorshipTest extends KernelTestBase {
     $this->build(['node', 'user']);
 
     self::assertSame([
-      self::nodeId($this->ann)->value => ['created-by::*:default+latest', 'revised-by::*:default+latest'],
+      self::nodeId($this->ann)->value => ['created-by::*:past+default+latest', 'last-modified-by::*:past', 'revised-by::*:past+default+latest'],
       self::nodeId($this->bea)->value => ['last-modified-by::*:default', 'revised-by::*:default+latest'],
       self::nodeId($this->cy)->value => ['last-modified-by::*:latest', 'revised-by::*:latest'],
     ], $this->references($article));
@@ -203,7 +205,10 @@ final class AuthorshipTest extends KernelTestBase {
     $this->build(['node', 'user']);
     $expected = $this->references($article);
 
-    $manifest = $this->container->get(Bridge\Source\EntityGraphSource::class)->manifest(Bridge\Entity\EntityId::fromEntity($article));
+    // The manifest records every revision state, the same as the graph that was built.
+    $manifest = $this->container->get(Bridge\Source\EntityGraphSource::class)
+      ->withEntitySettings(Bridge\Source\EntitySettings::of(Bridge\Revision\RevisionStates::all()))
+      ->manifest(Bridge\Entity\EntityId::fromEntity($article));
     $references = [];
     foreach ($manifest->edges() as $edge => $edgeProps) {
       [$to, $props] = [$edge->to->id(), $edgeProps->toArray()];
@@ -217,6 +222,8 @@ final class AuthorshipTest extends KernelTestBase {
 
   /**
    * Asserts that in each language and revision, one user created the entity and one user last modified the entity.
+   *
+   * The past state covers every past revision, so the past state can have several users of each kind.
    */
   private function assertOneUserEach(NodeInterface $entity): void {
     $users = [];
@@ -229,7 +236,7 @@ final class AuthorshipTest extends KernelTestBase {
       }
     }
     foreach ($users as $key => $holders) {
-      if (!\str_starts_with($key, Bridge\Source\Edge\Relation::REVISED_BY)) {
+      if (!\str_starts_with($key, Bridge\Source\Edge\Relation::REVISED_BY) && !\str_ends_with($key, ':' . Bridge\Revision\RevisionState::Past->prop())) {
         self::assertCount(1, $holders, $key);
       }
     }
