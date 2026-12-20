@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "1993e0a1dfbdfd289d3223859bb2c47a",
+    "content-hash": "32800f5f57b87535d5a9abb2ef483497",
     "packages": [
         {
             "name": "asm89/stack-cors",
@@ -12517,6 +12517,76 @@
             "published-time": "2026-05-21T09:54:45+00:00"
         },
         {
+            "name": "drupal/entity_editor_tabs",
+            "version": "2.2.0",
+            "source": {
+                "type": "git",
+                "url": "https://git.drupalcode.org/project/entity_editor_tabs.git",
+                "reference": "2.2.0"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://ftp.drupal.org/files/projects/entity_editor_tabs-2.2.0.zip",
+                "reference": "2.2.0",
+                "shasum": "cac5bbab6a1d552d8774e5a4ca49cb1fb97671b2"
+            },
+            "require": {
+                "drupal/core": "^11.4 || ^12",
+                "drupal/entity_route_context": "^4.2",
+                "php": ">=8.3",
+                "symfony/polyfill-php84": "^1.32"
+            },
+            "conflict": {
+                "drupal/coder": "<8.3.26"
+            },
+            "require-dev": {
+                "composer/installers": "^2",
+                "drupal/core-dev": "^11.4 || ^12",
+                "drupal/layout_builder_operation_link": "^3",
+                "phpstan/extension-installer": "^1.3",
+                "phpstan/phpstan": "^2",
+                "phpstan/phpstan-deprecation-rules": "^2",
+                "phpstan/phpstan-phpunit": "^2",
+                "phpstan/phpstan-strict-rules": "^2",
+                "previousnext/coding-standard": "^1"
+            },
+            "type": "drupal-module",
+            "extra": {
+                "drupal": {
+                    "version": "2.2.0",
+                    "datestamp": "1797780029",
+                    "security-coverage": {
+                        "status": "covered",
+                        "message": "Covered by Drupal's security advisory policy"
+                    }
+                }
+            },
+            "notification-url": "https://packages.drupal.org/8/downloads",
+            "license": [
+                "GPL-2.0-or-later"
+            ],
+            "authors": [
+                {
+                    "name": "dpi",
+                    "homepage": "https://www.drupal.org/user/81431"
+                },
+                {
+                    "name": "acbramley",
+                    "homepage": "https://www.drupal.org/user/1036766"
+                }
+            ],
+            "description": "Improves entity tabs if content moderation or layout builder is enabled.",
+            "homepage": "https://classic.drupal.org/project/entity_editor_tabs",
+            "keywords": [
+                "Actively maintained",
+                "Content editing experience"
+            ],
+            "support": {
+                "source": "https://git.drupalcode.org/project/entity_editor_tabs"
+            },
+            "published-time": "2026-12-20T15:20:09+00:00"
+        },
+        {
             "name": "drupal/entity_embed",
             "version": "1.9.0",
             "source": {
@@ -12660,6 +12730,67 @@
                 "source": "https://git.drupalcode.org/project/entity_reference_revisions"
             },
             "published-time": "2026-11-08T23:45:35+00:00"
+        },
+        {
+            "name": "drupal/entity_route_context",
+            "version": "4.3.0",
+            "source": {
+                "type": "git",
+                "url": "https://git.drupalcode.org/project/entity_route_context.git",
+                "reference": "4.3.0"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://ftp.drupal.org/files/projects/entity_route_context-4.3.0.zip",
+                "reference": "4.3.0",
+                "shasum": "3dcce9ceab3a8946c4078c0d9b1497ba073d1331"
+            },
+            "require": {
+                "drupal/core": "^11.4 || ^12",
+                "php": ">=8.3"
+            },
+            "require-dev": {
+                "composer/installers": "^2",
+                "drupal/core-dev": "^11.4 || ^12",
+                "phpstan/extension-installer": "^1.3",
+                "phpstan/phpstan": "^2",
+                "phpstan/phpstan-deprecation-rules": "^2",
+                "phpstan/phpstan-phpunit": "^2",
+                "phpstan/phpstan-strict-rules": "^2",
+                "previousnext/coding-standard": "^1"
+            },
+            "type": "drupal-module",
+            "extra": {
+                "drupal": {
+                    "version": "4.3.0",
+                    "datestamp": "1797780582",
+                    "security-coverage": {
+                        "status": "covered",
+                        "message": "Covered by Drupal's security advisory policy"
+                    }
+                }
+            },
+            "notification-url": "https://packages.drupal.org/8/downloads",
+            "license": [
+                "GPL-2.0-or-later"
+            ],
+            "authors": [
+                {
+                    "name": "dpi",
+                    "homepage": "https://www.drupal.org/user/81431"
+                }
+            ],
+            "description": "Entity route context.",
+            "homepage": "https://www.drupal.org/project/entity_route_context",
+            "keywords": [
+                "Developer tools",
+                "Drupal"
+            ],
+            "support": {
+                "source": "https://git.drupalcode.org/project/entity_route_context",
+                "issues": "https://www.drupal.org/project/issues/entity_route_context"
+            },
+            "published-time": "2026-12-20T15:29:22+00:00"
         },
         {
             "name": "drupal/flysystem",
@@ -12959,6 +13090,73 @@
                 "issues": "http://drupal.org/project/key"
             },
             "published-time": "2026-11-03T06:20:41+00:00"
+        },
+        {
+            "name": "drupal/layout_builder_operation_link",
+            "version": "3.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://git.drupalcode.org/project/layout_builder_operation_link.git",
+                "reference": "3.0.0"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://ftp.drupal.org/files/projects/layout_builder_operation_link-3.0.0.zip",
+                "reference": "3.0.0",
+                "shasum": "df70015ec458b38fd144e672cb6933489daa0a3f"
+            },
+            "require": {
+                "drupal/core": "^10.2 || ^11 || ^12"
+            },
+            "suggest": {
+                "drupal/layout_builder_at": "Layout Builder Operation Link supports integration with Layout Builder Asymmetric Translation"
+            },
+            "type": "drupal-module",
+            "extra": {
+                "drupal": {
+                    "version": "3.0.0",
+                    "datestamp": "1793388928",
+                    "security-coverage": {
+                        "status": "covered",
+                        "message": "Covered by Drupal's security advisory policy"
+                    }
+                }
+            },
+            "notification-url": "https://packages.drupal.org/8/downloads",
+            "license": [
+                "GPL-2.0-or-later"
+            ],
+            "authors": [
+                {
+                    "name": "Eric Sembrat (Webbeh)",
+                    "homepage": "https://www.drupal.org/u/webbeh",
+                    "role": "Maintainer"
+                },
+                {
+                    "name": "Chris Burge (chris-burge)",
+                    "homepage": "https://www.drupal.org/u/chris-burge",
+                    "role": "Maintainer"
+                },
+                {
+                    "name": "ramblinwreck",
+                    "homepage": "https://www.drupal.org/user/3688339"
+                },
+                {
+                    "name": "Webbeh",
+                    "homepage": "https://www.drupal.org/user/1160608"
+                }
+            ],
+            "description": "Adds a Layout operation link for Layout Builder-enabled content",
+            "homepage": "https://www.drupal.org/project/layout_builder_operation_link",
+            "keywords": [
+                "Drupal",
+                "Layout Builder"
+            ],
+            "support": {
+                "source": "https://git.drupalcode.org/project/layout_builder_operation_link",
+                "issues": "https://drupal.org/project/issues/layout_builder_operation_link"
+            },
+            "published-time": "2026-10-30T19:35:07+00:00"
         },
         {
             "name": "drupal/paragraphs",

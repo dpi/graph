@@ -16,6 +16,8 @@ install:
   - block_content
   - taxonomy
   - layout_builder
+  - layout_builder_operation_link
+  - entity_editor_tabs
   - embed
   - entity_embed
   - dynamic_entity_reference
