@@ -10,6 +10,7 @@ use Dpi\Graph\Id\NodeId;
 use Dpi\Graph\Node\NodeInterface as GraphNodeInterface;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Database\Connection;
+use Drupal\Core\Datetime\DateFormatterInterface;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\Lock\DatabaseLockBackend;
@@ -589,8 +590,13 @@ final class ReportsTest extends KernelTestBase {
     // The next fetch is one fetch interval after the last fetch started, and never when fetches are disabled.
     $database = $this->container->get('database');
     self::assertInstanceOf(Connection::class, $database);
-    $database->update(Fetches::STATE_TABLE)->fields(['started' => \time()])->execute();
-    self::assertStringContainsString('in 1 day', (string) $this->request('/media/' . $video->id() . '/reachability')->getContent());
+    $started = \time();
+    $database->update(Fetches::STATE_TABLE)->fields(['started' => $started])->execute();
+    $dateFormatter = $this->container->get('date.formatter');
+    self::assertInstanceOf(DateFormatterInterface::class, $dateFormatter);
+    // The relative time drifts while the page renders, so the test checks the date of the next fetch.
+    $next = $dateFormatter->format($started + 86400, 'custom', \DATE_ATOM);
+    self::assertStringContainsString('datetime="' . $next . '"', (string) $this->request('/media/' . $video->id() . '/reachability')->getContent());
     $this->config('reachability.settings')->set('fetch-interval', 0)->save();
     self::assertStringContainsString('Never, fetches disabled', (string) $this->request('/media/' . $video->id() . '/reachability')->getContent());
 
