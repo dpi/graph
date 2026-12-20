@@ -32,4 +32,9 @@ listeners:
   - link-field
   - front-page
   - missing-entities
+entities:
+  revisions:
+    - past
+    - default
+    - latest
 updates: live

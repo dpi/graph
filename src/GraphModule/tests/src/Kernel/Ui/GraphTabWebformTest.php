@@ -15,6 +15,8 @@ use Drupal\graph\Ui\GraphTabAccess;
 use Drupal\graph\Ui\ParamConverter\GraphNodeConverter;
 use Drupal\graph\Ui\Redirect\EntityGraphNodeRedirect;
 use Drupal\graph\Ui\Routing\GraphRoutes;
+use Drupal\graph\Ui\Tab\GraphTabBuilder;
+use Drupal\graph\Ui\Tab\UsageTable;
 use Drupal\Tests\graph\Traits\WebformCreationTrait;
 use Drupal\webform\WebformInterface;
 use Drupal\webform\WebformSubmissionInterface;
@@ -27,6 +29,8 @@ use function Safe\mkdir;
  * Tests what the Graph tab of a webform lists: the submissions, and the files uploaded with the submissions.
  */
 #[CoversClass(GraphController::class)]
+#[CoversClass(GraphTabBuilder::class)]
+#[CoversClass(UsageTable::class)]
 #[CoversClass(GraphEntities::class)]
 #[CoversClass(GraphTabAccess::class)]
 #[CoversClass(Bridge\Source\EventListener\WebformListener::class)]

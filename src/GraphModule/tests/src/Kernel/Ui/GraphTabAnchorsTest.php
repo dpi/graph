@@ -17,6 +17,8 @@ use Drupal\graph\Settings\GraphFacets;
 use Drupal\graph\Settings\PropsSuggestions;
 use Drupal\graph\Ui\Controller\EntityGraphController;
 use Drupal\graph\Ui\Controller\GraphController;
+use Drupal\graph\Ui\Tab\GraphTabBuilder;
+use Drupal\graph\Ui\Tab\UsageTable;
 use Drupal\node\Entity\Node;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -32,6 +34,8 @@ use function Safe\json_decode;
  * same facets.
  */
 #[CoversClass(GraphController::class)]
+#[CoversClass(GraphTabBuilder::class)]
+#[CoversClass(UsageTable::class)]
 #[CoversClass(EntityGraphController::class)]
 #[CoversClass(PropsSuggestions::class)]
 #[CoversClass(PropsSuggestionsController::class)]

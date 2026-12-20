@@ -16,9 +16,10 @@
  * - layout: how the map lays out its nodes: forceatlas2, clusters, kinds or circle.
  * - buttonStyle: how the buttons show what they do: icon, text or icon-text.
  * - softNavigation: whether Ctrl or Cmd and click on a node opens the node's graph in place.
+ * - revision: the revision state whose edges the map follows: past, default or latest.
  * - htmx: htmx's attributes on the map, by which soft navigation swaps the page, with the map's id; none without soft
- *   navigation. With soft navigation, the template after the map has the node and the Focus button label of the page,
- *   for the kept map.
+ *   navigation. With soft navigation, the template after the map has the node, the Focus button label and the revision
+ *   state of the page, for the kept map.
  *
  * The toolbar is the status, with a hint for the keys, and the controls: the toggles, the hops per expand and the
  * buttons. Each control has a key (data-graph-map-key; the hops per expand two, up and down), and + and - zoom, with no
@@ -41,9 +42,10 @@
   buttonStyle: 'string',
   softNavigation: 'bool',
   htmx: '\\Drupal\\Core\\Template\\Attribute',
+  revision: 'string',
 } %}
 {% set focus_label = 'Focus on @label'|t({'@label': label}) %}
-<section{{ htmx }} class="graph-map" data-graph-map{% if softNavigation %} data-soft-navigation{% endif %} data-endpoint="{{ endpoint }}" data-subject="{{ subject }}" data-hops="{{ hops }}" data-expand="{{ expand }}" data-max-hops="{{ maxHops }}" data-max-nodes="{{ maxNodes }}" data-layout="{{ layout }}" data-button-style="{{ buttonStyle }}" aria-label="{{ 'Map of what is around it'|t }}">
+<section{{ htmx }} class="graph-map" data-graph-map{% if softNavigation %} data-soft-navigation{% endif %} data-endpoint="{{ endpoint }}" data-subject="{{ subject }}" data-hops="{{ hops }}" data-expand="{{ expand }}" data-max-hops="{{ maxHops }}" data-max-nodes="{{ maxNodes }}" data-layout="{{ layout }}" data-button-style="{{ buttonStyle }}" data-revision="{{ revision }}" aria-label="{{ 'Map of what is around it'|t }}">
   <div class="graph-map__toolbar">
     <div class="graph-map__info">
       <p class="graph-map__status" aria-live="polite">{{ 'Loading…'|t }}</p>
@@ -88,5 +90,5 @@
 </section>
 {# With soft navigation, the map is kept, and follows the new page by this element. #}
 {% if softNavigation %}
-  <template data-graph-map-next data-subject="{{ subject }}" data-focus="{{ focus_label }}"></template>
+  <template data-graph-map-next data-subject="{{ subject }}" data-focus="{{ focus_label }}" data-revision="{{ revision }}"></template>
 {% endif %}

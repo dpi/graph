@@ -25,18 +25,24 @@ final readonly class UsageCounter {
 
   /**
    * Counts the usage of a node.
+   *
+   * The counts follow the edges in $perspective, such as the references of the default revisions, or every edge when
+   * $perspective is NULL.
    */
-  public function for(Node\NodeInterface $node): UsageCounts {
-    return $this->forPreset($node, $this->presets->for($node));
+  public function for(Node\NodeInterface $node, ?Bridge\Revision\Perspective $perspective = NULL): UsageCounts {
+    return $this->forPreset($node, $this->presets->for($node), $perspective);
   }
 
   /**
    * Counts the usage of a node, with a preset already chosen for the node.
+   *
+   * The counts follow the edges in $perspective, such as the references of the default revisions, or every edge when
+   * $perspective is NULL.
    */
-  public function forPreset(Node\NodeInterface $node, Preset $preset): UsageCounts {
+  public function forPreset(Node\NodeInterface $node, Preset $preset, ?Bridge\Revision\Perspective $perspective = NULL): UsageCounts {
     return new UsageCounts(
-      usedBy: $this->usedBy($node, $preset),
-      uses: $this->usage->countUses($node->id(), $preset->usesAnchors, $preset->usesCarriers, reach: $preset->usesCountReach),
+      usedBy: $this->usedBy($node, $preset, $perspective),
+      uses: $this->usage->withPerspective($perspective)->countUses($node->id(), $preset->usesAnchors, $preset->usesCarriers, reach: $preset->usesCountReach),
       usedByReach: $preset->usedByCountReach,
       usesReach: $preset->usesCountReach,
     );
@@ -45,10 +51,13 @@ final readonly class UsageCounter {
   /**
    * Counts what uses a node, with a preset already chosen for the node.
    *
+   * The count follows the edges in $perspective, such as the references of the default revisions, or every edge when
+   * $perspective is NULL.
+   *
    * @phpstan-return int<0, max>
    */
-  public function usedBy(Node\NodeInterface $node, Preset $preset): int {
-    return $this->usage->countUsedBy($node->id(), $preset->usedByAnchors, $preset->usedByCarriers, reach: $preset->usedByCountReach);
+  public function usedBy(Node\NodeInterface $node, Preset $preset, ?Bridge\Revision\Perspective $perspective = NULL): int {
+    return $this->usage->withPerspective($perspective)->countUsedBy($node->id(), $preset->usedByAnchors, $preset->usedByCarriers, reach: $preset->usedByCountReach);
   }
 
 }

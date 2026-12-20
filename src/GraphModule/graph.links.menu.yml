@@ -39,6 +39,12 @@ graph.listeners:
   parent: graph.admin_config
   route_name: graph.listeners
   weight: 20
+graph.entities:
+  title: 'Entities'
+  description: 'The entity settings of each graph, such as which revisions are recorded.'
+  parent: graph.admin_config
+  route_name: graph.entities
+  weight: 25
 graph.file_systems:
   title: 'File systems'
   description: 'The file systems the graph has files from, and what each file system lists and leaves out.'

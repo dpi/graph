@@ -20,7 +20,8 @@ import { defineConfig } from '@playwright/test';
 //   12  events (people, venues, terms); beside the events, revisions in one language (media)
 //   13  landing pages, promo blocks, embeds, links and related items (events); beside those, hotlinks
 //       (media)
-//   14  layouts (promo blocks); beside the layouts, revisions in three languages (media)
+//   14  layouts (promo blocks); beside the layouts, revisions in three languages (media) and the revision states
+//       (events, links, people, media, venues)
 //   15  menus (layouts, landing pages), the block layout (blocks) and translations (the programme)
 //
 // Measured with 6 workers, each stage ends with the longest test of the stage: the topics, a person, an event, the

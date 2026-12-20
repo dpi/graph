@@ -22,6 +22,11 @@ final class GraphTab {
   use DrupalInvokableSlotsTrait;
 
   /**
+   * The id of the element around the tab, which the revision control swaps (RevisionControl\RevisionControl).
+   */
+  public const HTML_ID = 'graph-tab';
+
+  /**
    * @param GraphMap|null $map
    *   The map of the nodes around the entity. NULL when the layout has no map, or the user cannot view the map.
    * @param string|\Stringable $usedByAnchors
@@ -46,6 +51,8 @@ final class GraphTab {
    *   Whether the tab shows the node props. When disabled, the tab has no Properties table.
    * @param \Drupal\graph\Settings\GraphTabLayout $layout
    *   The layout of the tab.
+   * @param RevisionControl\RevisionControl|null $control
+   *   The revision control, or NULL when the graph records only the default revisions.
    */
   public function __construct(
     public readonly ?GraphMap $map,
@@ -60,6 +67,7 @@ final class GraphTab {
     public readonly ?array $props,
     public readonly bool $propertiesEnabled,
     public readonly GraphTabLayout $layout,
+    public readonly ?RevisionControl\RevisionControl $control = NULL,
   ) {
   }
 
@@ -79,6 +87,7 @@ final class GraphTab {
 
     // The blocks are rendered in the layout only.
     return $build
+      ->set('control', $this->control?->__invoke())
       ->set('map', NULL)
       ->set('usedBy', NULL)
       ->set('uses', NULL)

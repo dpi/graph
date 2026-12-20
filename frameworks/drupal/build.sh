@@ -34,6 +34,8 @@
 #      - translations.
 #      - venues with revision histories (forward revisions, drafts only, published defaults) in one and three
 #        languages.
+#      - landing pages and a venue with references, paragraphs, links and photos in past revisions only, for the
+#        revision states of the graph.
 #      - layout pages with sections of inline and reusable blocks, built in Layout Builder.
 #      - menu links to the pages, and reusable blocks in the block layout.
 #   5. Builds the graph from the content in the Drupal database (`dr graph:load drupal`). Seeds each graph that the

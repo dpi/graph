@@ -46,6 +46,8 @@ final readonly class BrokenReferences {
    *
    * @param string|null $entityTypeId
    *   The entity type of the missing entities. NULL for every entity type.
+   * @param \Dpi\Graph\Bridge\Drupal\Revision\RevisionStates|null $states
+   *   The revision states of the references to list (RevisionStates::fromEdge()). NULL for every reference.
    *
    * @return list<\Drupal\graph\Report\BrokenReference>
    *   The broken references, in order.
@@ -53,7 +55,7 @@ final readonly class BrokenReferences {
    * @throws \Exception
    *   When the graph cannot be read, for example a graph that was never built, which has no schema.
    */
-  public function of(?string $entityTypeId = NULL): array {
+  public function of(?string $entityTypeId = NULL, ?Bridge\Revision\RevisionStates $states = NULL): array {
     /** @var \Dpi\Graph\Id\IdMap<\Dpi\Graph\Id\NodeId, \Dpi\Graph\Props\NodePropsInterface> $missing */
     $missing = new Id\IdMap();
     foreach ([Bridge\Node\DrupalEntityNode::PREFIX, Bridge\Node\MissingEntityNode::PREFIX] as $prefix) {
@@ -70,7 +72,9 @@ final readonly class BrokenReferences {
     $edges = [];
     foreach (\array_chunk($missing->keys(), self::CHUNK) as $chunk) {
       foreach ($this->graph->edges(new Filter\Criteria\EdgeCriteria(to: $chunk)) as $edge => $props) {
-        $edges[] = [$edge, $props];
+        if ($states === NULL || !Bridge\Revision\RevisionStates::fromEdge($props)->intersect($states)->isEmpty()) {
+          $edges[] = [$edge, $props];
+        }
       }
     }
 

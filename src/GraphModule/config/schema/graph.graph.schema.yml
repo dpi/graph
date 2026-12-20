@@ -27,6 +27,22 @@ graph.graph.*:
       sequence:
         type: string
         label: 'A feature, by id'
+    entities:
+      type: mapping
+      label: 'The entity settings of the graph'
+      mapping:
+        revisions:
+          type: sequence
+          label: 'The revision states the graph records: past, default and latest. The default revision is always recorded. Default: default and latest'
+          sequence:
+            type: string
+            label: 'A revision state'
+            constraints:
+              Choice:
+                choices:
+                  - past
+                  - default
+                  - latest
     updates:
       type: string
       label: 'How the graph is kept up to date: live (as content is saved) or seed (only when seeded)'

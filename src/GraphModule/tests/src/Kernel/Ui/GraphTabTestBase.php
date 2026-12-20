@@ -10,10 +10,10 @@ use Drupal\Core\Config\Entity\ConfigEntityInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Link;
 use Drupal\graph\Ui\Controller\EntityGraphController;
-use Drupal\graph\Ui\Controller\GraphController;
 use Drupal\graph\Ui\ParamConverter\GraphNodeConverter;
 use Drupal\graph\Ui\Pinto as UiPinto;
 use Drupal\graph\Ui\Redirect\EntityGraphNodeRedirect;
+use Drupal\graph\Ui\Tab\GraphTabBuilder;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\media\MediaInterface;
 use Drupal\node\Entity\Node;
@@ -158,7 +158,7 @@ abstract class GraphTabTestBase extends KernelTestBase {
    */
   protected function section(ContentEntityInterface|ConfigEntityInterface $entity, string $section): UiPinto\GraphTabSection {
     $node = $entity instanceof ContentEntityInterface ? Bridge\Node\DrupalEntityNode::fromEntity($entity) : Bridge\Node\DrupalConfigEntityNode::fromEntity($entity);
-    $tab = $this->container->get('class_resolver')->getInstanceFromDefinition(GraphController::class)->tab($node, $this->presetFor($node));
+    $tab = $this->container->get('class_resolver')->getInstanceFromDefinition(GraphTabBuilder::class)->tab($node, $this->presetFor($node));
 
     return $section === 'used_by' ? $tab->usedBy : $tab->uses;
   }

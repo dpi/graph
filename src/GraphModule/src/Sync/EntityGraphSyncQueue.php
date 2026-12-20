@@ -146,12 +146,17 @@ final class EntityGraphSyncQueue {
    *   The queued entities and origins, with the embedded entities.
    */
   private function withEmbedded(array $pending): array {
-    foreach ($pending as $key => $origin) {
-      if (!$origin instanceof Bridge\Entity\EntityId) {
+    // The embedded entities of an entity include what is embedded in those entities. So an entity that was found as
+    // embedded in another queued entity is not looked up again. A host is queued after the paragraphs of the host, so
+    // the last queued entities are looked up first.
+    $found = [];
+    foreach (\array_reverse($pending, TRUE) as $key => $origin) {
+      if (!$origin instanceof Bridge\Entity\EntityId || isset($found[$key])) {
         continue;
       }
       try {
         foreach ($this->sync()->embedded($origin) as $embedded) {
+          $found[(string) $embedded] = TRUE;
           $pending[(string) $embedded] ??= $embedded;
         }
       }

@@ -13,11 +13,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
 use function Safe\preg_replace;
 
 /**
- * Prepares the response to a node's graph page that the map opens in place (soft navigation).
- *
- * A page without the map, such as one whose map the user may not view, or a failed request, loads as a new page
- * (HX-Redirect). The <noscript> elements are taken out of the page: core's htmx integration reads the page with scripts
- * disabled, so would load the stylesheets in them, such as a dropbutton's noscript stylesheet.
+ * Prepares the response when the map or the revision control loads the graph page of a node in place.
  *
  * @internal
  */
@@ -34,7 +30,8 @@ final readonly class GraphMapSoftNavigationSubscriber implements EventSubscriber
   }
 
   public function onResponse(ResponseEvent $event): void {
-    if (!$event->isMainRequest() || $event->getRequest()->headers->get(UiPinto\GraphMap::HEADER) === NULL) {
+    $mode = $event->getRequest()->headers->get(UiPinto\GraphMap::HEADER);
+    if (!$event->isMainRequest() || $mode === NULL) {
       return;
     }
     $this->pageCacheKillSwitch->trigger();
@@ -44,7 +41,8 @@ final readonly class GraphMapSoftNavigationSubscriber implements EventSubscriber
       return;
     }
     $content = $response->getContent();
-    if (!$response->isSuccessful() || !\is_string($content) || !\str_contains($content, UiPinto\GraphMap::NEXT)) {
+    $needsMap = $mode !== UiPinto\RevisionControl\RevisionControl::HEADER_VALUE;
+    if (!$response->isSuccessful() || !\is_string($content) || ($needsMap && !\str_contains($content, UiPinto\GraphMap::NEXT))) {
       $event->setResponse(new Response('', headers: ['HX-Redirect' => $event->getRequest()->getUri()]));
       return;
     }

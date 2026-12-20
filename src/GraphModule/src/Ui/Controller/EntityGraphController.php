@@ -70,8 +70,8 @@ final class EntityGraphController implements ContainerInjectionInterface {
   /**
    * @phpstan-return array<string, mixed>
    */
-  public function __invoke(ContentEntityInterface|ConfigEntityInterface $entity, Preset $preset): array {
-    return ($this->graph)($entity instanceof ConfigEntityInterface ? Bridge\Node\DrupalConfigEntityNode::fromEntity($entity) : Bridge\Node\DrupalEntityNode::fromEntity($entity), $preset);
+  public function __invoke(ContentEntityInterface|ConfigEntityInterface $entity, Preset $preset, Bridge\Revision\RevisionState $revision = Bridge\Revision\RevisionState::Default): array {
+    return ($this->graph)($entity instanceof ConfigEntityInterface ? Bridge\Node\DrupalConfigEntityNode::fromEntity($entity) : Bridge\Node\DrupalEntityNode::fromEntity($entity), $preset, $revision);
   }
 
 }

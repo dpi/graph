@@ -9,6 +9,9 @@ use Dpi\Graph\Algorithm\FewestHops\FewestHops;
 use Dpi\Graph\Algorithm\FewestHops\FewestHopsQuery;
 use Dpi\Graph\Algorithm\Neighbours\Neighbours;
 use Dpi\Graph\Algorithm\Neighbours\NeighboursQuery;
+use Dpi\Graph\Bridge\Drupal\Revision\RevisionStates;
+use Dpi\Graph\Bridge\Drupal\Source\EntityGraphSource;
+use Dpi\Graph\Bridge\Drupal\Source\EntitySettings;
 use Dpi\Graph\Edge\Edge;
 use Dpi\Graph\Filter\Condition;
 use Dpi\Graph\Filter\PathFilter;
@@ -158,6 +161,8 @@ abstract class LiveGraphTestBase extends KernelTestBase {
     $this->letVisitorsView();
 
     $site = Graph::create(['id' => 'site', 'label' => 'Site', 'connection' => 'drupal', 'updates' => GraphUpdates::Live->value]);
+    // The graph records every revision state, past revisions included, so the tests can read each state.
+    $site->setEntitySettings(EntitySettings::of(RevisionStates::all()));
     $site->setSources($this->container->get(GraphSources::class)->own())->save();
     // The graph enables the features enabled by default, in the rebuilt container.
     $this->container->get('kernel')->rebuildContainer();
@@ -279,15 +284,16 @@ abstract class LiveGraphTestBase extends KernelTestBase {
 
   /**
    * Creates a layout page with two sections, each with an inline block: text, and media of an image.
+   *
+   * The blocks have no row in the `inline_block_usage` table of Layout Builder.
    */
   protected function layoutPage(): NodeInterface {
-    $page = Node::create([
-      'type' => 'layout_page',
-      'title' => 'Laid out',
-      OverridesSectionStorage::FIELD_NAME => [
-        self::layoutSection('layout_onecol', ['content' => $this->createInlineBlock('text')]),
-        self::layoutSection('layout_onecol', ['content' => $this->createInlineBlock('media', ['field_media' => $this->createImage('band.jpg')])]),
-      ],
+    $blocks = [$this->createInlineBlock('text'), $this->createInlineBlock('media', ['field_media' => $this->createImage('band.jpg')])];
+    $page = Node::create(['type' => 'layout_page', 'title' => 'Laid out']);
+    $page->save();
+    $page->set(OverridesSectionStorage::FIELD_NAME, [
+      self::layoutSection('layout_onecol', ['content' => $blocks[0]]),
+      self::layoutSection('layout_onecol', ['content' => $blocks[1]]),
     ]);
     $page->save();
     return $page;
@@ -393,11 +399,15 @@ abstract class LiveGraphTestBase extends KernelTestBase {
   }
 
   /**
-   * Loads the module sources into a graph, the same as a seed.
+   * Loads the module sources into a graph, the same as a seed of the `site` graph.
+   *
+   * The entities are loaded with the entity settings of the `site` graph.
    */
   private function seed(GraphStoreInterface $graph): void {
+    $settings = Graph::load('site')?->entitySettings();
     foreach (GraphSources::OWN as $class) {
-      GraphSourceLoader::load($this->container->get($class), $graph);
+      $source = $this->container->get($class);
+      GraphSourceLoader::load($source instanceof EntityGraphSource ? $source->withEntitySettings($settings) : $source, $graph);
     }
   }
 

@@ -34,6 +34,7 @@ services:
   Drupal\graph\Settings\GraphConnections: ~
   Drupal\graph\Settings\GraphNamespaces: ~
   Drupal\graph\Settings\GraphSettings: ~
+  Drupal\graph\Settings\GraphRevisions: ~
   Drupal\graph\Settings\GraphPresets: ~
   Drupal\graph\Settings\EventListener\PresetEntitiesListener: ~
   Drupal\graph\Usage\UsageCounter: ~

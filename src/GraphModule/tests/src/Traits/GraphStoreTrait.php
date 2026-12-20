@@ -79,7 +79,8 @@ trait GraphStoreTrait {
   /**
    * Builds the graph from the entities the test created, one source at a time, the same as a seed.
    *
-   * The sources are the files on disk, the entities, the menus and the block layout.
+   * The sources are the files on disk, the entities, the menus and the block layout. The entities are loaded in every
+   * revision state, past revisions included, so the tests can read each state.
    *
    * @param list<string> $entityTypeIds
    *   The entity types to load.
@@ -90,7 +91,9 @@ trait GraphStoreTrait {
    *   The loaded entity source.
    */
   protected function build(array $entityTypeIds = ['file', 'media', 'node', 'paragraph', 'user'], array $sources = GraphSources::OWN): Bridge\Source\EntityGraphSource {
-    $entities = $this->container->get(Bridge\Source\EntityGraphSource::class)->withEntityTypes($entityTypeIds);
+    $entities = $this->container->get(Bridge\Source\EntityGraphSource::class)
+      ->withEntityTypes($entityTypeIds)
+      ->withEntitySettings(Bridge\Source\EntitySettings::of(Bridge\Revision\RevisionStates::all()));
     foreach ($sources as $class) {
       $source = $class === Bridge\Source\EntityGraphSource::class ? $entities : $this->container->get($class);
       self::assertInstanceOf(Source\GraphSourceInterface::class, $source);

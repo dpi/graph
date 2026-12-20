@@ -19,6 +19,8 @@ use Drupal\graph\Ui\Controller\GraphNeighborhoodController;
 use Drupal\graph\Ui\GraphTabAccess;
 use Drupal\graph\Ui\Hook\GraphTabHooks;
 use Drupal\graph\Ui\Routing\GraphRoutes;
+use Drupal\graph\Ui\Tab\GraphTabBuilder;
+use Drupal\graph\Ui\Tab\UsageTable;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\graph\Traits\ForbiddenOperationsTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -33,6 +35,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  */
 #[CoversClass(EntityGraphController::class)]
 #[CoversClass(GraphController::class)]
+#[CoversClass(GraphTabBuilder::class)]
+#[CoversClass(UsageTable::class)]
 #[CoversClass(GraphNeighborhoodController::class)]
 #[CoversClass(GraphEntities::class)]
 #[CoversClass(GraphTabHooks::class)]
