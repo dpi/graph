@@ -29,9 +29,9 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
  * The page is the `canonical` link template, rendered as the visitor of ROLES
  * sees the page. The page is requested from the Drupal kernel as a sub-request,
  * as the visitor, in a separate session. The page is rendered in each language
- * that reads the entity (CollectRevisionEvent::translations()), and for the
- * default revision only, since the default revision is the revision the page
- * shows.
+ * that reads the entity (CollectRevisionEvent::translations()), and only where
+ * the revision is current (RevisionState::Current), since the current
+ * revision is the revision the page shows.
  *
  * The page HTML is added to the event (addRenderedHtml(), Relation::PAGE_LINK).
  * The link listeners read the links of the page as for a formatted text field.
@@ -76,11 +76,11 @@ final class RenderedPageListener
     #[AsEventListener(priority: 250)]
     public function collect(Bridge\Source\Event\CollectRevisionEvent $event): void
     {
-        if (!$event->default || !$event->entity->hasLinkTemplate('canonical')) {
+        if (!$event->has(Bridge\Revision\RevisionState::Current) || !$event->entity->hasLinkTemplate('canonical')) {
             return;
         }
         foreach ($event->translations(true) as $langcode => $translation) {
-            $html = $this->render($translation, $langcode);
+            $html = $event->statesIn($langcode)->has(Bridge\Revision\RevisionState::Current) ? $this->render($translation, $langcode) : null;
             if (null !== $html) {
                 $event->addRenderedHtml(Bridge\Source\Edge\Relation::PAGE_LINK, $langcode, $html);
             }

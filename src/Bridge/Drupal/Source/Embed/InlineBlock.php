@@ -35,6 +35,8 @@ final readonly class InlineBlock
      * @param string $langcode
      *   a language, or EdgeSet::LANGCODE_ALL for a layout that is not
      *   translatable
+     * @param Bridge\Revision\RevisionStates $in
+     *   the revision states of the revisions that contain the block
      * @param Id\NodeId $origin
      *   the node id of the entity whose layout contains the block
      */
@@ -43,11 +45,8 @@ final readonly class InlineBlock
         public Id\NodeId $section,
         public string $region,
         public string $langcode,
-        public bool $default,
-        public bool $latest,
+        public Bridge\Revision\RevisionStates $in,
         public Id\NodeId $origin,
-        public bool $past = false,
-        public ?bool $forward = null,
     ) {
     }
 
@@ -62,12 +61,9 @@ final readonly class InlineBlock
             relation: Bridge\Source\Edge\Relation::COMPONENT,
             field: null,
             langcode: $this->langcode,
-            default: $this->default,
-            latest: $this->latest,
+            in: $this->in,
             origin: $this->origin,
             props: ['region' => $this->region],
-            past: $this->past,
-            forward: $this->forward,
         );
     }
 }

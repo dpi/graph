@@ -27,15 +27,15 @@ final class EdgeMergeTest extends TestCase
         $merge = new Bridge\Source\Edge\EdgeMerge();
 
         self::assertSame(
-            ['relation' => 'alias,redirect', 'langcode' => '*', 'default' => true, 'latest' => true],
+            ['relation' => 'alias,redirect', 'langcode' => '*', 'current' => true, 'future' => true],
             $merge->edge(
-                Props\EdgeProps::of(['relation' => 'alias', 'langcode' => 'en', 'default' => true, 'latest' => true]),
-                Props\EdgeProps::of(['relation' => 'redirect', 'langcode' => 'fr', 'default' => false, 'latest' => true]),
+                Props\EdgeProps::of(['relation' => 'alias', 'langcode' => 'en', 'current' => true, 'future' => true]),
+                Props\EdgeProps::of(['relation' => 'redirect', 'langcode' => 'fr', 'current' => false, 'future' => true]),
             )->toArray(),
         );
         self::assertSame(
-            ['relation' => 'alias', 'langcode' => 'en', 'default' => true, 'latest' => false],
-            $merge->edge(Props\EdgeProps::of(['relation' => 'alias', 'langcode' => 'en', 'default' => false, 'latest' => false]), Props\EdgeProps::of(['relation' => 'alias', 'langcode' => 'en', 'default' => true, 'latest' => false]))->toArray(),
+            ['relation' => 'alias', 'langcode' => 'en', 'current' => true, 'future' => false],
+            $merge->edge(Props\EdgeProps::of(['relation' => 'alias', 'langcode' => 'en', 'current' => false, 'future' => false]), Props\EdgeProps::of(['relation' => 'alias', 'langcode' => 'en', 'current' => true, 'future' => false]))->toArray(),
             'The same relation once, the same language kept',
         );
     }
@@ -61,10 +61,10 @@ final class EdgeMergeTest extends TestCase
     public function testReferences(): void
     {
         self::assertSame(
-            ['relation' => 'alias,canonical', 'langcode' => '*', 'default' => true, 'latest' => true, 'references' => ['alias::en:default+latest', 'alias::fr:latest', 'canonical::*:none']],
+            ['relation' => 'alias,canonical', 'langcode' => '*', 'current' => true, 'future' => true, 'references' => ['alias::en:current+future', 'alias::fr:future', 'canonical::*:none']],
             (new Bridge\Source\Edge\EdgeMerge())->edge(
-                Props\EdgeProps::of(['relation' => 'alias', 'langcode' => 'en', 'default' => true, 'latest' => false, 'references' => ['alias::en:default', 'canonical::*:none']]),
-                Props\EdgeProps::of(['relation' => 'alias,canonical', 'langcode' => 'fr', 'default' => false, 'latest' => true, 'references' => ['alias::fr:latest', 'alias::en:latest']]),
+                Props\EdgeProps::of(['relation' => 'alias', 'langcode' => 'en', 'current' => true, 'future' => false, 'references' => ['alias::en:current', 'canonical::*:none']]),
+                Props\EdgeProps::of(['relation' => 'alias,canonical', 'langcode' => 'fr', 'current' => false, 'future' => true, 'references' => ['alias::fr:future', 'alias::en:future']]),
             )->toArray(),
         );
     }

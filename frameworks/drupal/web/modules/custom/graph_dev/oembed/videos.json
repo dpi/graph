@@ -7,5 +7,22 @@
   "remote:vimeo:900000002": {"title": "Elliott Hall tour, as it will be", "author_name": "Falkor Conference"},
   "remote:youtube:GraphTour03": {"title": "Pilot ACE Hall tour", "author_name": "Falkor Conference"},
   "remote:youtube:GraphTour04": {"title": "Colossus Hall tour", "author_name": "Falkor Conference"},
-  "remote:youtube:GraphTour05": {"title": "Manchester Baby Hall tour", "author_name": "Falkor Conference"}
+  "remote:youtube:GraphTour05": {"title": "Manchester Baby Hall tour", "author_name": "Falkor Conference"},
+  "remote:youtube:GraphStat01": {"title": "State tour: never published", "author_name": "Falkor Conference"},
+  "remote:youtube:GraphStat02": {"title": "State tour: published once", "author_name": "Falkor Conference"},
+  "remote:youtube:GraphStat03": {"title": "State tour: published then revised", "author_name": "Falkor Conference"},
+  "remote:youtube:GraphStat04": {"title": "State tour: published with draft", "author_name": "Falkor Conference"},
+  "remote:youtube:GraphStat05": {"title": "State tour: published, revised, with draft", "author_name": "Falkor Conference"},
+  "remote:vimeo:900000011": {"title": "State tour: draft replaced by draft", "author_name": "Falkor Conference"},
+  "remote:vimeo:900000012": {"title": "State tour: archived", "author_name": "Falkor Conference"},
+  "remote:vimeo:900000013": {"title": "State tour: archived then edited", "author_name": "Falkor Conference"},
+  "remote:vimeo:900000014": {"title": "State tour: archived then published again", "author_name": "Falkor Conference"},
+  "remote:youtube:GraphStat10": {"title": "State video: archived", "author_name": "Falkor Conference"},
+  "remote:youtube:GraphStat11": {"title": "State video: with draft", "author_name": "Falkor Conference"},
+  "remote:youtube:GraphStat12": {"title": "State video: with draft, as drafted", "author_name": "Falkor Conference"},
+  "remote:youtube:GraphStat13": {"title": "State video: never published", "author_name": "Falkor Conference"},
+  "remote:vimeo:900000021": {"title": "State video: archived, unused", "author_name": "Falkor Conference"},
+  "remote:vimeo:900000022": {"title": "State video: moved", "author_name": "Falkor Conference"},
+  "remote:vimeo:900000023": {"title": "State video: moved, at the new URL", "author_name": "Falkor Conference"},
+  "remote:youtube:GraphStat17": {"title": "State video: embedded in a draft", "author_name": "Falkor Conference"}
 }

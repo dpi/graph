@@ -19,7 +19,7 @@ use Dpi\Graph\Filter;
  * optionally of one language.
  *
  * The revision state becomes a condition on the edge prop of the same name,
- * such as `default = true`. The language becomes `langcode in (fr, *)`.
+ * such as `current = true`. The language becomes `langcode in (fr, *)`.
  */
 final readonly class Perspective
 {
@@ -37,7 +37,7 @@ final readonly class Perspective
      * @param string|null $langcode
      *   the language, or null for every language
      */
-    public static function of(RevisionState $revision = RevisionState::Default, ?string $langcode = null): self
+    public static function of(RevisionState $revision = RevisionState::Current, ?string $langcode = null): self
     {
         return new self(
             revision: $revision,

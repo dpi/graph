@@ -17,19 +17,26 @@ use Dpi\Graph\Props;
 /**
  * A set of revision states, in the order of RevisionState.
  *
- * For example, the states of one revision: the default revision is default
- * and latest when the entity has no forward revision. Or the states that a
- * graph records.
+ * For example, the states of the revisions that contain a reference, or the
+ * states that a graph records.
  *
  * @implements \IteratorAggregate<int, RevisionState>
  */
 final readonly class RevisionStates implements \IteratorAggregate, \Countable
 {
     /**
+     * The bits of every state.
+     */
+    private const EVERY_STATE = 0b111;
+
+    /**
+     * @param int<0, self::EVERY_STATE> $bits
+     *   the bit of each state of the set (RevisionState::bit())
      * @param list<RevisionState> $states
      *   each state once, in the order of RevisionState::cases()
      */
     private function __construct(
+        private int $bits,
         private array $states,
     ) {
     }
@@ -39,7 +46,12 @@ final readonly class RevisionStates implements \IteratorAggregate, \Countable
      */
     public static function of(RevisionState ...$states): self
     {
-        return new self(states: array_filter(RevisionState::cases(), static fn (RevisionState $state): bool => in_array($state, $states, true)) |> array_values(...));
+        $bits = 0;
+        foreach ($states as $state) {
+            $bits |= $state->bit();
+        }
+
+        return self::fromBits($bits);
     }
 
     /**
@@ -62,7 +74,7 @@ final readonly class RevisionStates implements \IteratorAggregate, \Countable
      * Makes a set from the values of the states, skipping unknown values.
      *
      * @param iterable<mixed> $values
-     *   such as `['past', 'default']`
+     *   such as `['past', 'current']`
      */
     public static function fromValues(iterable $values): self
     {
@@ -78,34 +90,45 @@ final readonly class RevisionStates implements \IteratorAggregate, \Countable
     }
 
     /**
-     * Makes the set of states of an edge, counting each revision once.
+     * Makes the set of states of an edge.
      *
-     * The states are read from the edge props `past`, `default`, `latest` and
-     * `forward`. A prop that is missing or not true means the edge is not in
-     * that state. An edge that is `default` and `latest` without `forward` is
-     * in one revision, which is both the default and the latest revision. The
-     * set then has default only. An edge with none of these props, such as an
-     * edge from another source, is default.
+     * The states are read from the edge props `past`, `current` and `future`.
+     * A prop that is missing or not true means the edge is not in that state.
+     * An edge with none of these props, such as an edge from another source,
+     * is current.
      */
     public static function fromEdge(Props\PropsInterface $props): self
     {
-        if (array_all(RevisionState::cases(), static fn (RevisionState $state): bool => null === $props->get($state->prop()))) {
-            return self::of(RevisionState::Default);
+        $bits = 0;
+        $hasProp = false;
+        foreach (RevisionState::cases() as $state) {
+            $value = $props->get($state->prop());
+            $hasProp = $hasProp || null !== $value;
+            if (true === $value) {
+                $bits |= $state->bit();
+            }
         }
-        $states = self::of(...array_filter(RevisionState::cases(), static fn (RevisionState $state): bool => true === $props->get($state->prop())));
 
-        return $states->has(RevisionState::Default) && true !== $props->get('forward')
-            ? self::of(...array_filter($states->states, static fn (RevisionState $state): bool => RevisionState::Latest !== $state))
-            : $states;
+        return $hasProp ? self::fromBits($bits) : self::of(RevisionState::Current);
     }
 
     /**
      * Makes a set from bits, one bit per state (bits()). Other bits are
      * skipped.
+     *
+     * Each set is made once and then shared. A load makes a set for every
+     * reference, and there are only eight different sets.
      */
     public static function fromBits(int $bits): self
     {
-        return self::of(...array_filter(RevisionState::cases(), static fn (RevisionState $state): bool => 0 !== ($bits & $state->bit())));
+        /** @var array<int, self> $sets */
+        static $sets = [];
+        $bits &= self::EVERY_STATE;
+
+        return $sets[$bits] ??= new self(
+            bits: $bits,
+            states: array_filter(RevisionState::cases(), static fn (RevisionState $state): bool => 0 !== ($bits & $state->bit())) |> array_values(...),
+        );
     }
 
     /**
@@ -114,12 +137,7 @@ final readonly class RevisionStates implements \IteratorAggregate, \Countable
      */
     public function bits(): int
     {
-        $bits = 0;
-        foreach ($this->states as $state) {
-            $bits |= $state->bit();
-        }
-
-        return $bits;
+        return $this->bits;
     }
 
     /**
@@ -128,13 +146,12 @@ final readonly class RevisionStates implements \IteratorAggregate, \Countable
      * A filter matches an edge that meets every condition, so one list of
      * conditions cannot match an edge in one state or another. Each list
      * returned is an alternative. An edge is in one of these states when the
-     * edge meets every condition of at least one alternative. The alternatives
-     * read the states of an edge as fromEdge() does:
+     * edge meets every condition of at least one alternative:
      *
      * - Past is `past = true`.
-     * - Default is `default != false`. An edge without the prop, such as an
+     * - Current is `current != false`. An edge without the prop, such as an
      *   edge from another source, also matches.
-     * - Latest is `forward = true`.
+     * - Future is `future = true`.
      *
      * The set of every state has one alternative without conditions, which
      * matches every edge. The empty set has no alternative.
@@ -143,25 +160,24 @@ final readonly class RevisionStates implements \IteratorAggregate, \Countable
      */
     public function edgeAlternatives(): array
     {
-        if (count(RevisionState::cases()) === count($this->states)) {
+        if (self::EVERY_STATE === $this->bits) {
             return [[]];
         }
 
         return array_map(static fn (RevisionState $state): array => [match ($state) {
-            RevisionState::Past => Filter\Condition::eq(RevisionState::Past->prop(), true),
-            RevisionState::Default => Filter\Condition::ne(RevisionState::Default->prop(), false),
-            RevisionState::Latest => Filter\Condition::eq('forward', true),
+            RevisionState::Current => Filter\Condition::ne($state->prop(), false),
+            RevisionState::Past, RevisionState::Future => $state->condition(),
         }], $this->states);
     }
 
     public function has(RevisionState $state): bool
     {
-        return in_array($state, $this->states, true);
+        return 0 !== ($this->bits & $state->bit());
     }
 
     public function isEmpty(): bool
     {
-        return [] === $this->states;
+        return 0 === $this->bits;
     }
 
     /**
@@ -170,7 +186,7 @@ final readonly class RevisionStates implements \IteratorAggregate, \Countable
     #[\NoDiscard]
     public function with(self $other): self
     {
-        return self::of(...$this->states, ...$other->states);
+        return self::fromBits($this->bits | $other->bits);
     }
 
     /**
@@ -179,7 +195,7 @@ final readonly class RevisionStates implements \IteratorAggregate, \Countable
     #[\NoDiscard]
     public function intersect(self $other): self
     {
-        return self::of(...array_filter($this->states, $other->has(...)));
+        return self::fromBits($this->bits & $other->bits);
     }
 
     /**

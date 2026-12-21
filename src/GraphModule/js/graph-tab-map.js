@@ -12,7 +12,7 @@
  * page's node and Focus button label. A page without the map, or a request that fails, loads as a new page instead
  * (the server answers with HX-Redirect).
  *
- * The map follows the edges in the revision state of the tab (data-revision: past, default or latest). The revision
+ * The map follows the edges in the revision state of the tab (data-revision: past, current or future). The revision
  * control swaps the tab in place, and soft navigation keeps the map. The data-graph-map-next element of the new tab
  * has the new state, and the map then draws itself again in that state.
  *
@@ -320,7 +320,7 @@ class GraphMap {
   // The node of the page: another node's, after the node's graph opens in place.
   #subject;
 
-  // The revision state whose edges the map follows (past, default or latest). This is the state of the tab, and
+  // The revision state whose edges the map follows (past, current or future). This is the state of the tab, and
   // changes when the revision control swaps the tab.
   #revision;
 
@@ -367,7 +367,7 @@ class GraphMap {
     this.#legend = element('legend');
 
     this.#subject = root.dataset.subject;
-    this.#revision = root.dataset.revision || 'default';
+    this.#revision = root.dataset.revision || 'current';
     this.#hops = Number(root.dataset.hops);
     this.#maxHops = Number(root.dataset.maxHops);
     this.#maxNodes = Number(root.dataset.maxNodes);
@@ -898,7 +898,7 @@ class GraphMap {
    * map also takes the label of the Focus button, because htmx does not update the label of a map that is kept.
    */
   follow(next) {
-    const revision = next.dataset.revision || 'default';
+    const revision = next.dataset.revision || 'current';
     if (revision !== this.#revision) {
       this.#revision = revision;
       this.#root.dataset.revision = revision;

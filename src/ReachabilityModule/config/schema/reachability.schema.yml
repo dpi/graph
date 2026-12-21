@@ -57,7 +57,7 @@ reachability.settings:
             - icon
     revisions:
       type: sequence
-      label: "The revision states a URL is recorded in: a URL the site uses only in other states is not tracked. The default revision is always recorded"
+      label: "The revision states a URL is recorded in: a URL the site uses only in other states is not tracked. Current is always recorded"
       sequence:
         type: string
         label: 'A revision state'
@@ -66,8 +66,8 @@ reachability.settings:
           Choice:
             choices:
               - past
-              - default
-              - latest
+              - current
+              - future
     reports:
       type: mapping
       label: "Whether each report is enabled, by the report's key (ReachabilityReport): true for enabled, false for disabled, null for the module's default (enabled). A disabled report has no page, menu link or export. Built into the container"

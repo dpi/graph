@@ -137,7 +137,7 @@ final class ModeratedRevisionsTest extends KernelTestBase {
     $page->save();
     $publishedRevisionId = $page->getRevisionId();
 
-    // A draft of published content is a forward revision, not the default revision.
+    // A draft of published content is a future revision, not the default revision.
     $page->set('name', 'Launch (draft)');
     $page->set('field_related', $draft);
     $page->set('moderation_state', 'draft');
@@ -199,7 +199,8 @@ final class ModeratedRevisionsTest extends KernelTestBase {
         'langcodes' => ['en'],
         'published_en' => TRUE,
         // The seed records no past revisions, so the page has no `hasPast`.
-        'hasForward' => TRUE,
+        'hasCurrent' => TRUE,
+        'hasFuture' => TRUE,
         'origins' => [$node],
         'present' => TRUE,
       ],
@@ -210,28 +211,29 @@ final class ModeratedRevisionsTest extends KernelTestBase {
     foreach ([$liveNode => $live, $draftNode => $draft, $node => $page] as $entityNode => $entity) {
       $url = 'http://localhost' . Bridge\Url\CanonicalPath::of($entity);
       $nodes[Bridge\Node\UrlNode::for($url)->value] = ['type' => 'url', 'kind' => Bridge\Node\EntityKind::Locator->value, 'bundle' => 'http://localhost/', 'base' => 'http://localhost/', 'url' => $url, 'urlType' => 'canonical', 'origins' => [$entityNode]];
-      // The page has a draft, and the draft has the URL too, so the edge of the page is forward.
-      $urlEdges[] = [Bridge\Node\UrlNode::for($url)->value, $entityNode, ['relation' => 'canonical', 'langcode' => '*', 'default' => TRUE, 'latest' => TRUE, ...$entity === $page ? ['forward' => TRUE] : [], 'references' => ['canonical::*:default+latest'], 'origins' => [$entityNode]]];
+      // The page has a draft, and the draft has the URL too, so the edge of the page is current and future.
+      $states = $entity === $page ? 'current+future' : 'current';
+      $urlEdges[] = [Bridge\Node\UrlNode::for($url)->value, $entityNode, ['relation' => 'canonical', 'langcode' => '*', 'current' => TRUE, ...$entity === $page ? ['future' => TRUE] : [], 'references' => ["canonical::*:$states"], 'origins' => [$entityNode]]];
     }
     // The front page, which the root leads to. With no front page set (the system module config is not installed), the
     // front page leads nowhere. Derived from the front page.
     $nodes[Bridge\Node\FrontNode::ID] = ['type' => 'front', 'kind' => Bridge\Node\EntityKind::Locator->value, 'label' => 'Front page', 'path' => '', 'origins' => [Bridge\Node\FrontNode::ID]];
     $nodes[Bridge\Node\UrlNode::for('http://localhost/')->value] = ['type' => 'url', 'kind' => Bridge\Node\EntityKind::Locator->value, 'bundle' => 'http://localhost/', 'base' => 'http://localhost/', 'url' => 'http://localhost/', 'origins' => [Bridge\Node\FrontNode::ID]];
-    $urlEdges[] = [Bridge\Node\UrlNode::for('http://localhost/')->value, Bridge\Node\FrontNode::ID, ['relation' => 'front-page', 'langcode' => '*', 'default' => TRUE, 'latest' => TRUE, 'references' => ['front-page::*:default+latest'], 'origins' => [Bridge\Node\FrontNode::ID]]];
+    $urlEdges[] = [Bridge\Node\UrlNode::for('http://localhost/')->value, Bridge\Node\FrontNode::ID, ['relation' => 'front-page', 'langcode' => '*', 'current' => TRUE, 'references' => ['front-page::*:current'], 'origins' => [Bridge\Node\FrontNode::ID]]];
     self::assertEquals($nodes, Node\Nodes::of($store->nodes())->toArray());
 
     // The reference of the published revision is live, and the reference of the draft is preview. The targets
     // reference nothing.
     self::assertEquals(self::byPair([
-      [$node, $liveNode, ['relation' => 'reference', 'field' => 'field_related', 'langcode' => '*', 'default' => TRUE, 'latest' => FALSE, 'references' => ['reference:field_related:*:default'], 'origins' => [$node]]],
-      [$node, $draftNode, ['relation' => 'reference', 'field' => 'field_related', 'langcode' => '*', 'default' => FALSE, 'latest' => TRUE, 'forward' => TRUE, 'references' => ['reference:field_related:*:latest'], 'origins' => [$node]]],
+      [$node, $liveNode, ['relation' => 'reference', 'field' => 'field_related', 'langcode' => '*', 'current' => TRUE, 'references' => ['reference:field_related:*:current'], 'origins' => [$node]]],
+      [$node, $draftNode, ['relation' => 'reference', 'field' => 'field_related', 'langcode' => '*', 'current' => FALSE, 'future' => TRUE, 'references' => ['reference:field_related:*:future'], 'origins' => [$node]]],
       ...$urlEdges,
     ]), self::byPair(self::rows($store->edges())));
     self::assertSame([], \iterator_to_array($store->paths()));
 
     // Live and preview each follow the matching reference.
-    $liveFilter = new Filter\PathFilter([Filter\Condition::eq('default', TRUE)]);
-    $previewFilter = new Filter\PathFilter([Filter\Condition::eq('latest', TRUE)]);
+    $liveFilter = new Filter\PathFilter([Filter\Condition::eq('current', TRUE)]);
+    $previewFilter = new Filter\PathFilter([Filter\Condition::eq('future', TRUE)]);
     self::assertSame(Id\NodeId::list([$liveNode]), self::ids($store->algorithm(Algorithm\Reachable\Reachable::class)->find(new Algorithm\Reachable\ReachableQuery(
       from: Id\NodeId::of($node),
       maxHops: 3,

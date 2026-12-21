@@ -75,7 +75,7 @@ final class GraphNeighborhoodController implements ContainerInjectionInterface {
     #[MapQueryParameter] int $hops = 1,
     #[MapQueryParameter] bool $uses = TRUE,
     #[MapQueryParameter(name: 'used_by')] bool $usedBy = TRUE,
-    Bridge\Revision\RevisionState $state = Bridge\Revision\RevisionState::Default,
+    Bridge\Revision\RevisionState $state = Bridge\Revision\RevisionState::Current,
   ): JsonResponse {
     if (!$preset->mapEnabled()) {
       throw new NotFoundHttpException();

@@ -238,7 +238,8 @@ abstract class LiveGraphTestBase extends KernelTestBase {
         from: self::nodeId($copy),
         to: self::nodeId($image),
         maxHops: 10,
-        filter: new PathFilter([Condition::eq('default', TRUE)]),
+        // A copy that was never published, such as the copy of a moderated page, is future.
+        filter: new PathFilter([Condition::eq($copy->isPublished() ? 'current' : 'future', TRUE)]),
       ))?->ids(),
     );
   }
@@ -331,7 +332,7 @@ abstract class LiveGraphTestBase extends KernelTestBase {
       from: self::nodeId($entity),
       to: NodeId::of('drupal:entity:block_content:' . $block),
       maxHops: 3,
-      filter: new PathFilter([Condition::eq('default', TRUE)]),
+      filter: new PathFilter([Condition::eq('current', TRUE)]),
     )) !== NULL;
   }
 

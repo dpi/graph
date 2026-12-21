@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\reachability\Kernel;
 
+use Dpi\Graph\AdapterGraphStore;
 use Dpi\Graph\Id\NodeId;
 use Dpi\Graph\Props\EdgeProps;
 use Dpi\Graph\Props\NodeProps;
@@ -133,7 +134,10 @@ final class ReachabilityScheduleTest extends KernelTestBase {
   }
 
   protected function tearDown(): void {
-    $this->store?->reset();
+    // The tables of the namespace are dropped, so a later test in the same database does not list the namespace.
+    if ($this->store instanceof AdapterGraphStore) {
+      $this->store->drop();
+    }
     parent::tearDown();
   }
 

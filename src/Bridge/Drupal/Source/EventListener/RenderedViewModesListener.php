@@ -27,9 +27,9 @@ use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
  * builder renders the entity through the renderer, as that user, then switches
  * back. The modes are `default`, and each view mode with a separate display for
  * the entity bundle. The modes are rendered in each language that reads the
- * entity (CollectRevisionEvent::translations()), in this revision. A past
- * revision is not rendered, because an entity can have many past revisions
- * and rendering each one is slow.
+ * entity (CollectRevisionEvent::translations()), in this revision. A revision
+ * is not rendered in a language where the revision is only past, because an
+ * entity can have many past revisions and rendering each one is slow.
  *
  * The HTML is added to the event (addRenderedHtml(), Relation::VIEW_MODE_LINK,
  * with the mode as the `viewMode`, such as `teaser`). The link listeners read
@@ -80,7 +80,7 @@ final class RenderedViewModesListener
     public function collect(Bridge\Source\Event\CollectRevisionEvent $event): void
     {
         $entity = $event->entity;
-        if (($event->past && !$event->default && !$event->latest) || !$this->entityTypeManager->hasHandler($entity->getEntityTypeId(), 'view_builder')) {
+        if ((!$event->has(Bridge\Revision\RevisionState::Current) && !$event->has(Bridge\Revision\RevisionState::Future)) || !$this->entityTypeManager->hasHandler($entity->getEntityTypeId(), 'view_builder')) {
             return;
         }
 
@@ -91,7 +91,8 @@ final class RenderedViewModesListener
         try {
             foreach ($this->modes($entity) as $mode) {
                 foreach ($event->translations(true) as $langcode => $translation) {
-                    $html = $this->render($translation, $mode, $langcode);
+                    $in = $event->statesIn($langcode);
+                    $html = $in->has(Bridge\Revision\RevisionState::Current) || $in->has(Bridge\Revision\RevisionState::Future) ? $this->render($translation, $mode, $langcode) : null;
                     if (null !== $html) {
                         $event->addRenderedHtml(Bridge\Source\Edge\Relation::VIEW_MODE_LINK, $langcode, $html, ['viewMode' => $mode]);
                     }

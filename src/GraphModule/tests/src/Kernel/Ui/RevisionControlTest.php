@@ -30,7 +30,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolverInterface;
 
 /**
- * Tests the revision control of the Graph tab: Past, Current and Latest.
+ * Tests the revision control of the Graph tab: Past, Current and Future.
  *
  * The article used a hero image, then a newer revision replaced the image with another. The tab, the tables and the
  * map all follow the revision state chosen in the control.
@@ -76,8 +76,8 @@ final class RevisionControlTest extends GraphTabTestBase {
    * Tests that the Uses table lists what the chosen revision state uses.
    */
   public function testUses(): void {
-    self::assertSame(['new.jpg'], $this->images(Bridge\Revision\RevisionState::Default));
-    self::assertSame(['new.jpg'], $this->images(Bridge\Revision\RevisionState::Latest));
+    self::assertSame(['new.jpg'], $this->images(Bridge\Revision\RevisionState::Current));
+    self::assertSame(['new.jpg'], $this->images(Bridge\Revision\RevisionState::Future));
     self::assertSame(['hero.jpg'], $this->images(Bridge\Revision\RevisionState::Past));
   }
 
@@ -85,12 +85,12 @@ final class RevisionControlTest extends GraphTabTestBase {
    * Tests that the control has a link per recorded state that swaps the tab in place, with Current chosen.
    */
   public function testControl(): void {
-    $control = $this->tab(Bridge\Revision\RevisionState::Default)->control;
+    $control = $this->tab(Bridge\Revision\RevisionState::Current)->control;
     self::assertNotNull($control);
-    self::assertSame([Bridge\Revision\RevisionState::Past, Bridge\Revision\RevisionState::Default, Bridge\Revision\RevisionState::Latest], \array_column($control->options, 'state'));
-    self::assertSame(['Past', 'Current', 'Latest'], \array_map(\strval(...), \array_column($control->options, 'label')));
+    self::assertSame([Bridge\Revision\RevisionState::Past, Bridge\Revision\RevisionState::Current, Bridge\Revision\RevisionState::Future], \array_column($control->options, 'state'));
+    self::assertSame(['Past', 'Current', 'Future'], \array_map(\strval(...), \array_column($control->options, 'label')));
     self::assertSame([FALSE, TRUE, FALSE], \array_column($control->options, 'current'));
-    self::assertSame([TRUE, TRUE, FALSE], \array_column($control->options, 'available'), 'No draft: Latest is the same as Current');
+    self::assertSame([TRUE, TRUE, FALSE], \array_column($control->options, 'available'), 'No draft: no future revision');
     foreach (\array_filter($control->options, static fn (UiPinto\RevisionControl\RevisionOption $option): bool => $option->available) as $option) {
       self::assertStringContainsString('revision=' . $option->state->value, $option->url);
       $htmx = (string) $option->htmx;
@@ -107,8 +107,8 @@ final class RevisionControlTest extends GraphTabTestBase {
     self::assertStringContainsString('id="' . UiPinto\GraphTab::HTML_ID . '"', $html);
     self::assertStringContainsString('data-graph-revision-control', $html);
     // An unavailable state is not a link, so it cannot be focused.
-    self::assertStringContainsString('<span class="graph-revision-control__option graph-revision-control__option--unavailable" title="No draft newer than the current revision changes this." data-revision="latest" aria-disabled="true">Latest</span>', $html);
-    self::assertStringNotContainsString('revision=latest', $html);
+    self::assertStringContainsString('<span class="graph-revision-control__option graph-revision-control__option--unavailable" title="There are no future revisions, and no future revision uses this." data-revision="future" aria-disabled="true">Future</span>', $html);
+    self::assertStringNotContainsString('revision=future', $html);
   }
 
   /**
@@ -124,14 +124,14 @@ final class RevisionControlTest extends GraphTabTestBase {
     self::assertSame([FALSE, TRUE, FALSE], \array_column($tab->control->options, 'available'));
     self::assertSame([FALSE, TRUE, FALSE], \array_column($tab->control->options, 'current'), 'Past does not apply: Current');
     self::assertSame('There are no past revisions, and no past revision uses this.', (string) $tab->control->options[0]->description);
-    self::assertSame(Bridge\Revision\RevisionState::Default->value, $tab->map->revision ?? Bridge\Revision\RevisionState::Default->value);
+    self::assertSame(Bridge\Revision\RevisionState::Current->value, $tab->map->revision ?? Bridge\Revision\RevisionState::Current->value);
   }
 
   /**
    * Tests that a state applies to an entity saved once when the entity is used in that state.
    *
    * Only an older revision of the article uses the first image, so the image has Past, which lists the article. Only a
-   * draft of the article uses the third image, so that image has Latest. The image the current revision uses has
+   * draft of the article uses the third image, so that image has Future. The image the current revision uses has
    * neither.
    */
   public function testUsedBy(): void {
@@ -146,30 +146,31 @@ final class RevisionControlTest extends GraphTabTestBase {
     $this->build();
 
     $available = fn (MediaInterface $image, Bridge\Revision\RevisionState $state): array => \array_column($this->tabOf($image, $state)->control->options ?? [], 'available');
-    self::assertSame([TRUE, TRUE, FALSE], $available($this->image, Bridge\Revision\RevisionState::Default), 'Used by a past revision');
-    self::assertSame([FALSE, TRUE, TRUE], $available($draftImage, Bridge\Revision\RevisionState::Default), 'Used by a draft');
-    // The draft no longer uses the image, so Latest differs from Current.
-    self::assertSame([FALSE, TRUE, TRUE], $available($this->newImage, Bridge\Revision\RevisionState::Default), 'Removed by a draft');
+    self::assertSame([TRUE, TRUE, FALSE], $available($this->image, Bridge\Revision\RevisionState::Current), 'Used by a past revision');
+    self::assertSame([FALSE, TRUE, TRUE], $available($draftImage, Bridge\Revision\RevisionState::Current), 'Used by a draft');
+    // The draft no longer uses the image, so only the current revision uses the image.
+    self::assertSame([FALSE, TRUE, FALSE], $available($this->newImage, Bridge\Revision\RevisionState::Current), 'Removed by a draft');
 
     $past = $this->tabOf($this->image, Bridge\Revision\RevisionState::Past);
     self::assertSame([TRUE, FALSE, FALSE], \array_column($past->control->options ?? [], 'current'));
     self::assertStringContainsString((string) $this->article->label(), $this->html($past->usedBy->table));
-    self::assertStringNotContainsString((string) $this->article->label(), $this->html($this->tabOf($this->image, Bridge\Revision\RevisionState::Default)->usedBy->table));
-    self::assertStringContainsString((string) $this->article->label(), $this->html($this->tabOf($draftImage, Bridge\Revision\RevisionState::Latest)->usedBy->table));
+    self::assertStringNotContainsString((string) $this->article->label(), $this->html($this->tabOf($this->image, Bridge\Revision\RevisionState::Current)->usedBy->table));
+    self::assertStringContainsString((string) $this->article->label(), $this->html($this->tabOf($draftImage, Bridge\Revision\RevisionState::Future)->usedBy->table));
   }
 
   /**
    * Tests that the tab runs each search once, and counts no past usage of a node without a past edge.
    *
-   * The Current tab of the page runs two searches for the tables, two for the Current counts and two for the Latest
-   * counts. No past revision has an edge of the page, so the Past counts are not searched for. A past revision of the
-   * article uses the first image, so the tab of the image also runs two searches for the Past counts.
+   * The Current tab of the page runs two searches for the tables and two for the Current counts. No past revision and
+   * no future revision has an edge of the page, so the Past counts and the Future counts are not searched for. A past
+   * revision of the article uses the first image, so the tab of the image also runs two searches for the Past counts.
+   * The Past tab of the image shows the Past counts, and does not search for the Current counts.
    */
   public function testSearches(): void {
-    self::assertSame(6, $this->searches($this->page, Bridge\Revision\RevisionState::Default));
-    self::assertSame(6, $this->searches($this->page, Bridge\Revision\RevisionState::Latest), 'Latest does not apply: Current');
-    self::assertSame(8, $this->searches($this->image, Bridge\Revision\RevisionState::Default));
-    self::assertSame(8, $this->searches($this->image, Bridge\Revision\RevisionState::Past), 'The Past counts decide, and are shown');
+    self::assertSame(4, $this->searches($this->page, Bridge\Revision\RevisionState::Current));
+    self::assertSame(4, $this->searches($this->page, Bridge\Revision\RevisionState::Future), 'Future does not apply: Current');
+    self::assertSame(6, $this->searches($this->image, Bridge\Revision\RevisionState::Current));
+    self::assertSame(4, $this->searches($this->image, Bridge\Revision\RevisionState::Past), 'The Past counts decide, and are shown');
   }
 
   /**
@@ -177,17 +178,17 @@ final class RevisionControlTest extends GraphTabTestBase {
    */
   public function testRecorded(): void {
     $graph = Graph::create(['id' => 'site', 'label' => 'Site', 'connection' => 'drupal']);
-    $graph->setEntitySettings(Bridge\Source\EntitySettings::of(Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Default, Bridge\Revision\RevisionState::Latest)))->save();
+    $graph->setEntitySettings(Bridge\Source\EntitySettings::of(Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current, Bridge\Revision\RevisionState::Future)))->save();
     $this->config('graph.settings')->set('default-graph', 'site')->save();
     $control = $this->container->get(GraphRevisions::class);
     self::assertFalse($control->defaultGraphStates()->has(Bridge\Revision\RevisionState::Past));
-    self::assertSame(Bridge\Revision\RevisionState::Default, $control->fromQuery('past'));
-    self::assertSame(Bridge\Revision\RevisionState::Default, $control->fromQuery('nonsense'));
-    self::assertSame(Bridge\Revision\RevisionState::Latest, $control->fromQuery('latest'));
-    self::assertSame([Bridge\Revision\RevisionState::Default, Bridge\Revision\RevisionState::Latest], \array_column($this->tab(Bridge\Revision\RevisionState::Default)->control->options ?? [], 'state'));
+    self::assertSame(Bridge\Revision\RevisionState::Current, $control->fromQuery('past'));
+    self::assertSame(Bridge\Revision\RevisionState::Current, $control->fromQuery('nonsense'));
+    self::assertSame(Bridge\Revision\RevisionState::Future, $control->fromQuery('future'));
+    self::assertSame([Bridge\Revision\RevisionState::Current, Bridge\Revision\RevisionState::Future], \array_column($this->tab(Bridge\Revision\RevisionState::Current)->control->options ?? [], 'state'));
 
     $graph->setEntitySettings(Bridge\Source\EntitySettings::of(Bridge\Revision\RevisionStates::none()))->save();
-    self::assertNull($this->tab(Bridge\Revision\RevisionState::Default)->control, 'Current only: no control');
+    self::assertNull($this->tab(Bridge\Revision\RevisionState::Current)->control, 'Current only: no control');
   }
 
   /**
@@ -213,19 +214,19 @@ final class RevisionControlTest extends GraphTabTestBase {
   public function testEntitiesForm(): void {
     $graph = Graph::create(['id' => 'site', 'label' => 'Site', 'connection' => 'drupal']);
     $graph->save();
-    self::assertSame(['default', 'latest'], $graph->entitySettings()->toArray()['revisions'], 'A new graph records no past revisions');
+    self::assertSame(['current', 'future'], $graph->entitySettings()->toArray()['revisions'], 'A new graph records no past revisions');
 
     $form_state = (new FormState())->setValues(['revisions' => [
       'past' => ['site' => 0],
-      'default' => ['site' => 0],
-      'latest' => ['site' => 1],
+      'current' => ['site' => 0],
+      'future' => ['site' => 1],
     ]]);
     $this->container->get('form_builder')->submitForm(GraphEntitiesForm::class, $form_state);
     self::assertSame([], $form_state->getErrors());
 
     $graph = Graph::load('site');
     self::assertInstanceOf(Graph::class, $graph);
-    self::assertSame(['default', 'latest'], $graph->entitySettings()->toArray()['revisions'], 'Current cannot be turned off');
+    self::assertSame(['current', 'future'], $graph->entitySettings()->toArray()['revisions'], 'Current cannot be turned off');
     $this->assertConfigSchemaByName('graph.graph.site');
   }
 

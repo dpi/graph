@@ -131,11 +131,8 @@ final class LayoutSectionListener
                                 section: $node->id(),
                                 region: $component->getRegion(),
                                 langcode: $langcode,
-                                default: $event->default,
-                                latest: $event->latestIn($langcode),
+                                in: $event->statesIn($langcode),
                                 origin: $event->from,
-                                past: $event->past,
-                                forward: $event->forwardIn($langcode),
                             ));
                         } elseif (str_starts_with($pluginId, 'block_content:') && 'block_content:' !== $pluginId) {
                             $event->load->defer(new Bridge\Source\Embed\ReusableBlock(
@@ -143,11 +140,8 @@ final class LayoutSectionListener
                                 section: $node->id(),
                                 region: $component->getRegion(),
                                 langcode: $langcode,
-                                default: $event->default,
-                                latest: $event->latestIn($langcode),
+                                in: $event->statesIn($langcode),
                                 origin: $event->from,
-                                past: $event->past,
-                                forward: $event->forwardIn($langcode),
                             ));
                         }
                     }

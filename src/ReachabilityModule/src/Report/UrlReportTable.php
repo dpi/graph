@@ -15,12 +15,12 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Template\Attribute;
 use Drupal\Core\Url;
 use Drupal\Core\Utility\TableSort;
+use Drupal\graph\Settings\GraphRevisions;
 use Drupal\graph\Ui\Pinto\GraphTabNodeLink;
 use Drupal\reachability\Report\Controller\UsedByController;
 use Drupal\reachability\Report\Pinto\UrlHistoryBlock;
 use Drupal\reachability\Routing\HistoryRoutes;
 use Drupal\reachability\Settings\ReachabilitySettings;
-use Drupal\reachability\Settings\RevisionLabels;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
@@ -406,14 +406,14 @@ final readonly class UrlReportTable {
   public static function revisions(?Bridge\Revision\RevisionStates $revisions): array {
     $badges = [];
     foreach ($revisions ?? [] as $state) {
-      $label = (string) RevisionLabels::label($state);
+      $label = (string) GraphRevisions::label($state);
       $badges[$state->value] = [
         '#type' => 'html_tag',
         '#tag' => 'span',
         '#value' => Html::escape($label),
         '#attributes' => [
           'class' => ['reachability-revision', 'reachability-revision--' . $state->value],
-          'title' => (string) RevisionLabels::description($state),
+          'title' => (string) GraphRevisions::description($state),
           // A badge in a stack shows the initial of the label.
           'data-initial' => \mb_substr($label, 0, 1),
         ],
@@ -426,7 +426,7 @@ final readonly class UrlReportTable {
 
     // Two or three states make a stack of overlapping badges that show initials. Hover or focus spreads the badges to
     // full labels, over the neighbouring cells. So the column stays narrow and on one line.
-    $labels = \array_map(static fn(Bridge\Revision\RevisionState $state): string => (string) RevisionLabels::label($state), [...$revisions ?? []]);
+    $labels = \array_map(static fn(Bridge\Revision\RevisionState $state): string => (string) GraphRevisions::label($state), [...$revisions ?? []]);
 
     return [
       'data' => [

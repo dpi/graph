@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Dpi\Graph\Bridge\Drupal\Source\Edge;
 
+use Dpi\Graph\Bridge\Drupal as Bridge;
 use Dpi\Graph\Edge;
 use Dpi\Graph\Id;
 
@@ -29,10 +30,10 @@ use Dpi\Graph\Id;
  *
  * Only the `references` entries pair each relation with the field and
  * language. The other properties describe all the references together. The
- * `langcode` is the one language of every reference, or `*`. The `default`
- * and `latest` properties are true when any reference is in that revision.
- * `past` is written only when true: when any reference is in a past revision.
- * A filter on `past = true` skips an edge without the prop.
+ * `langcode` is the one language of every reference, or `*`. The `past`,
+ * `current` and `future` properties are true when a revision in that state
+ * contains any of the references. `past` and `future` are written only when
+ * true. A filter on `past = true` skips an edge without the prop.
  *
  * EntityGraphLoad keeps one EdgeSet per origin. EdgeMerge merges the edges
  * of several origins between the same nodes, with the same rules.
@@ -80,12 +81,9 @@ final class EdgeSet implements \ArrayAccess, \Countable
             relation: $value->relation,
             field: $value->field,
             langcode: $value->langcode,
-            default: $seen->default || $value->default,
-            latest: $seen->latest || $value->latest,
+            in: $seen->in->with($value->in),
             origin: $value->origin,
             props: ReferenceEdgeProps::mergeLists($seen->props, $value->props),
-            past: $seen->past || $value->past,
-            forward: $seen->forward || $value->forward,
         );
         $this->edges[$id] = $references;
     }
@@ -131,8 +129,8 @@ final class EdgeSet implements \ArrayAccess, \Countable
      *   exist are skipped.
      *
      * @return \Generator<Edge\Edge, ReferenceEdgeProps>
-     *   the relation, field, langcode, past, default, latest, forward,
-     *   references and other reference props of each edge
+     *   the relation, field, langcode, past, current, future, references and
+     *   other reference props of each edge
      */
     public function edges(?\Closure $exists = null): \Generator
     {
@@ -143,17 +141,14 @@ final class EdgeSet implements \ArrayAccess, \Countable
             }
 
             $relations = $fields = $langcodes = $props = [];
-            $past = $default = $latest = $forward = false;
+            $in = Bridge\Revision\RevisionStates::none();
             foreach ($references as $reference) {
                 $relations[$reference->relation] = true;
                 if (null !== $reference->field) {
                     $fields[$reference->field] = true;
                 }
                 $langcodes[$reference->langcode] = true;
-                $past = $past || $reference->past;
-                $default = $default || $reference->default;
-                $latest = $latest || $reference->latest;
-                $forward = $forward || $reference->forward;
+                $in = $in->with($reference->in);
                 $props = ReferenceEdgeProps::mergeLists($props, $reference->props);
             }
 
@@ -161,11 +156,7 @@ final class EdgeSet implements \ArrayAccess, \Countable
                 'relation' => implode(',', array_keys($relations)),
                 ...[] === $fields ? [] : ['field' => implode(',', array_keys($fields))],
                 'langcode' => $this->langcode(array_map('strval', array_keys($langcodes))),
-                ...$past ? ['past' => true] : [],
-                'default' => $default,
-                'latest' => $latest,
-                // Written only when a forward revision contains a reference.
-                ...$forward ? ['forward' => true] : [],
+                ...References::flags($in),
                 'references' => $this->references($references),
                 ...$props,
             ]);
@@ -188,7 +179,7 @@ final class EdgeSet implements \ArrayAccess, \Countable
         /** @var array<string, array{0: DrupalEntityReferenceEdge, 1: list<string>}> $languages by "relation\0field\0revisions" */
         $languages = [];
         foreach ($references as $reference) {
-            $key = $reference->relation . "\0" . $reference->field . "\0" . (int) $reference->past . (int) $reference->default . (int) $reference->latest;
+            $key = $reference->relation . "\0" . $reference->field . "\0" . $reference->in->bits();
             $languages[$key] ??= [$reference, []];
             $languages[$key][1][] = $reference->langcode;
         }
@@ -197,7 +188,7 @@ final class EdgeSet implements \ArrayAccess, \Countable
         foreach ($languages as [$reference, $langcodes]) {
             $every = in_array(self::LANGCODE_ALL, $langcodes, true) || ([] !== $this->languages && [] === array_diff($this->languages, $langcodes));
             foreach ($every ? [self::LANGCODE_ALL] : $langcodes as $langcode) {
-                $entries[] = References::of($reference->relation, $reference->field, $langcode, $reference->default, $reference->latest, $reference->past);
+                $entries[] = References::of($reference->relation, $reference->field, $langcode, $reference->in);
             }
         }
         sort($entries);

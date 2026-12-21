@@ -110,7 +110,7 @@ final class Graph extends ConfigEntityBase {
   /**
    * The entity settings of the graph, as an array (EntitySettings::toArray()).
    *
-   * An empty array means the default settings. The default and latest revisions are then recorded.
+   * An empty array means the default settings. The current and future states are then recorded.
    *
    * @var array<string, mixed>
    */

@@ -101,10 +101,9 @@ final class EntityDisplayConfigTest extends KernelTestBase {
     // The edge of a formatter or widget names the fields that use the plugin (`component`). A display has no fields.
     $edge = static function (string $relation, ?string $component = NULL, bool $enabled = TRUE): array {
       $edge = [
-        'default' => $enabled,
+        'current' => $enabled,
         'langcode' => '*',
-        'latest' => $enabled,
-        'references' => [$relation . '::*:' . ($enabled ? 'default+latest' : 'none')],
+        'references' => [$relation . '::*:' . ($enabled ? 'current' : 'none')],
         'relation' => $relation,
       ];
       if ($component !== NULL) {

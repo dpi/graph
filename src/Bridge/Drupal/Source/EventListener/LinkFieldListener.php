@@ -37,8 +37,8 @@ use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
  *
  * The link field of a redirect (Redirect module) is not read. RedirectListener
  * links the redirect destination from the redirect source URLs. The link field
- * of a disabled menu link is in neither the default nor the latest perspective,
- * since the menu contains the link (MenuGraphSource).
+ * of a disabled menu link is in no revision state, since the menu contains the
+ * link (MenuGraphSource).
  */
 #[AsEntityGraphListener(
     description: 'Links entities to where their link fields point: pages on this site by URL (paths, entity: and route: links, and the front page), and pages and videos on other sites.',

@@ -94,8 +94,7 @@ final class PathAliasListener
                         relation: Bridge\Source\Edge\Relation::ALIAS,
                         field: null,
                         langcode: $from->langcode,
-                        default: true,
-                        latest: true,
+                        in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current),
                         origin: $origin,
                     ));
                 }

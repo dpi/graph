@@ -6,9 +6,11 @@ namespace Drupal\Tests\graph\Kernel;
 
 use Dpi\Graph\Bridge\Drupal as Bridge;
 use Drupal\entity_test\Entity\EntityTest;
+use Drupal\entity_test\Entity\EntityTestMulRevPub;
 use Drupal\entity_test\Entity\EntityTestRev;
 use Drupal\entity_test\Entity\EntityTestStringId;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\language\Entity\ConfigurableLanguage;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -21,7 +23,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[RunTestsInSeparateProcesses]
 final class EntityIdsTest extends KernelTestBase {
 
-  protected static $modules = ['system', 'user', 'entity_test', 'entity_test_revlog'];
+  protected static $modules = ['system', 'user', 'language', 'entity_test', 'entity_test_revlog'];
 
   protected function setUp(): void {
     parent::setUp();
@@ -84,6 +86,111 @@ final class EntityIdsTest extends KernelTestBase {
     );
     self::assertSame((int) $two->getRevisionId(), $ids->revisionId('entity_test_rev', $two));
     self::assertSame([], $ids->latestRevisionIds('entity_test_rev', []));
+  }
+
+  /**
+   * Tests the published flag of each translation, and the revisions that publish or unpublish a translation.
+   *
+   * The entity has a published English translation, and a French translation that is unpublished in the second
+   * revision and changed again in the third revision.
+   */
+  public function testPublished(): void {
+    $this->installEntitySchema('entity_test_mulrevpub');
+    $this->installConfig(['language']);
+    ConfigurableLanguage::createFromLangcode('fr')->save();
+    $entity = EntityTestMulRevPub::create(['name' => 'one']);
+    $entity->setPublished();
+    $entity->addTranslation('fr', ['name' => 'un'])->setPublished();
+    $entity->save();
+    $first = (int) $entity->getRevisionId();
+    $revisions = [];
+    foreach (['deux', 'trois'] as $name) {
+      $entity->setNewRevision();
+      $entity->getTranslation('fr')->setUnpublished()->set('name', $name);
+      $entity->save();
+      $revisions[] = (int) $entity->getRevisionId();
+    }
+    $draft = EntityTestMulRevPub::create(['name' => 'draft']);
+    $draft->setUnpublished();
+    $draft->save();
+
+    $ids = $this->ids();
+    $id = (int) $entity->id();
+    $draftId = (int) $draft->id();
+    self::assertSame(
+      [$id => ['en' => TRUE, 'fr' => FALSE], $draftId => ['en' => FALSE]],
+      \array_map(static function (array $translations): array {
+        \ksort($translations);
+        return $translations;
+      }, $ids->publishedTranslations('entity_test_mulrevpub', [$id, $draftId]) ?? []),
+    );
+    self::assertNull($ids->publishedTranslations('entity_test_rev', [1]), 'No published flag');
+    self::assertSame([], $ids->publishedTranslations('entity_test_mulrevpub', []));
+
+    $last = $ids->lastPublishedRevisionIds('entity_test_mulrevpub', [$id, $draftId]);
+    self::assertSame([$id], \array_keys($last), 'An entity that was never published is skipped');
+    self::assertSame(\end($revisions), $last[$id]['en']);
+    self::assertSame($first, $last[$id]['fr']);
+    self::assertSame([], $ids->lastPublishedRevisionIds('entity_test_rev', [1]));
+
+    self::assertSame([$id => ['fr' => $revisions]], $ids->unpublishedRevisionIds('entity_test_mulrevpub', $last));
+    self::assertSame([$id => ['fr' => [$revisions[1]]]], $ids->unpublishedRevisionIds('entity_test_mulrevpub', [$id => ['fr' => $revisions[0]]]), 'Only newer revisions');
+    self::assertSame([], $ids->unpublishedRevisionIds('entity_test_mulrevpub', [$id => ['en' => $first]]), 'English was never unpublished');
+    self::assertSame([], $ids->unpublishedRevisionIds('entity_test_mulrevpub', []));
+    self::assertSame([], $ids->unpublishedRevisionIds('entity_test_rev', [1 => ['en' => 1]]));
+  }
+
+  /**
+   * Tests the default revision of each entity, with the published flag of each translation, and every revision.
+   *
+   * The first entity has a French translation that is not published, and a newer revision that is not the default
+   * revision. The second entity has one revision.
+   */
+  public function testDefaultRevisions(): void {
+    $this->installEntitySchema('entity_test_mulrevpub');
+    $this->installConfig(['language']);
+    ConfigurableLanguage::createFromLangcode('fr')->save();
+    $entity = EntityTestMulRevPub::create(['name' => 'one']);
+    $entity->setPublished();
+    $entity->addTranslation('fr', ['name' => 'un'])->setUnpublished();
+    $entity->save();
+    $default = (int) $entity->getRevisionId();
+    $entity->setNewRevision();
+    $entity->isDefaultRevision(FALSE);
+    $entity->setUnpublished();
+    $entity->save();
+    $draft = (int) $entity->getRevisionId();
+    $other = EntityTestMulRevPub::create(['name' => 'two']);
+    $other->setPublished();
+    $other->save();
+
+    $ids = $this->ids();
+    $id = (int) $entity->id();
+    $otherId = (int) $other->id();
+    $defaults = $ids->defaultRevisions('entity_test_mulrevpub', [$id, $otherId, 99]);
+    \ksort($defaults);
+    self::assertEquals(
+      [
+        $id => ['revisionId' => $default, 'published' => ['en' => TRUE, 'fr' => FALSE]],
+        $otherId => ['revisionId' => (int) $other->getRevisionId(), 'published' => ['en' => TRUE]],
+      ],
+      $defaults,
+    );
+    self::assertSame($default, $defaults[$id]['revisionId']);
+    self::assertSame([], $ids->defaultRevisions('entity_test_mulrevpub', []));
+
+    $plain = EntityTestRev::create(['name' => 'plain']);
+    $plain->save();
+    self::assertSame(
+      [(int) $plain->id() => ['revisionId' => (int) $plain->getRevisionId(), 'published' => NULL]],
+      $ids->defaultRevisions('entity_test_rev', [(int) $plain->id()]),
+      'No published flag',
+    );
+
+    $revisions = $ids->revisionIds('entity_test_mulrevpub', [$otherId, $id]);
+    \ksort($revisions);
+    self::assertSame([$id => [$default, $draft], $otherId => [(int) $other->getRevisionId()]], $revisions, 'Oldest first');
+    self::assertSame([], $ids->revisionIds('entity_test_mulrevpub', []));
   }
 
   /**

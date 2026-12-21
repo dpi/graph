@@ -26,7 +26,7 @@ final readonly class UsageCounter {
   /**
    * Counts the usage of a node.
    *
-   * The counts follow the edges in $perspective, such as the references of the default revisions, or every edge when
+   * The counts follow the edges in $perspective, such as the references of the current revisions, or every edge when
    * $perspective is NULL.
    */
   public function for(Node\NodeInterface $node, ?Bridge\Revision\Perspective $perspective = NULL): UsageCounts {
@@ -36,7 +36,7 @@ final readonly class UsageCounter {
   /**
    * Counts the usage of a node, with a preset already chosen for the node.
    *
-   * The counts follow the edges in $perspective, such as the references of the default revisions, or every edge when
+   * The counts follow the edges in $perspective, such as the references of the current revisions, or every edge when
    * $perspective is NULL.
    */
   public function forPreset(Node\NodeInterface $node, Preset $preset, ?Bridge\Revision\Perspective $perspective = NULL): UsageCounts {
@@ -51,7 +51,7 @@ final readonly class UsageCounter {
   /**
    * Counts what uses a node, with a preset already chosen for the node.
    *
-   * The count follows the edges in $perspective, such as the references of the default revisions, or every edge when
+   * The count follows the edges in $perspective, such as the references of the current revisions, or every edge when
    * $perspective is NULL.
    *
    * @phpstan-return int<0, max>

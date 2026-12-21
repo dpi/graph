@@ -10,7 +10,7 @@
 #      - content types, media types and paragraph types.
 #      - fields and references, vocabularies and term references.
 #      - languages and translation settings.
-#      - a moderation workflow for venues.
+#      - a moderation workflow for venues, then with an Archived state, and for events, images and remote videos too.
 #      - a job application webform with file uploads.
 #      - block types and a Layout Builder content type.
 #      - the menu blocks in the block layout.
@@ -38,6 +38,9 @@
 #        revision states of the graph.
 #      - venues whose past, current and draft revisions each reference another file, photo, deleted photo and
 #        missing file, and a media item whose image was replaced, for the revision states of the File audit reports.
+#      - venues, events, layout pages, translations and media that were never published, drafted, archived or
+#        restored, so content is in each revision state and in combinations of states. Each has links, files, photos
+#        and videos named after the state, for the Graph tab, the Reachability reports and the File audit reports.
 #      - layout pages with sections of inline and reusable blocks, built in Layout Builder.
 #      - menu links to the pages, and reusable blocks in the block layout.
 #   5. Builds the graph from the content in the Drupal database (`dr graph:load drupal`). Seeds each graph that the
@@ -156,7 +159,7 @@ site() {
 
 browser() {
   # The graph_dev recipe has already set the admin theme and installed the modules.
-  playwright 03-text-formats 04-content-types 05-media-types 06-paragraph-types 07-node-fields 07-taxonomy 08-languages 09-moderation 09-layout-builder 09-block-layout 09-webforms 09-reachability
+  playwright 03-text-formats 04-content-types 05-media-types 06-paragraph-types 07-node-fields 07-taxonomy 08-languages 09-moderation 09-layout-builder 09-block-layout 09-webforms 09-reachability 09-workflow-states
   # Takes the snapshot for --content, which only runs in DDEV.
   if [ -z "${BUILD_ON_HOST:-}" ]; then
     rm -f .ddev/db_snapshots/configured-*

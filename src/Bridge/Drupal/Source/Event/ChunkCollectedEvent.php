@@ -17,8 +17,8 @@ use Symfony\Contracts\EventDispatcher\Event;
 /**
  * Dispatched after a chunk of entities of one type has been collected.
  *
- * The chunk includes the forward revisions, and the entities are still in the
- * storage cache.
+ * The chunk includes the revisions newer than the default revisions, and the
+ * entities are still in the storage cache.
  *
  * Listeners do the lookups that CollectRevisionEvent deferred, with one query
  * each for the whole chunk. Listeners then add the edges that the deferred

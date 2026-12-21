@@ -11,7 +11,7 @@ use Drupal\pinto\Object\DrupalInvokableSlotsTrait;
 use Pinto\Attribute\Asset\Css;
 
 /**
- * The Past, Current and Latest UI control.
+ * The Past, Current and Future UI control.
  *
  * @internal
  */

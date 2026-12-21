@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Dpi\Graph\Bridge\Drupal\Source\Edge;
 
+use Dpi\Graph\Bridge\Drupal as Bridge;
 use Dpi\Graph\Edge;
 use Dpi\Graph\Id;
 use Dpi\Graph\Node;
@@ -26,14 +27,6 @@ use Dpi\Graph\Node;
 final class DrupalEntityReferenceEdge
 {
     /**
-     * Whether a forward revision contains the reference.
-     *
-     * A forward revision is a latest revision that is newer than the default
-     * revision, such as a draft.
-     */
-    public readonly bool $forward;
-
-    /**
      * @param string $relation
      *   what the edge means, such as Relation::REFERENCE
      * @param string|null $field
@@ -42,10 +35,9 @@ final class DrupalEntityReferenceEdge
      * @param string $langcode
      *   a language, or EdgeSet::LANGCODE_ALL for a field that is not
      *   translatable
-     * @param bool $default
-     *   whether the default revision contains the reference
-     * @param bool $latest
-     *   whether the latest revision contains the reference
+     * @param Bridge\Revision\RevisionStates $in
+     *   the revision states of the revisions that contain the reference. Empty
+     *   for a disabled reference, which no search follows.
      * @param Id\NodeId|null $origin
      *   the node the edge is derived from (Origins), when that is not $from.
      *   For example, the entity whose page URL leads to the target.
@@ -53,11 +45,6 @@ final class DrupalEntityReferenceEdge
      *   more edge props, each one of ReferenceEdgeProps::LISTS. EdgeSet merges
      *   these props in the same way as `field`. For example, the `region` of a
      *   block in a section.
-     * @param bool $past
-     *   whether a past revision contains the reference (RevisionState::Past)
-     * @param bool|null $forward
-     *   whether a forward revision contains the reference. When null, the
-     *   reference is forward when $latest is true and $default is false.
      */
     public function __construct(
         public readonly Id\NodeId $from,
@@ -65,14 +52,10 @@ final class DrupalEntityReferenceEdge
         public readonly string $relation,
         public readonly ?string $field,
         public readonly string $langcode,
-        public readonly bool $default,
-        public readonly bool $latest,
+        public readonly Bridge\Revision\RevisionStates $in,
         public readonly ?Id\NodeId $origin = null,
         public readonly array $props = [],
-        public readonly bool $past = false,
-        ?bool $forward = null,
     ) {
-        $this->forward = $forward ?? ($latest && !$default);
     }
 
     /**

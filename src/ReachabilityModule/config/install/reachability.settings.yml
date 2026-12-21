@@ -8,8 +8,8 @@ fetch-max-age: 7776000
 run-command: false
 tab-status: icon
 revisions:
-  - default
-  - latest
+  - current
+  - future
 reports:
   links: null
   media: null

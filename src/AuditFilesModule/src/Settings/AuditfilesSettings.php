@@ -48,14 +48,14 @@ final class AuditfilesSettings {
   /**
    * The revision states in which the reports count a reference.
    *
-   * The default revision is always counted. When the setting is missing, the default and latest revisions are counted.
+   * Current is always counted. When the setting is missing, Current and Future are counted.
    */
   public Bridge\Revision\RevisionStates $revisions {
   get {
       $values = $this->config()->get('revisions');
-      $states = \is_array($values) ? Bridge\Revision\RevisionStates::fromValues($values) : Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Latest);
+      $states = \is_array($values) ? Bridge\Revision\RevisionStates::fromValues($values) : Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Future);
 
-      return $states->with(Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Default));
+      return $states->with(Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current));
   }
   }
 

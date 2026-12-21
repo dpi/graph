@@ -16,8 +16,8 @@ use Dpi\Graph\Bridge\Drupal as Bridge;
 /**
  * The settings of EntityGraphSource for one namespace of a connection.
  *
- * The settings say which revision states the graph records. The default
- * revision is always recorded.
+ * The settings say which revision states the graph records. The current
+ * state is always recorded.
  *
  * The container stores the settings of each namespace in
  * EntitySettingsByNamespace.
@@ -37,27 +37,27 @@ final readonly class EntitySettings
     /**
      * Makes the settings.
      *
-     * The default revision is recorded whether or not $revisions has the
-     * default state.
+     * The current state is recorded whether or not $revisions has the
+     * current state.
      *
      * @param Bridge\Revision\RevisionStates|null $revisions
-     *   the revision states to record. When null, the default and latest
-     *   revisions are recorded. Past revisions are recorded only when
+     *   the revision states to record. When null, the current and future
+     *   states are recorded. Past revisions are recorded only when
      *   $revisions has the past state, because every past revision of an
      *   entity is then loaded each time the entity is collected.
      */
     public static function of(?Bridge\Revision\RevisionStates $revisions = null): self
     {
-        $revisions ??= Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Latest);
+        $revisions ??= Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Future);
 
-        return new self(revisions: $revisions->with(Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Default)));
+        return new self(revisions: $revisions->with(Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current)));
     }
 
     /**
      * Makes the settings from the array of toArray().
      *
-     * When the `revisions` key is missing, the default and latest revisions
-     * are recorded.
+     * When the `revisions` key is missing, the current and future states are
+     * recorded.
      *
      * @param array<mixed> $settings
      */

@@ -231,7 +231,7 @@
   white-space: nowrap;
 }
 
-.reachability-revision--default {
+.reachability-revision--current {
   border-color: var(--admin-color-primary, #003ecc);
   background: var(--admin-color-primary-soft, light-dark(#eef3fe, #2b2e33));
   color: var(--admin-color-link, #003ecc);
@@ -276,7 +276,7 @@
   text-align: center;
 }
 
-.reachability-revisions-cell--stack .reachability-revision--default::before {
+.reachability-revisions-cell--stack .reachability-revision--current::before {
   color: var(--admin-color-link, #003ecc);
 }
 
@@ -302,7 +302,7 @@
   color: var(--admin-color-text-soft, light-dark(#55565b, #9e9fa0));
 }
 
-.reachability-revisions-cell--stack:is(:hover, :focus-visible) .reachability-revision--default {
+.reachability-revisions-cell--stack:is(:hover, :focus-visible) .reachability-revision--current {
   color: var(--admin-color-link, #003ecc);
 }
 
@@ -360,7 +360,7 @@ td > .reachability-revisions-cell--stack:focus-visible {
     transition: none;
   }
 
-  .reachability-revisions-cell--stack .reachability-revision--default {
+  .reachability-revisions-cell--stack .reachability-revision--current {
     color: var(--admin-color-link, #003ecc);
   }
 

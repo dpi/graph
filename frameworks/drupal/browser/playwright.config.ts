@@ -23,10 +23,14 @@ import { defineConfig } from '@playwright/test';
 //   14  layouts (promo blocks); beside the layouts, revisions in three languages (media), the revision states
 //       (events, links, people, media, venues), and the File audit samples of each revision state, which need no
 //       content
-//   15  menus (layouts, landing pages), the block layout (blocks) and translations (the programme)
+//   15  menus (layouts, landing pages), the block layout (blocks) and translations (the programme); beside those,
+//       the content in each revision state (15-states-*), which needs the pages of stage 13 and makes the media it
+//       uses
 //
 // Measured with 6 workers, each stage ends with the longest test of the stage: the topics, a person, an event, the
 // embeds, a layout and the main menu, about 12, 6, 8, 16, 15 and 8 seconds, 71 in all.
+// The content in each revision state then makes stage 15 about two minutes longer. Those 36 tests save up to four
+// revisions each, and share the 6 workers.
 //
 // Config and content are not ordered against each other, so run config and content as two runs, config first
 // (build.sh does this). Each worker logs in with a separate session (lib/test.ts). A failure anywhere stops the run.

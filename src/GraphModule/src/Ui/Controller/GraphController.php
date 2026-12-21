@@ -64,7 +64,7 @@ final class GraphController implements ContainerInjectionInterface {
    *
    * @phpstan-return array<string, mixed>
    */
-  public function __invoke(Node\NodeInterface $subject, Preset $preset, Bridge\Revision\RevisionState $revision = Bridge\Revision\RevisionState::Default): array {
+  public function __invoke(Node\NodeInterface $subject, Preset $preset, Bridge\Revision\RevisionState $revision = Bridge\Revision\RevisionState::Current): array {
     $build = ($this->builder->tab(subject: $subject, preset: $preset, revision: $revision))();
     // The graph changes without invalidating any cache tag.
     $build['#cache']['max-age'] = 0;

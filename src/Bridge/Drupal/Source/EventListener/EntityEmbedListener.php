@@ -68,10 +68,7 @@ final class EntityEmbedListener
                         embed: $embed,
                         field: $text->field->name,
                         langcode: $text->langcode,
-                        default: $event->default,
-                        latest: $event->latestIn($text->langcode),
-                        past: $event->past,
-                        forward: $event->forwardIn($text->langcode),
+                        in: $event->statesIn($text->langcode),
                     ));
                 } elseif (null !== $embed->id) {
                     $event->addEdge(
@@ -87,10 +84,7 @@ final class EntityEmbedListener
                         uuid: $embed->uuid,
                         field: $text->field->name,
                         langcode: $text->langcode,
-                        default: $event->default,
-                        latest: $event->latestIn($text->langcode),
-                        past: $event->past,
-                        forward: $event->forwardIn($text->langcode),
+                        in: $event->statesIn($text->langcode),
                     ));
                 }
             }

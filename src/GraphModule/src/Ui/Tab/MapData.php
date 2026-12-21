@@ -82,10 +82,10 @@ final readonly class MapData {
   /**
    * Gets the URL of the graph page of a node (graph.node).
    *
-   * The URL has the revision state in the query, unless the state is the default revision.
+   * The URL has the revision state in the query, unless the state is Current.
    */
   private static function graphUrl(Node\NodeInterface $node, Bridge\Revision\RevisionState $state): string {
-    $query = $state === Bridge\Revision\RevisionState::Default ? [] : [GraphRevisions::QUERY => $state->value];
+    $query = $state === Bridge\Revision\RevisionState::Current ? [] : [GraphRevisions::QUERY => $state->value];
 
     return Url::fromRoute('graph.node', ['subject' => $node->id()->value], $query === [] ? [] : ['query' => $query])->toString();
   }

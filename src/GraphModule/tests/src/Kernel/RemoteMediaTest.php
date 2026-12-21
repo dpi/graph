@@ -116,7 +116,7 @@ final class RemoteMediaTest extends KernelTestBase {
     self::assertSame('https://www.dailymotion.com/video/x7tgad0?playlist=x6hynp', $remote[$web[0]]['url']);
 
     $edges = $this->edges();
-    $expected = ['default' => TRUE, 'field' => $this->sourceField, 'langcode' => '*', 'latest' => TRUE, 'references' => ['remote-media:' . $this->sourceField . ':*:default+latest'], 'relation' => Bridge\Source\Edge\Relation::REMOTE_MEDIA];
+    $expected = ['current' => TRUE, 'field' => $this->sourceField, 'langcode' => '*', 'references' => ['remote-media:' . $this->sourceField . ':*:current'], 'relation' => Bridge\Source\Edge\Relation::REMOTE_MEDIA];
     self::assertSame($expected, $edges[self::nodeId($short) . ' > ' . self::YOUTUBE] ?? NULL);
     self::assertSame($expected, $edges[self::nodeId($mobile) . ' > ' . self::YOUTUBE] ?? NULL);
     self::assertSame($expected, $edges[self::nodeId($player) . ' > ' . self::VIMEO] ?? NULL);
@@ -147,7 +147,7 @@ final class RemoteMediaTest extends KernelTestBase {
     self::assertEqualsCanonicalizing([self::VIMEO, self::YOUTUBE, $about], \array_keys($this->remoteNodes()), 'Not the site itself');
     self::assertSame('https://www.example.com/about', $this->remoteNodes()[$about]['url']);
     $edges = $this->edges();
-    $expected = ['default' => TRUE, 'field' => 'body', 'langcode' => '*', 'latest' => TRUE, 'references' => ['link:body:*:default+latest'], 'relation' => Bridge\Source\Edge\Relation::LINK];
+    $expected = ['current' => TRUE, 'field' => 'body', 'langcode' => '*', 'references' => ['link:body:*:current'], 'relation' => Bridge\Source\Edge\Relation::LINK];
     self::assertSame($expected, $edges[self::nodeId($page) . ' > ' . $about] ?? NULL);
     self::assertSame($expected, $edges[self::nodeId($page) . ' > ' . self::YOUTUBE] ?? NULL);
     self::assertSame($expected, $edges[self::nodeId($page) . ' > ' . self::VIMEO] ?? NULL);
@@ -188,7 +188,7 @@ final class RemoteMediaTest extends KernelTestBase {
     self::assertSame([$written => ['type' => Bridge\Node\VerbatimLinkNode::NODE_TYPE, 'kind' => Bridge\Node\EntityKind::Locator->value, 'link' => 'http://www.example.com/foo#abc', 'normalised' => FALSE]], $nodes);
 
     $edges = $this->edges();
-    $edge = ['default' => TRUE, 'field' => 'field_text', 'langcode' => '*', 'latest' => TRUE, 'references' => ['link:field_text:*:default+latest'], 'relation' => Bridge\Source\Edge\Relation::LINK];
+    $edge = ['current' => TRUE, 'field' => 'field_text', 'langcode' => '*', 'references' => ['link:field_text:*:current'], 'relation' => Bridge\Source\Edge\Relation::LINK];
     self::assertSame($edge, $edges[self::nodeId($paragraph) . ' > ' . $foo] ?? NULL);
     self::assertSame($edge, $edges[self::nodeId($paragraph) . ' > ' . $written] ?? NULL);
     self::assertSame(Bridge\Source\Edge\Relation::NORMALISED, $edges[$written . ' > ' . $foo]['relation'] ?? NULL);

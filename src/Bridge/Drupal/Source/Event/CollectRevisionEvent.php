@@ -27,15 +27,13 @@ use Symfony\Contracts\EventDispatcher\Event;
  *
  * The event is dispatched once for each revision of an entity that is in a
  * revision state the graph records (EntitySettings). That is the default
- * revision, the latest revision when it is a forward revision, and each past
- * revision. So a listener may run several times for one entity. Each edge
- * added here gets the revision states of the revision ($past, $default and
- * $latest).
+ * revision, each newer revision that is the newest revision of a language,
+ * and each past revision. So a listener may run several times for one entity.
+ * Each edge added here gets the revision states of the revision in the
+ * language of the edge (statesIn()).
  *
- * Each translation has a latest revision, so a revision may be latest in some
- * languages only (ResolvedRevision). An edge is latest when the revision is
- * latest in the language of the edge (latestIn()). Nothing is added for a
- * language in which the revision has no state (in()).
+ * A revision can have a different state in each language (ResolvedRevision).
+ * Nothing is added for a language in which the revision has no state (in()).
  *
  * A revision of an embedded entity, such as a paragraph, gets the states of
  * the host revisions that reference the revision (RevisionResolver). For
@@ -57,24 +55,6 @@ final class CollectRevisionEvent extends Event
     private array $rendered = [];
 
     /**
-     * Whether the revision is default.
-     *
-     * For an embedded entity, the revision is default when the default
-     * revision of the host references the revision.
-     */
-    public readonly bool $default;
-
-    /**
-     * Whether the revision is latest in one or more languages (latestIn()).
-     */
-    public readonly bool $latest;
-
-    /**
-     * Whether the revision is past.
-     */
-    public readonly bool $past;
-
-    /**
      * @param ContentEntityInterface $entity
      *   the revision
      * @param Id\NodeId $from
@@ -88,15 +68,21 @@ final class CollectRevisionEvent extends Event
         public readonly Id\NodeId $from,
         private readonly Bridge\Revision\ResolvedRevision $in,
     ) {
-        $this->default = $in->has(Bridge\Revision\RevisionState::Default);
-        $this->latest = $in->has(Bridge\Revision\RevisionState::Latest);
-        $this->past = $in->has(Bridge\Revision\RevisionState::Past);
+    }
+
+    /**
+     * Checks whether the revision is in a revision state in one or more
+     * languages.
+     */
+    public function has(Bridge\Revision\RevisionState $state): bool
+    {
+        return $this->in->has($state);
     }
 
     /**
      * Checks whether the revision has a revision state in a language.
      *
-     * For example, a revision that is only the latest French revision has no
+     * For example, a revision that is only the newest French revision has no
      * state in English.
      *
      * @param string $langcode
@@ -104,33 +90,20 @@ final class CollectRevisionEvent extends Event
      */
     public function in(string $langcode): bool
     {
-        return $this->default || $this->past || $this->latestIn($langcode);
+        return !$this->statesIn($langcode)->isEmpty();
     }
 
     /**
-     * Checks whether the revision is latest in a language.
+     * Gets the revision states of the revision in a language.
      *
      * A language without a translation uses the source language.
      *
      * @param string $langcode
      *   a language, or EdgeSet::LANGCODE_ALL
      */
-    public function latestIn(string $langcode): bool
+    public function statesIn(string $langcode): Bridge\Revision\RevisionStates
     {
-        return $this->in->latestIn($this->reads($langcode));
-    }
-
-    /**
-     * Checks whether the revision is forward in a language.
-     *
-     * A forward revision is latest, and newer than the default revision.
-     *
-     * @param string $langcode
-     *   a language, or EdgeSet::LANGCODE_ALL
-     */
-    public function forwardIn(string $langcode): bool
-    {
-        return $this->in->forwardIn($this->reads($langcode));
+        return $this->in->in($this->reads($langcode));
     }
 
     /**
@@ -153,7 +126,8 @@ final class CollectRevisionEvent extends Event
      */
     public function addEdge(Id\NodeId $to, string $relation, ?string $field, string $langcode, bool $followed = true, array $props = []): void
     {
-        if (!$this->in($langcode)) {
+        $in = $this->statesIn($langcode);
+        if ($in->isEmpty()) {
             return;
         }
         $this->load->addEdge(new Bridge\Source\Edge\DrupalEntityReferenceEdge(
@@ -162,11 +136,8 @@ final class CollectRevisionEvent extends Event
             relation: $relation,
             field: $field,
             langcode: $langcode,
-            default: $followed && $this->default,
-            latest: $followed && $this->latestIn($langcode),
+            in: $followed ? $in : Bridge\Revision\RevisionStates::none(),
             props: $props,
-            past: $followed && $this->past,
-            forward: $followed && $this->forwardIn($langcode),
         ));
     }
 
@@ -190,7 +161,8 @@ final class CollectRevisionEvent extends Event
      */
     public function addEdgeBetween(Id\NodeId $from, Id\NodeId $to, string $relation, ?string $field, string $langcode, bool $followed = true): void
     {
-        if (!$this->in($langcode)) {
+        $in = $this->statesIn($langcode);
+        if ($in->isEmpty()) {
             return;
         }
         $this->load->addEdge(new Bridge\Source\Edge\DrupalEntityReferenceEdge(
@@ -199,11 +171,8 @@ final class CollectRevisionEvent extends Event
             relation: $relation,
             field: $field,
             langcode: $langcode,
-            default: $followed && $this->default,
-            latest: $followed && $this->latestIn($langcode),
+            in: $followed ? $in : Bridge\Revision\RevisionStates::none(),
             origin: $this->from,
-            past: $followed && $this->past,
-            forward: $followed && $this->forwardIn($langcode),
         ));
     }
 

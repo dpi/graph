@@ -491,25 +491,77 @@ export class Drupal {
     await page.getByRole('button', { name: 'Save', exact: true }).locator('visible=true').first().click();
     await this.expectStatus(`Created the ${label} Workflow.`);
 
-    // Content types are selected in a dialog opened from "This workflow applies to".
-    const applies = page.getByRole('row', { name: /^Content types/ });
-    const select = applies.getByRole('link', { name: 'Select' });
-    // A click before the Drupal AJAX behaviour is attached opens the link as a page instead.
-    await expect(select).toHaveAttribute('data-once', /\bajax\b/);
-    await select.click();
-    const dialog = page.getByRole('dialog', { name: /^Select the content types/ });
-    await expect(dialog).toBeVisible();
-    for (const type of contentTypes) {
-      await dialog.getByRole('row').filter({ has: page.getByRole('cell', { name: type, exact: true }) })
-        .getByRole('checkbox').check();
-    }
-    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(dialog).toBeHidden();
-    for (const type of contentTypes) await expect(applies).toContainText(type);
+    await this.selectModerated('Content types', contentTypes);
 
     await page.getByRole('combobox', { name: named('Default moderation state') }).selectOption({ label: defaultState });
     await page.getByRole('button', { name: 'Save', exact: true }).locator('visible=true').first().click();
     await this.expectStatus(`Saved the ${label} Workflow.`);
+  }
+
+  /**
+   * Checks bundles in the dialog that "This workflow applies to" opens, on the edit form of a workflow.
+   *
+   * The form lists each entity type by the plural label of the bundles, such as "Content types" or "Media types".
+   * Saving the dialog saves the workflow.
+   */
+  private async selectModerated(entityTypes: string, bundles: string[]) {
+    const page = this.page;
+    const applies = page.getByRole('row', { name: new RegExp(`^${entityTypes}`) });
+    const select = applies.getByRole('link', { name: 'Select' });
+    // A click before the Drupal AJAX behaviour is attached opens the link as a page instead.
+    await expect(select).toHaveAttribute('data-once', /\bajax\b/);
+    await select.click();
+    const dialog = page.getByRole('dialog', { name: new RegExp(`^Select the ${entityTypes.toLowerCase()}`) });
+    await expect(dialog).toBeVisible();
+    for (const bundle of bundles) {
+      await dialog.getByRole('row').filter({ has: page.getByRole('cell', { name: bundle, exact: true }) })
+        .getByRole('checkbox').check();
+    }
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    for (const bundle of bundles) await expect(applies).toContainText(bundle);
+  }
+
+  /**
+   * Applies a workflow, by machine name, to more bundles of an entity type.
+   *
+   * The entity type is named as the workflow form lists the entity type, such as "Content types" or "Media types".
+   */
+  async moderateBundles(workflow: string, entityTypes: string, bundles: string[]) {
+    await this.page.goto(`/admin/config/workflow/workflows/manage/${workflow}`);
+    await this.selectModerated(entityTypes, bundles);
+  }
+
+  /**
+   * Adds a moderation state to a Content moderation workflow, by workflow machine name.
+   *
+   * A state is published or not. A revision in a default revision state becomes the default revision of the content.
+   */
+  async addModerationState(workflow: string, label: string, options: { published: boolean; defaultRevision: boolean }) {
+    const page = this.page;
+    await page.goto(`/admin/config/workflow/workflows/manage/${workflow}/add_state`);
+    await page.getByRole('textbox', { name: named('State label') }).fill(label);
+    await this.waitForMachineName();
+    await page.getByRole('checkbox', { name: 'Published', exact: true }).setChecked(options.published);
+    await page.getByRole('checkbox', { name: 'Default revision', exact: true }).setChecked(options.defaultRevision);
+    await page.getByRole('button', { name: 'Save', exact: true }).locator('visible=true').first().click();
+    await this.expectStatus(`Created ${label} state.`);
+  }
+
+  /**
+   * Adds a transition to a workflow, by workflow machine name: the states content can leave, and the state content
+   * moves to. States are given by label.
+   */
+  async addModerationTransition(workflow: string, label: string, from: string[], to: string) {
+    const page = this.page;
+    await page.goto(`/admin/config/workflow/workflows/manage/${workflow}/add_transition`);
+    await page.getByRole('textbox', { name: named('Transition label') }).fill(label);
+    await this.waitForMachineName();
+    const states = page.getByRole('group', { name: named('From') });
+    for (const state of from) await states.getByRole('checkbox', { name: state, exact: true }).check();
+    await page.getByRole('group', { name: named('To') }).getByRole('radio', { name: to, exact: true }).check();
+    await page.getByRole('button', { name: 'Save', exact: true }).locator('visible=true').first().click();
+    await this.expectStatus(`Created ${label} transition.`);
   }
 
   // ---------------------------------------------------------------- webforms

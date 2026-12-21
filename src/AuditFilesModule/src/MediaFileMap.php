@@ -217,7 +217,7 @@ final class MediaFileMap {
         if ($source !== NULL && \str_starts_with($reference, Bridge\Source\Edge\Relation::REFERENCE . ':' . $source . ':')) {
           $sourceFiles[$to] = TRUE;
           // The file of the current revision replaces the file of another revision.
-          if (!isset($sources[$edge->from->id()]) || AuditedRevisions::referenceStates($reference)->has(Bridge\Revision\RevisionState::Default)) {
+          if (!isset($sources[$edge->from->id()]) || AuditedRevisions::referenceStates($reference)->has(Bridge\Revision\RevisionState::Current)) {
             $sources[$edge->from->id()] = $to;
           }
         }

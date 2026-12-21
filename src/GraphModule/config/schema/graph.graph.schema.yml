@@ -33,7 +33,7 @@ graph.graph.*:
       mapping:
         revisions:
           type: sequence
-          label: 'The revision states the graph records: past, default and latest. The default revision is always recorded. Default: default and latest'
+          label: 'The revision states the graph records: past, current and future. The current state is always recorded. Default: current and future'
           sequence:
             type: string
             label: 'A revision state'
@@ -41,8 +41,8 @@ graph.graph.*:
               Choice:
                 choices:
                   - past
-                  - default
-                  - latest
+                  - current
+                  - future
     updates:
       type: string
       label: 'How the graph is kept up to date: live (as content is saved) or seed (only when seeded)'

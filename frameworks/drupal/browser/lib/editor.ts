@@ -63,9 +63,10 @@ export class Editor {
    * Uploads an image file from fixtures/images as a new media item.
    *
    * The media item is named after the file without the extension (ada.jpg becomes "ada"). With `as`, the fixture is
-   * uploaded under that file name instead, so one fixture can be several media items with different names.
+   * uploaded under that file name instead, so one fixture can be several media items with different names. With
+   * `state`, a moderated media item is saved in that moderation state, such as "Draft", instead of Published.
    */
-  async uploadImage(mediaType: 'image' | 'headshot' | 'sponsor_logo', fileName: string, alt: string, as?: string) {
+  async uploadImage(mediaType: 'image' | 'headshot' | 'sponsor_logo', fileName: string, alt: string, as?: string, state?: string) {
     const page = this.page;
     await page.goto(`/media/add/${mediaType}`);
     // The upload label depends on the theme ("Add a new file" in Claro, the field label in Stark).
@@ -75,6 +76,7 @@ export class Editor {
     // Media is named after the file unless the form shows a Name field.
     const name = page.getByRole('textbox', { name: named('Name') });
     if (await name.isVisible()) await name.fill((as ?? fileName).replace(/\.\w+$/, ''));
+    if (state) await this.moderate(state);
     await this.save();
     await expect(page.getByRole('status', { name: 'Status message' })).toContainText('has been created');
   }
@@ -126,9 +128,10 @@ export class Editor {
    * Replaces the image file of an image media item, by name, with an image file from fixtures/images.
    *
    * The media item keeps its name, and saving makes a new revision. So the first file is in a past revision of the
-   * media item only.
+   * media item only. With `state`, the new revision of a moderated media item is saved in that moderation state. For
+   * example, "Draft" leaves the first file in the current revision and puts the new file in a future revision.
    */
-  async replaceMediaImage(mediaName: string, fileName: string, alt: string, as?: string) {
+  async replaceMediaImage(mediaName: string, fileName: string, alt: string, as?: string, state?: string) {
     const page = this.page;
     await page.goto(`/media/${await this.mediaId(mediaName)}/edit`);
     await page.getByRole('button', { name: 'Remove' }).click();
@@ -137,6 +140,20 @@ export class Editor {
     await this.waitForAjax();
     await page.getByRole('textbox', { name: named('Alternative text') }).fill(alt);
     await page.getByRole('checkbox', { name: 'Create new revision' }).check();
+    if (state) await this.moderate(state);
+    await this.save();
+    await expect(page.getByRole('status', { name: 'Status message' })).toContainText('has been updated');
+  }
+
+  /**
+   * Saves a new revision of a moderated media item, by name, in a moderation state such as "Archived".
+   *
+   * Nothing else changes. What references the media item keeps the reference.
+   */
+  async moderateMedia(mediaName: string, state: string) {
+    const page = this.page;
+    await page.goto(`/media/${await this.mediaId(mediaName)}/edit`);
+    await this.moderate(state);
     await this.save();
     await expect(page.getByRole('status', { name: 'Status message' })).toContainText('has been updated');
   }
@@ -165,14 +182,31 @@ export class Editor {
    * Adds a remote video from a URL (YouTube, Vimeo) as a new media item.
    *
    * The media item is named after the video title, which Media fetches by oEmbed. The graph_dev module serves the
-   * oEmbed resources from fixtures.
+   * oEmbed resources from fixtures. With `state`, the media item is saved in that moderation state, such as "Draft",
+   * instead of Published.
    */
-  async addRemoteVideo(url: string) {
+  async addRemoteVideo(url: string, state?: string) {
     const page = this.page;
     await page.goto('/media/add/remote_video');
     await page.getByRole('textbox', { name: named('Remote video URL') }).fill(url);
+    if (state) await this.moderate(state);
     await this.save();
     await expect(page.getByRole('status', { name: 'Status message' })).toContainText('has been created');
+  }
+
+  /**
+   * Replaces the URL of a remote video media item, by name, in a new revision saved in a moderation state.
+   *
+   * The media item keeps its name. "Published" leaves the first URL in a past revision of the media item only. "Draft"
+   * leaves the first URL in the current revision and puts the new URL in a future revision.
+   */
+  async replaceRemoteVideo(mediaName: string, url: string, state: string) {
+    const page = this.page;
+    await page.goto(`/media/${await this.mediaId(mediaName)}/edit`);
+    await page.getByRole('textbox', { name: named('Remote video URL') }).fill(url);
+    await this.moderate(state);
+    await this.save();
+    await expect(page.getByRole('status', { name: 'Status message' })).toContainText('has been updated');
   }
 
   /**
@@ -349,6 +383,7 @@ export class Editor {
       await this.waitForAjax();
     }
     await expect(library.getByRole('button', { name: `Show ${type} media (selected)`, exact: true })).toBeVisible();
+    await this.filterLibrary(library, name);
     await library.getByRole('checkbox', { name: new RegExp(`^Select ${name}(_\\d+)?(\\.\\w+)?$`) }).first().check();
     await library.getByRole('button', { name: 'Insert selected' }).click();
     await expect(library).toBeHidden();
@@ -462,11 +497,24 @@ export class Editor {
     await this.waitForAjax();
     // Drupal renames duplicate uploads, e.g. hall.png -> hall_0.png.
     const stem = fileName.replace(/\.\w+$/, '');
+    await this.filterLibrary(library, stem);
     await library.getByRole('checkbox', { name: new RegExp(`^Select ${stem}(_\\d+)?(\\.\\w+)?$`) }).first().check();
     await library.getByRole('button', { name: 'Insert selected' }).click();
     await expect(library).toBeHidden();
     await this.waitForAjax();
     await expect(scope.getByRole('group', { name: named(label) })).toContainText(stem);
+  }
+
+  /**
+   * Filters the open media library by name, so the library lists the named media item.
+   *
+   * The library lists the newest 24 media items of a type. Without the filter, an older media item is on a later
+   * page once other tests have uploaded more media.
+   */
+  private async filterLibrary(library: Locator, name: string) {
+    await library.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
+    await library.getByRole('button', { name: 'Apply filters' }).click();
+    await this.waitForAjax();
   }
 
   /** Removes every item from a media field, then inserts the named one. */
@@ -802,6 +850,16 @@ export class Editor {
   /** Selects the moderation state to save in: "Save as" on new content, "Change to" after. */
   async moderate(state: string) {
     await this.page.getByRole('combobox', { name: /^(Save as|Change to)/ }).selectOption({ label: state });
+  }
+
+  /**
+   * Checks or unchecks Published on the form of content that is not moderated.
+   *
+   * Content saved unpublished from the start was never published. Unpublishing published content saves a new
+   * revision that is not published.
+   */
+  async published(published: boolean) {
+    await this.page.getByRole('checkbox', { name: 'Published', exact: true }).setChecked(published);
   }
 
   /** Describes the revision being saved in its revision log message. */

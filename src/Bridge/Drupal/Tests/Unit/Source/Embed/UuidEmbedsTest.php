@@ -51,8 +51,7 @@ final class UuidEmbedsTest extends TestCase
                 relation: Bridge\Source\Edge\Relation::EMBED,
                 field: 'body',
                 langcode: 'en',
-                default: true,
-                latest: true,
+                in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current),
             ),
             new Bridge\Source\Edge\DrupalEntityReferenceEdge(
                 from: Id\NodeId::of('drupal:entity:node:2'),
@@ -60,8 +59,7 @@ final class UuidEmbedsTest extends TestCase
                 relation: Bridge\Source\Edge\Relation::EMBED,
                 field: 'body',
                 langcode: '*',
-                default: false,
-                latest: true,
+                in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Future),
             ),
         ], iterator_to_array($embeds->edges('node', [self::NODE => 7]), false));
         self::assertEquals(
@@ -71,8 +69,7 @@ final class UuidEmbedsTest extends TestCase
                 relation: Bridge\Source\Edge\Relation::EMBED,
                 field: 'body',
                 langcode: 'en',
-                default: true,
-                latest: true,
+                in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current),
             )],
             iterator_to_array($embeds->edges('media', [self::MEDIA => '3', self::NODE => 7]), false),
             'Only the entity type asked for',
@@ -83,10 +80,10 @@ final class UuidEmbedsTest extends TestCase
     private static function embeds(): Bridge\Source\Embed\UuidEmbeds
     {
         $embeds = new Bridge\Source\Embed\UuidEmbeds();
-        $embeds->add(new Bridge\Source\Embed\UuidEmbed(Id\NodeId::of('drupal:entity:node:1'), 'media', self::MEDIA, 'body', 'en', true, true));
-        $embeds->add(new Bridge\Source\Embed\UuidEmbed(Id\NodeId::of('drupal:entity:node:1'), 'node', self::NODE, 'body', 'en', true, true));
-        $embeds->add(new Bridge\Source\Embed\UuidEmbed(Id\NodeId::of('drupal:entity:node:2'), 'node', self::NODE, 'body', '*', false, true));
-        $embeds->add(new Bridge\Source\Embed\UuidEmbed(Id\NodeId::of('drupal:entity:node:2'), 'node', self::GONE, 'body', '*', false, true));
+        $embeds->add(new Bridge\Source\Embed\UuidEmbed(Id\NodeId::of('drupal:entity:node:1'), 'media', self::MEDIA, 'body', 'en', Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current)));
+        $embeds->add(new Bridge\Source\Embed\UuidEmbed(Id\NodeId::of('drupal:entity:node:1'), 'node', self::NODE, 'body', 'en', Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current)));
+        $embeds->add(new Bridge\Source\Embed\UuidEmbed(Id\NodeId::of('drupal:entity:node:2'), 'node', self::NODE, 'body', '*', Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Future)));
+        $embeds->add(new Bridge\Source\Embed\UuidEmbed(Id\NodeId::of('drupal:entity:node:2'), 'node', self::GONE, 'body', '*', Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Future)));
 
         return $embeds;
     }

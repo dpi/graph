@@ -5,10 +5,12 @@ import { history } from '../lib/revisions';
 // media, and use the workers that the three events leave idle. Each history is a separate test, so histories run in
 // parallel. 14-revisions-three-languages has the same histories in three languages.
 //
-// - Forward revision: Published revisions, then a Draft. The last Published one stays the default
-//   revision; the Draft is the latest revision, ahead of the default.
-// - No published default: only Drafts. The latest is the default revision, unpublished.
-// - Published default: Drafts, then Published revisions. The latest is the default revision.
+// - Forward revision: Published revisions, then a Draft. The last Published revision is current. The Draft is
+//   future. The earlier revisions are past.
+// - No published default: only Drafts. The venue was never published, so the newest Draft is future and the venue
+//   has no current revision. The earlier Drafts are past.
+// - Published default: Drafts, then Published revisions. The newest revision is current. The earlier revisions are
+//   past.
 //
 // The editor creates each venue and the reviewer revises the venue, so each venue has a creator, a last modifier and
 // revisers. The last modifier of a forward revision shows in preview only.

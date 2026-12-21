@@ -131,9 +131,9 @@ trait GraphStoreTrait {
    *   The node ids from $from to $to, or NULL when there is no path.
    */
   protected function path(Id\NodeId $from, Id\NodeId $to, bool $preview = FALSE, ?string $langcode = NULL): ?array {
-    // Live follows default revisions, and preview follows latest revisions. A language keeps the edges of that
+    // Live follows current revisions, and preview follows future revisions. A language keeps the edges of that
     // language and the edges in every language.
-    $edges = [Filter\Condition::eq($preview ? 'latest' : 'default', TRUE)];
+    $edges = [Filter\Condition::eq($preview ? 'future' : 'current', TRUE)];
     if ($langcode !== NULL) {
       $edges[] = Filter\Condition::in('langcode', [$langcode, '*']);
     }

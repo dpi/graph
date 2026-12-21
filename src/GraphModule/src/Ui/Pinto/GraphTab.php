@@ -52,7 +52,7 @@ final class GraphTab {
    * @param \Drupal\graph\Settings\GraphTabLayout $layout
    *   The layout of the tab.
    * @param RevisionControl\RevisionControl|null $control
-   *   The revision control, or NULL when the graph records only the default revisions.
+   *   The revision control, or NULL when the graph records only the current state.
    */
   public function __construct(
     public readonly ?GraphMap $map,

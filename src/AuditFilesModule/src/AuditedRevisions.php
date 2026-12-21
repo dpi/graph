@@ -17,8 +17,8 @@ use Drupal\auditfiles\Settings\AuditfilesSettings;
  * revision of a page references a file, and the current revision does not. The file is referenced only when Past is
  * counted.
  *
- * The states of an edge are read from the edge props (RevisionStates::fromEdge()). Future is a draft newer than the
- * current revision. An edge that no revision contains, such as a usage edge, is current.
+ * The states of an edge are read from the edge props (RevisionStates::fromEdge()). An edge that no revision contains,
+ * such as a usage edge, is current.
  *
  * @internal
  */
@@ -90,26 +90,20 @@ final readonly class AuditedRevisions {
   /**
    * Checks whether one reference of an edge counts, from the entry of the reference in the edge `references`.
    *
-   * An entry ends with the revision states that contain the reference, such as `reference:field_file:en:past+default`.
-   * The entry does not say whether a draft is newer than the current revision. So a reference in the default revision
-   * is current, and a reference only in the latest revision is future.
+   * An entry ends with the revision states that contain the reference, such as `reference:field_file:en:past+current`.
    */
   public function countsReference(string $reference): bool {
     if ($this->all()) {
       return TRUE;
     }
-    $states = self::referenceStates($reference);
-    if ($states->has(Bridge\Revision\RevisionState::Default)) {
-      $states = $states->intersect(Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Past, Bridge\Revision\RevisionState::Default));
-    }
 
-    return !$states->intersect($this->states())->isEmpty();
+    return !self::referenceStates($reference)->intersect($this->states())->isEmpty();
   }
 
   /**
    * Gets the revision states that an entry of the edge `references` names.
    *
-   * For example, the states of `reference:field_file:en:past+default` are past and default.
+   * For example, the states of `reference:field_file:en:past+current` are past and current.
    */
   public static function referenceStates(string $reference): Bridge\Revision\RevisionStates {
     $at = \strrpos($reference, ':');
@@ -132,8 +126,8 @@ final readonly class AuditedRevisions {
     }
     $states = $this->states();
     $ordered = [
-      Bridge\Revision\RevisionState::Default,
-      Bridge\Revision\RevisionState::Latest,
+      Bridge\Revision\RevisionState::Current,
+      Bridge\Revision\RevisionState::Future,
       Bridge\Revision\RevisionState::Past,
     ];
 
