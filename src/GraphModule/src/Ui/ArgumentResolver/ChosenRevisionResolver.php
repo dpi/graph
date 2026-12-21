@@ -14,7 +14,7 @@ use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
  * Resolves a controller argument of the type RevisionState from the URL query.
  *
  * The value is the revision state in `?revision=` (GraphRevisions::fromQuery()). A value that is not a state the default
- * graph records gives the default revision, so the response is never a 404 because of the query.
+ * graph records gives the current state, so the response is never a 404 because of the query.
  *
  * GraphUiPass adds this resolver to the argument resolver of the site, before the resolver of default values.
  *

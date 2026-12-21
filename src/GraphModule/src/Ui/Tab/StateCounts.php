@@ -13,8 +13,8 @@ use Drupal\graph\Usage\UsageCounts;
 /**
  * Counts the usage of one node in each revision state, once per state.
  *
- * The Graph tab needs the counts of a state more than once. For example, the Current counts decide whether Latest
- * applies to the node, and are also the counts of the Current tab. The counts of a state are searched for on first
+ * The Graph tab needs the counts of a state more than once. For example, the Future counts decide whether Future
+ * applies to the node, and are also the counts of the Future tab. The counts of a state are searched for on first
  * use, and kept.
  *
  * @internal

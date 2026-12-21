@@ -65,7 +65,7 @@ final class ReplicateTest extends LiveGraphTestBase {
 
     self::assertCount(1, $copy->get('field_content'), 'Only the published revision\'s paragraph');
     $this->assertCopy($copy);
-    self::assertTrue($this->live->loadNode(self::nodeId($this->page))?->props->get('hasForward'));
+    self::assertTrue($this->live->loadNode(self::nodeId($this->page))?->props->get('hasFuture'));
     self::assertNotNull($this->live->loadNode(self::nodeId($draft)), 'The draft\'s paragraph');
     $this->assertMatchesSeed();
   }

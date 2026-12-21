@@ -14,38 +14,44 @@ namespace Dpi\Graph\Bridge\Drupal\Revision;
 use Dpi\Graph\Filter;
 
 /**
- * Names the revisions of an entity that contain a reference.
+ * Names the states of the revisions of an entity that contain a reference.
+ *
+ * A revision is in one state in each language. The states say what a visitor
+ * of the site sees, so the default revision is current in a language only
+ * when the translation is published. An entity type without a published flag
+ * is always published.
  *
  * The value of a state is stored outside the code, so the enum is backed and
  * a value must never change. The value is the name of a boolean edge prop
  * (prop()), so a search of one state needs one condition, such as
- * `default = true`. The value is also stored in the entity settings and in the
+ * `current = true`. The value is also stored in the entity settings and in the
  * reachability settings, and is the `revision` query of a Graph tab URL.
  */
 enum RevisionState: string
 {
     /**
-     * Any revision that is not the default or the latest revision.
+     * A revision that the site no longer shows.
      *
-     * For example, an older revision, or a draft that a newer draft replaced.
+     * For example, an older revision, a draft that a newer draft replaced, or
+     * the revision that unpublished an entity.
      */
     case Past = 'past';
 
     /**
-     * The default revision, which the site shows.
+     * The revision that the site shows.
      */
-    case Default = 'default';
+    case Current = 'current';
 
     /**
-     * The latest revision.
+     * A revision that the site does not show yet.
      *
-     * The latest revision is the default revision when the entity has no
-     * forward revision (a draft newer than the default revision).
+     * For example, a draft newer than the revision that the site shows, or the
+     * newest revision of an entity that was never published.
      */
-    case Latest = 'latest';
+    case Future = 'future';
 
     /**
-     * Gets the name of the boolean edge prop of this state, such as `default`.
+     * Gets the name of the boolean edge prop of this state, such as `current`.
      *
      * The prop is true when a revision in this state contains the reference.
      */
@@ -55,7 +61,7 @@ enum RevisionState: string
     }
 
     /**
-     * Gets the edge condition of this state, such as `default = true`.
+     * Gets the edge condition of this state, such as `current = true`.
      */
     public function condition(): Filter\Condition
     {
@@ -63,7 +69,7 @@ enum RevisionState: string
     }
 
     /**
-     * Gets the bit of the state: past 1, default 2, latest 4.
+     * Gets the bit of the state: past 1, current 2, future 4.
      *
      * RevisionStates::bits() stores a set of states as the sum of these bits.
      *
@@ -73,8 +79,8 @@ enum RevisionState: string
     {
         return match ($this) {
             self::Past => 1,
-            self::Default => 2,
-            self::Latest => 4,
+            self::Current => 2,
+            self::Future => 4,
         };
     }
 }

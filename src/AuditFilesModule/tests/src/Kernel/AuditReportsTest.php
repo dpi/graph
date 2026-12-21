@@ -77,7 +77,7 @@ final class AuditReportsTest extends KernelTestBase {
     self::assertSame(\array_fill_keys(\array_column(AuditReport::cases(), 'value'), NULL), $chosen);
     $this->assertConfigSchemaByName('auditfiles.settings');
     // As installed, the reports count the current and future revision states.
-    self::assertSame(['default', 'latest'], $this->config('auditfiles.settings')->get('revisions'));
+    self::assertSame(['current', 'future'], $this->config('auditfiles.settings')->get('revisions'));
 
     self::assertSame(AuditReport::cases(), $this->container->get(EnabledReports::class)->all());
     foreach (AuditReport::cases() as $report) {
@@ -192,11 +192,11 @@ final class AuditReportsTest extends KernelTestBase {
     $form = $this->container->get('form_builder')->getForm(AuditfilesSettingsForm::class);
     $revisions = $form['revisions'];
     self::assertSame('checkboxes', $revisions['#type']);
-    self::assertSame(['past' => 'Past', 'default' => 'Current', 'latest' => 'Future'], \array_map(\strval(...), $revisions['#options']));
-    self::assertSame(['default', 'latest'], $revisions['#default_value']);
-    self::assertTrue($revisions['default']['#disabled']);
+    self::assertSame(['past' => 'Past', 'current' => 'Current', 'future' => 'Future'], \array_map(\strval(...), $revisions['#options']));
+    self::assertSame(['current', 'future'], $revisions['#default_value']);
+    self::assertTrue($revisions['current']['#disabled']);
     self::assertFalse($revisions['past']['#disabled']);
-    self::assertSame('A revision newer than the current revision, such as a draft not yet published.', (string) $revisions['latest']['#description']);
+    self::assertSame('A revision that the site does not show yet, such as a draft, or content that was never published.', (string) $revisions['future']['#description']);
     self::assertContains('auditfiles/settings', $revisions['#attached']['library']);
     self::assertNotNull($this->container->get('library.discovery')->getLibraryByName('auditfiles', 'settings'));
 
@@ -214,9 +214,9 @@ final class AuditReportsTest extends KernelTestBase {
       return $this->config('auditfiles.settings')->get('revisions');
     };
     // An unchecked checkbox, submitted programmatically, is NULL. The disabled checkbox of Current is not submitted.
-    self::assertSame(['past', 'default'], $submit(['past' => 'past', 'latest' => NULL]));
-    self::assertSame(['default'], $submit(['past' => NULL, 'latest' => NULL]));
-    self::assertSame(['past', 'default', 'latest'], $submit(['past' => 'past', 'default' => 'default', 'latest' => 'latest']));
+    self::assertSame(['past', 'current'], $submit(['past' => 'past', 'future' => NULL]));
+    self::assertSame(['current'], $submit(['past' => NULL, 'future' => NULL]));
+    self::assertSame(['past', 'current', 'future'], $submit(['past' => 'past', 'current' => 'current', 'future' => 'future']));
   }
 
   /**

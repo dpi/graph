@@ -125,14 +125,13 @@ final readonly class ReachabilitySettings {
   /**
    * Gets the revision states in which URLs are recorded.
    *
-   * The default revision is always recorded. When the setting is missing, the default and latest revisions are
-   * recorded.
+   * Current is always recorded. When the setting is missing, Current and Future are recorded.
    */
   public function revisions(): Bridge\Revision\RevisionStates {
     $values = $this->config()->get('revisions');
-    $states = \is_array($values) ? Bridge\Revision\RevisionStates::fromValues($values) : Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Latest);
+    $states = \is_array($values) ? Bridge\Revision\RevisionStates::fromValues($values) : Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Future);
 
-    return $states->with(Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Default));
+    return $states->with(Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current));
   }
 
   /**

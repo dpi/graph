@@ -65,10 +65,7 @@ final class AuthorshipListener
             id: $id,
             revisionId: $revisionId,
             languages: $languages,
-            default: $event->default,
-            latest: array_filter(array_keys($languages), $event->latestIn(...)) |> array_values(...),
-            past: $event->past,
-            forward: array_filter(array_keys($languages), $event->forwardIn(...)) |> array_values(...),
+            in: array_map($event->statesIn(...), array_keys($languages)) |> (static fn (array $in): array => array_combine(array_keys($languages), $in)),
         ));
     }
 
@@ -121,10 +118,7 @@ final class AuthorshipListener
                         relation: $relation,
                         field: null,
                         langcode: $langcode,
-                        default: $revision->default,
-                        latest: in_array($langcode, $revision->latest, true),
-                        past: $revision->past,
-                        forward: in_array($langcode, $revision->forward, true),
+                        in: $revision->in[$langcode] ?? Bridge\Revision\RevisionStates::none(),
                     ));
                 };
                 $add($createdBy, Bridge\Source\Edge\Relation::CREATED_BY);

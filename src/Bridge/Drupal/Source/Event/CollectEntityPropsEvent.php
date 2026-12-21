@@ -22,9 +22,9 @@ use Symfony\Contracts\EventDispatcher\Event;
  * to the load, before CollectRevisionEvent.
  *
  * The base props are set before the event: `type`, `kind`, `entityType`,
- * `bundle`, `entityId`, `present` (DrupalEntityNode::PRESENT), and
- * `hasForward` when the entity type is revisionable. Listeners add the other
- * properties.
+ * `bundle`, `entityId` and `present` (DrupalEntityNode::PRESENT). An entity
+ * type with revisions or a published flag also has `hasPast`, `hasCurrent`
+ * and `hasFuture`. Listeners add the other properties.
  *
  * @phpstan-import-type PropValue from Props\PropsInterface
  * @phpstan-import-type PropsArray from Props\PropsInterface

@@ -152,11 +152,10 @@ final class BlockGraphSourceTest extends KernelTestBase {
     );
 
     $edge = static fn (string $relation, ?string $field = NULL): array => [
-      'default' => TRUE,
+      'current' => TRUE,
       ...($field === NULL ? [] : ['field' => $field]),
       'langcode' => '*',
-      'latest' => TRUE,
-      'references' => ["$relation:$field:*:default+latest"],
+      'references' => ["$relation:$field:*:current"],
       'relation' => $relation,
     ];
     // The menu leads where each link leads. The link field of the link to another site also leads to the link as
@@ -320,7 +319,7 @@ final class BlockGraphSourceTest extends KernelTestBase {
     self::assertSame('stark', $props['theme']);
     self::assertSame('sidebar_first', $props['region']);
     self::assertSame('Left sidebar', $props['label']);
-    self::assertSame(['default' => TRUE, 'langcode' => '*', 'latest' => TRUE, 'references' => ['block::*:default+latest'], 'relation' => Bridge\Source\Edge\Relation::BLOCK], $this->edgesOf(['drupal:region:stark:primary_menu'])['drupal:region:stark:primary_menu > drupal:config:block:stark_main_menu']);
+    self::assertSame(['current' => TRUE, 'langcode' => '*', 'references' => ['block::*:current'], 'relation' => Bridge\Source\Edge\Relation::BLOCK], $this->edgesOf(['drupal:region:stark:primary_menu'])['drupal:region:stark:primary_menu > drupal:config:block:stark_main_menu']);
     // Empty, but a region of the theme. The regions of the administration theme are not nodes.
     self::assertSame('Highlighted', $this->props('drupal:region:stark:highlighted')['label']);
     self::assertSame([], $this->props('drupal:region:default_admin:content'));
@@ -433,8 +432,8 @@ final class BlockGraphSourceTest extends KernelTestBase {
 
     $team = Bridge\Node\UrlNode::for('http://localhost/node/' . $this->team->id());
     $edges = $this->edgesOf(['drupal:menu-link:', self::nodeId($front), self::nodeId($contact), self::nodeId($nowhere)]);
-    $link = ['default' => TRUE, 'field' => 'link', 'langcode' => '*', 'latest' => TRUE, 'references' => ['link:link:*:default+latest'], 'relation' => Bridge\Source\Edge\Relation::LINK];
-    self::assertSame(['default' => TRUE, 'langcode' => '*', 'latest' => TRUE, 'references' => ['link::*:default+latest'], 'relation' => Bridge\Source\Edge\Relation::LINK], $edges['drupal:menu-link:graph_test.team > ' . $team] ?? NULL, "A module's link, which no field holds");
+    $link = ['current' => TRUE, 'field' => 'link', 'langcode' => '*', 'references' => ['link:link:*:current'], 'relation' => Bridge\Source\Edge\Relation::LINK];
+    self::assertSame(['current' => TRUE, 'langcode' => '*', 'references' => ['link::*:current'], 'relation' => Bridge\Source\Edge\Relation::LINK], $edges['drupal:menu-link:graph_test.team > ' . $team] ?? NULL, "A module's link, which no field holds");
     self::assertSame($link, $edges[self::nodeId($front) . ' > ' . Bridge\Node\FrontNode::ID] ?? NULL);
     self::assertSame($link, $edges[self::nodeId($contact) . ' > ' . Bridge\Node\UrlNode::for('http://localhost/contact')] ?? NULL);
     self::assertSame([], \array_filter(\array_keys($edges), static fn (string $edge): bool => \str_starts_with($edge, self::nodeId($nowhere)->value)), '<nolink> leads nowhere');

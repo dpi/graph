@@ -34,15 +34,14 @@ final class EdgeSetTest extends TestCase
             relation: Bridge\Source\Edge\Relation::REFERENCE,
             field: 'field_hero',
             langcode: Bridge\Source\Edge\EdgeSet::LANGCODE_ALL,
-            default: true,
-            latest: true,
+            in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current),
         );
 
-        self::assertSame([['node:1', 'media:2', ['relation', 'field', 'langcode', 'default', 'latest', 'references']]], array_map(
+        self::assertSame([['node:1', 'media:2', ['relation', 'field', 'langcode', 'current', 'references']]], array_map(
             static fn (array $edge): array => [$edge[0], $edge[1], array_keys($edge[2])],
             self::values($edges->edges()),
         ));
-        self::assertSame(['relation' => 'reference', 'field' => 'field_hero', 'langcode' => '*', 'default' => true, 'latest' => true, 'references' => ['reference:field_hero:*:default+latest']], self::values($edges->edges())[0][2]);
+        self::assertSame(['relation' => 'reference', 'field' => 'field_hero', 'langcode' => '*', 'current' => true, 'references' => ['reference:field_hero:*:current']], self::values($edges->edges())[0][2]);
     }
 
     /**
@@ -57,8 +56,7 @@ final class EdgeSetTest extends TestCase
             relation: Bridge\Source\Edge\Relation::REFERENCE,
             field: 'field_media_image',
             langcode: 'en',
-            default: true,
-            latest: false,
+            in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current),
         );
         $edges[] = new Bridge\Source\Edge\DrupalEntityReferenceEdge(
             from: Id\NodeId::of('media:2'),
@@ -66,12 +64,11 @@ final class EdgeSetTest extends TestCase
             relation: Bridge\Source\Edge\Relation::REFERENCE,
             field: 'thumbnail',
             langcode: 'en',
-            default: false,
-            latest: true,
+            in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Future),
         );
 
         self::assertCount(1, $edges);
-        self::assertSame(['relation' => 'reference', 'field' => 'field_media_image,thumbnail', 'langcode' => 'en', 'default' => true, 'latest' => true, 'forward' => true, 'references' => ['reference:field_media_image:en:default', 'reference:thumbnail:en:latest']], self::values($edges->edges())[0][2]);
+        self::assertSame(['relation' => 'reference', 'field' => 'field_media_image,thumbnail', 'langcode' => 'en', 'current' => true, 'future' => true, 'references' => ['reference:field_media_image:en:current', 'reference:thumbnail:en:future']], self::values($edges->edges())[0][2]);
     }
 
     /**
@@ -86,8 +83,7 @@ final class EdgeSetTest extends TestCase
             relation: Bridge\Source\Edge\Relation::OWNER,
             field: 'uid',
             langcode: 'en',
-            default: true,
-            latest: true,
+            in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current),
         );
         $edges[] = new Bridge\Source\Edge\DrupalEntityReferenceEdge(
             from: Id\NodeId::of('node:1'),
@@ -95,8 +91,7 @@ final class EdgeSetTest extends TestCase
             relation: Bridge\Source\Edge\Relation::OWNER,
             field: 'uid',
             langcode: 'fr',
-            default: true,
-            latest: true,
+            in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current),
         );
         $edges[] = new Bridge\Source\Edge\DrupalEntityReferenceEdge(
             from: Id\NodeId::of('node:1'),
@@ -104,8 +99,7 @@ final class EdgeSetTest extends TestCase
             relation: Bridge\Source\Edge\Relation::LAST_MODIFIED_BY,
             field: null,
             langcode: 'en',
-            default: true,
-            latest: true,
+            in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current),
         );
         $edges[] = new Bridge\Source\Edge\DrupalEntityReferenceEdge(
             from: Id\NodeId::of('node:1'),
@@ -113,8 +107,7 @@ final class EdgeSetTest extends TestCase
             relation: Bridge\Source\Edge\Relation::LAST_MODIFIED_BY,
             field: null,
             langcode: 'fr',
-            default: true,
-            latest: false,
+            in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Past),
         );
         $edges[] = new Bridge\Source\Edge\DrupalEntityReferenceEdge(
             from: Id\NodeId::of('node:1'),
@@ -122,8 +115,7 @@ final class EdgeSetTest extends TestCase
             relation: Bridge\Source\Edge\Relation::CREATED_BY,
             field: null,
             langcode: 'fr',
-            default: true,
-            latest: false,
+            in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current),
         );
         $edges[] = new Bridge\Source\Edge\DrupalEntityReferenceEdge(
             from: Id\NodeId::of('node:1'),
@@ -131,8 +123,7 @@ final class EdgeSetTest extends TestCase
             relation: Bridge\Source\Edge\Relation::CREATED_BY,
             field: null,
             langcode: 'fr',
-            default: false,
-            latest: true,
+            in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Future),
         );
         $edges[] = new Bridge\Source\Edge\DrupalEntityReferenceEdge(
             from: Id\NodeId::of('node:1'),
@@ -140,12 +131,11 @@ final class EdgeSetTest extends TestCase
             relation: Bridge\Source\Edge\Relation::REVISED_BY,
             field: null,
             langcode: 'fr',
-            default: false,
-            latest: false,
+            in: Bridge\Revision\RevisionStates::none(),
         );
 
         self::assertSame(
-            ['relation' => 'owner,last-modified-by,created-by,revised-by', 'field' => 'uid', 'langcode' => '*', 'default' => true, 'latest' => true, 'forward' => true, 'references' => ['created-by::fr:default+latest', 'last-modified-by::en:default+latest', 'last-modified-by::fr:default', 'owner:uid:*:default+latest', 'revised-by::fr:none']],
+            ['relation' => 'owner,last-modified-by,created-by,revised-by', 'field' => 'uid', 'langcode' => '*', 'past' => true, 'current' => true, 'future' => true, 'references' => ['created-by::fr:current+future', 'last-modified-by::en:current', 'last-modified-by::fr:past', 'owner:uid:*:current', 'revised-by::fr:none']],
             self::values($edges->edges())[0][2],
             'One edge, each relation, field and language once, in every language when in each in the same revisions; a field only for a relation a field contains',
         );
@@ -163,8 +153,7 @@ final class EdgeSetTest extends TestCase
             relation: Bridge\Source\Edge\Relation::COMPONENT,
             field: null,
             langcode: '*',
-            default: true,
-            latest: true,
+            in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current),
             props: ['region' => 'first'],
         );
         $edges[] = new Bridge\Source\Edge\DrupalEntityReferenceEdge(
@@ -173,13 +162,12 @@ final class EdgeSetTest extends TestCase
             relation: Bridge\Source\Edge\Relation::COMPONENT,
             field: null,
             langcode: '*',
-            default: false,
-            latest: true,
+            in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Future),
             props: ['region' => 'second'],
         );
 
         self::assertSame(
-            ['relation' => 'component', 'langcode' => '*', 'default' => true, 'latest' => true, 'forward' => true, 'references' => ['component::*:default+latest'], 'region' => 'first,second'],
+            ['relation' => 'component', 'langcode' => '*', 'current' => true, 'future' => true, 'references' => ['component::*:current+future'], 'region' => 'first,second'],
             self::values($edges->edges())[0][2],
         );
     }
@@ -196,8 +184,7 @@ final class EdgeSetTest extends TestCase
             relation: Bridge\Source\Edge\Relation::REFERENCE,
             field: 'field_hero',
             langcode: 'en',
-            default: true,
-            latest: true,
+            in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current),
         );
         $edges[] = new Bridge\Source\Edge\DrupalEntityReferenceEdge(
             from: Id\NodeId::of('node:1'),
@@ -205,8 +192,7 @@ final class EdgeSetTest extends TestCase
             relation: Bridge\Source\Edge\Relation::REFERENCE,
             field: 'field_hero',
             langcode: 'fr',
-            default: true,
-            latest: true,
+            in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current),
         );
         $edges[] = new Bridge\Source\Edge\DrupalEntityReferenceEdge(
             from: Id\NodeId::of('node:1'),
@@ -214,8 +200,7 @@ final class EdgeSetTest extends TestCase
             relation: Bridge\Source\Edge\Relation::REFERENCE,
             field: 'field_hero',
             langcode: 'fr',
-            default: true,
-            latest: true,
+            in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current),
         );
 
         $langcodes = [];
@@ -237,8 +222,7 @@ final class EdgeSetTest extends TestCase
             relation: Bridge\Source\Edge\Relation::REFERENCE,
             field: 'field_hero',
             langcode: 'en',
-            default: true,
-            latest: true,
+            in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current),
         );
 
         self::assertSame('*', self::values($edges->edges())[0][2]['langcode']);
@@ -256,8 +240,7 @@ final class EdgeSetTest extends TestCase
             relation: Bridge\Source\Edge\Relation::REFERENCE,
             field: 'field_hero',
             langcode: '*',
-            default: true,
-            latest: true,
+            in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current),
         );
         $edges[] = new Bridge\Source\Edge\DrupalEntityReferenceEdge(
             from: Id\NodeId::of('node:1'),
@@ -265,8 +248,7 @@ final class EdgeSetTest extends TestCase
             relation: Bridge\Source\Edge\Relation::REFERENCE,
             field: 'field_hero',
             langcode: '*',
-            default: true,
-            latest: true,
+            in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current),
         );
 
         $to = array_column(self::values($edges->edges(static fn (Id\NodeId $id): bool => 'media:99' !== $id->value)), 1);
@@ -279,15 +261,14 @@ final class EdgeSetTest extends TestCase
     public function testMergeOrigin(): void
     {
         $edges = new Bridge\Source\Edge\EdgeSet(['en']);
-        foreach ([true, false] as $default) {
+        foreach ([Bridge\Revision\RevisionState::Current, Bridge\Revision\RevisionState::Future] as $state) {
             $edges[] = new Bridge\Source\Edge\DrupalEntityReferenceEdge(
                 from: Id\NodeId::of('url:alias'),
                 to: Id\NodeId::of('url:node/1'),
                 relation: Bridge\Source\Edge\Relation::ALIAS,
                 field: null,
                 langcode: 'en',
-                default: $default,
-                latest: true,
+                in: Bridge\Revision\RevisionStates::of($state),
                 origin: Id\NodeId::of('node:1'),
             );
         }
@@ -314,17 +295,22 @@ final class EdgeSetTest extends TestCase
     }
 
     /**
-     * An edge is forward when a forward revision contains the edge, and not when one revision is both default and latest.
+     * Tests that `past` and `future` are written only when true.
      */
-    public function testForward(): void
+    public function testFlags(): void
     {
         $edges = new Bridge\Source\Edge\EdgeSet(['en']);
-        $edges[] = new Bridge\Source\Edge\DrupalEntityReferenceEdge(from: Id\NodeId::of('node:1'), to: Id\NodeId::of('media:2'), relation: Bridge\Source\Edge\Relation::REFERENCE, field: 'field_video', langcode: 'en', default: true, latest: true);
-        $edges[] = new Bridge\Source\Edge\DrupalEntityReferenceEdge(from: Id\NodeId::of('node:1'), to: Id\NodeId::of('media:3'), relation: Bridge\Source\Edge\Relation::REFERENCE, field: 'field_video', langcode: 'en', default: false, latest: true);
+        $edges[] = new Bridge\Source\Edge\DrupalEntityReferenceEdge(from: Id\NodeId::of('node:1'), to: Id\NodeId::of('media:2'), relation: Bridge\Source\Edge\Relation::REFERENCE, field: 'field_video', langcode: 'en', in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current));
+        $edges[] = new Bridge\Source\Edge\DrupalEntityReferenceEdge(from: Id\NodeId::of('node:1'), to: Id\NodeId::of('media:3'), relation: Bridge\Source\Edge\Relation::REFERENCE, field: 'field_video', langcode: 'en', in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Past, Bridge\Revision\RevisionState::Future));
         $props = \array_column(self::values($edges->edges()), 2);
 
-        self::assertArrayNotHasKey('forward', $props[0]);
-        self::assertTrue($props[1]['forward']);
-        self::assertFalse(Bridge\Source\Edge\ReferenceEdgeProps::of($props[0])->forward);
+        self::assertArrayNotHasKey('past', $props[0]);
+        self::assertArrayNotHasKey('future', $props[0]);
+        self::assertTrue($props[0]['current']);
+        self::assertTrue($props[1]['past']);
+        self::assertFalse($props[1]['current']);
+        self::assertTrue($props[1]['future']);
+        self::assertFalse(Bridge\Source\Edge\ReferenceEdgeProps::of($props[0])->future);
+        self::assertTrue(Bridge\Source\Edge\ReferenceEdgeProps::of($props[1])->future);
     }
 }

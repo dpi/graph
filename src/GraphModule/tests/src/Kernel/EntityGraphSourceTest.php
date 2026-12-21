@@ -191,7 +191,7 @@ final class EntityGraphSourceTest extends KernelTestBase {
       to: $node,
       maxHops: 0,
     ))?->nodes[0]->props->toArray() ?? [];
-    self::assertTrue($props['hasForward'] ?? NULL);
+    self::assertTrue($props['hasFuture'] ?? NULL);
     self::assertTrue($props['published_fr'] ?? NULL);
     self::assertSame(['en', 'fr'], $props['langcodes'] ?? NULL);
   }
@@ -270,7 +270,7 @@ final class EntityGraphSourceTest extends KernelTestBase {
       }
     }
     \ksort($edges);
-    $edge = static fn (string $langcode): array => ['default' => TRUE, 'field' => 'body', 'langcode' => $langcode, 'latest' => TRUE, 'references' => ["embed:body:$langcode:default+latest"], 'relation' => Bridge\Source\Edge\Relation::EMBED];
+    $edge = static fn (string $langcode): array => ['current' => TRUE, 'field' => 'body', 'langcode' => $langcode, 'references' => ["embed:body:$langcode:current"], 'relation' => Bridge\Source\Edge\Relation::EMBED];
     $expected = [
       self::nodeId($english)->value => $edge('en'),
       self::nodeId($french)->value => $edge('fr'),
@@ -279,7 +279,7 @@ final class EntityGraphSourceTest extends KernelTestBase {
       self::nodeId($about)->value => $edge('en'),
       Bridge\Node\DrupalConfigEntityNode::for(Bridge\Entity\EntityId::of('node_type', 'page'))->value => $edge('en'),
       Bridge\Node\MissingEntityNode::for('node', '00000000-0000-4000-8000-000000000000')->value => $edge('en'),
-      Bridge\Node\DrupalConfigEntityNode::for(Bridge\Entity\EntityId::of('node_type', 'article'))->value => ['default' => TRUE, 'field' => 'type', 'langcode' => '*', 'latest' => TRUE, 'references' => ['bundle:type:*:default+latest'], 'relation' => Bridge\Source\Edge\Relation::BUNDLE],
+      Bridge\Node\DrupalConfigEntityNode::for(Bridge\Entity\EntityId::of('node_type', 'article'))->value => ['current' => TRUE, 'field' => 'type', 'langcode' => '*', 'references' => ['bundle:type:*:current'], 'relation' => Bridge\Source\Edge\Relation::BUNDLE],
     ];
     \ksort($expected);
     self::assertSame($expected, $edges);
@@ -329,9 +329,9 @@ final class EntityGraphSourceTest extends KernelTestBase {
       }
     }
     \ksort($edges);
-    $edge = ['default' => TRUE, 'field' => 'body', 'langcode' => '*', 'latest' => TRUE, 'references' => ['embed:body:*:default+latest'], 'relation' => Bridge\Source\Edge\Relation::EMBED];
+    $edge = ['current' => TRUE, 'field' => 'body', 'langcode' => '*', 'references' => ['embed:body:*:current'], 'relation' => Bridge\Source\Edge\Relation::EMBED];
     self::assertSame([
-      'drupal:config:node_type:page' => ['default' => TRUE, 'field' => 'type', 'langcode' => '*', 'latest' => TRUE, 'references' => ['bundle:type:*:default+latest'], 'relation' => Bridge\Source\Edge\Relation::BUNDLE],
+      'drupal:config:node_type:page' => ['current' => TRUE, 'field' => 'type', 'langcode' => '*', 'references' => ['bundle:type:*:current'], 'relation' => Bridge\Source\Edge\Relation::BUNDLE],
       'drupal:config:webform:contact' => $edge,
       'drupal:config:webform:feedback' => $edge,
     ], $edges);
@@ -382,7 +382,7 @@ final class EntityGraphSourceTest extends KernelTestBase {
       }
     }
     \ksort($bundles);
-    $edge = static fn (string $to, string $field): array => [$to, ['default' => TRUE, 'field' => $field, 'langcode' => '*', 'latest' => TRUE, 'references' => ["bundle:$field:*:default+latest"], 'relation' => Bridge\Source\Edge\Relation::BUNDLE]];
+    $edge = static fn (string $to, string $field): array => [$to, ['current' => TRUE, 'field' => $field, 'langcode' => '*', 'references' => ["bundle:$field:*:current"], 'relation' => Bridge\Source\Edge\Relation::BUNDLE]];
     $expected = [
       self::nodeId($article)->value => $edge('drupal:config:node_type:article', 'type'),
       self::nodeId($image)->value => $edge('drupal:config:media_type:image', 'bundle'),
@@ -432,8 +432,8 @@ final class EntityGraphSourceTest extends KernelTestBase {
       }
     }
     \ksort($edges);
-    $edge = ['default' => TRUE, 'field' => 'field_related', 'langcode' => '*', 'latest' => TRUE, 'references' => ['reference:field_related:*:default+latest'], 'relation' => Bridge\Source\Edge\Relation::REFERENCE];
-    $expected = [self::nodeId($image)->value => $edge, self::nodeId($article)->value => $edge, 'drupal:config:node_type:page' => ['default' => TRUE, 'field' => 'type', 'langcode' => '*', 'latest' => TRUE, 'references' => ['bundle:type:*:default+latest'], 'relation' => Bridge\Source\Edge\Relation::BUNDLE]];
+    $edge = ['current' => TRUE, 'field' => 'field_related', 'langcode' => '*', 'references' => ['reference:field_related:*:current'], 'relation' => Bridge\Source\Edge\Relation::REFERENCE];
+    $expected = [self::nodeId($image)->value => $edge, self::nodeId($article)->value => $edge, 'drupal:config:node_type:page' => ['current' => TRUE, 'field' => 'type', 'langcode' => '*', 'references' => ['bundle:type:*:current'], 'relation' => Bridge\Source\Edge\Relation::BUNDLE]];
     \ksort($expected);
     self::assertSame($expected, $edges);
   }

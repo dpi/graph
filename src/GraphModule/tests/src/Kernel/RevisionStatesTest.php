@@ -26,7 +26,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * Tests the revision states of the references: past, default and latest.
+ * Tests the revision states of the references: past, current and future.
  *
  * The page of the site references an article, and has nested paragraphs with an image at the end. Each test changes
  * the page, then checks what the page reaches in each revision state. The checks read the live graph, which must match
@@ -40,7 +40,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 final class RevisionStatesTest extends LiveGraphTestBase {
 
   /**
-   * Tests that a reference that a newer revision replaced is past, and that the new reference is default and latest.
+   * Tests that a reference that a newer revision replaced is past, and that the new reference is current.
    */
   public function testReplacedReference(): void {
     $other = Node::create(['type' => 'article', 'title' => 'Other article']);
@@ -51,24 +51,24 @@ final class RevisionStatesTest extends LiveGraphTestBase {
 
     $edge = $this->edge($this->page, $this->article);
     self::assertTrue($edge->past);
-    self::assertFalse($edge->default);
-    self::assertFalse($edge->latest);
+    self::assertFalse($edge->current);
+    self::assertFalse($edge->future);
     self::assertSame(['reference:field_related:*:past'], $edge->references);
     $edge = $this->edge($this->page, $other);
     self::assertFalse($edge->past);
-    self::assertTrue($edge->default);
-    self::assertTrue($edge->latest);
+    self::assertTrue($edge->current);
+    self::assertFalse($edge->future);
 
     self::assertContains(self::nodeId($this->article), $this->reached($this->page, Bridge\Revision\RevisionState::Past));
     self::assertNotContains(self::nodeId($other), $this->reached($this->page, Bridge\Revision\RevisionState::Past));
-    self::assertContains(self::nodeId($other), $this->reached($this->page, Bridge\Revision\RevisionState::Default));
-    self::assertNotContains(self::nodeId($this->article), $this->reached($this->page, Bridge\Revision\RevisionState::Default));
+    self::assertContains(self::nodeId($other), $this->reached($this->page, Bridge\Revision\RevisionState::Current));
+    self::assertNotContains(self::nodeId($this->article), $this->reached($this->page, Bridge\Revision\RevisionState::Current));
     self::assertTrue($this->live->loadNode(self::nodeId($this->page))?->props->get('hasPast'));
     $this->assertMatchesSeed();
   }
 
   /**
-   * Tests that a reference in every revision has every state, and that a page saved once has no past state.
+   * Tests that a reference in every revision is past and current, and that a page saved once has no past state.
    */
   public function testUnchanged(): void {
     $edge = $this->edge($this->page, $this->article);
@@ -81,9 +81,9 @@ final class RevisionStatesTest extends LiveGraphTestBase {
 
     $edge = $this->edge($this->page, $this->article);
     self::assertTrue($edge->past);
-    self::assertTrue($edge->default);
-    self::assertTrue($edge->latest);
-    self::assertSame(['reference:field_related:*:past+default+latest'], $edge->references);
+    self::assertTrue($edge->current);
+    self::assertFalse($edge->future);
+    self::assertSame(['reference:field_related:*:past+current'], $edge->references);
     $this->assertMatchesSeed();
   }
 
@@ -108,16 +108,16 @@ final class RevisionStatesTest extends LiveGraphTestBase {
     foreach ([[$this->page, $accordion], [$accordion, $item], [$item, $image]] as [$from, $to]) {
       $edge = $this->edge($from, $to);
       self::assertTrue($edge->past, \sprintf('%s > %s is past', $from->getEntityTypeId(), $to->getEntityTypeId()));
-      self::assertFalse($edge->default, \sprintf('%s > %s is not default', $from->getEntityTypeId(), $to->getEntityTypeId()));
+      self::assertFalse($edge->current, \sprintf('%s > %s is not current', $from->getEntityTypeId(), $to->getEntityTypeId()));
     }
     self::assertContains(self::nodeId($image), $this->reached($this->page, Bridge\Revision\RevisionState::Past));
-    self::assertNotContains(self::nodeId($image), $this->reached($this->page, Bridge\Revision\RevisionState::Default));
-    self::assertNotContains(self::nodeId($image), $this->reached($this->page, Bridge\Revision\RevisionState::Latest));
+    self::assertNotContains(self::nodeId($image), $this->reached($this->page, Bridge\Revision\RevisionState::Current));
+    self::assertNotContains(self::nodeId($image), $this->reached($this->page, Bridge\Revision\RevisionState::Future));
     $this->assertMatchesSeed();
   }
 
   /**
-   * Tests that the paragraphs of a draft are latest and the published paragraphs are default, at every depth.
+   * Tests that the paragraphs of a draft are future and the published paragraphs are current, at every depth.
    */
   public function testDraftParagraphs(): void {
     $this->moderate();
@@ -128,26 +128,27 @@ final class RevisionStatesTest extends LiveGraphTestBase {
     self::assertInstanceOf(Media::class, $image);
 
     $edge = $this->edge($this->page, $paragraph);
-    self::assertFalse($edge->default);
-    self::assertTrue($edge->latest);
+    self::assertFalse($edge->current);
+    self::assertTrue($edge->future);
     $edge = $this->edge($this->page, $accordion);
-    self::assertTrue($edge->default);
-    self::assertTrue($edge->latest);
+    self::assertTrue($edge->current);
+    self::assertTrue($edge->future);
     // The page was saved once before being published, and that first revision is past.
     self::assertTrue($edge->past);
-    foreach ([Bridge\Revision\RevisionState::Past, Bridge\Revision\RevisionState::Default, Bridge\Revision\RevisionState::Latest] as $state) {
+    foreach ([Bridge\Revision\RevisionState::Past, Bridge\Revision\RevisionState::Current, Bridge\Revision\RevisionState::Future] as $state) {
       self::assertContains(self::nodeId($image), $this->reached($this->page, $state), $state->value);
     }
-    self::assertContains(self::nodeId($paragraph), $this->reached($this->page, Bridge\Revision\RevisionState::Latest));
-    self::assertNotContains(self::nodeId($paragraph), $this->reached($this->page, Bridge\Revision\RevisionState::Default));
+    self::assertContains(self::nodeId($paragraph), $this->reached($this->page, Bridge\Revision\RevisionState::Future));
+    self::assertNotContains(self::nodeId($paragraph), $this->reached($this->page, Bridge\Revision\RevisionState::Current));
     $this->assertMatchesSeed();
   }
 
   /**
-   * Tests that the references of a paragraph are forward when a draft of the page keeps the paragraph.
+   * Tests that the references of a paragraph are future when a draft of the page keeps the paragraph.
    *
    * The published revision and the draft both reference the same revision of the accordion. So the references of the
-   * accordion are in two revisions of the page: the default revision, and the latest revision, which is forward.
+   * accordion are in two revisions of the page: the published revision, which is current, and the draft, which is
+   * future.
    */
   public function testDraftKeepsParagraphs(): void {
     $this->moderate();
@@ -162,19 +163,18 @@ final class RevisionStatesTest extends LiveGraphTestBase {
     foreach ([[$this->page, $accordion], [$accordion, $item], [$item, $image]] as [$from, $to]) {
       $edge = $this->edge($from, $to);
       $message = \sprintf('%s > %s', $from->getEntityTypeId(), $to->getEntityTypeId());
-      self::assertTrue($edge->default, $message);
-      self::assertTrue($edge->latest, $message);
-      self::assertTrue($edge->forward, $message);
-      self::assertSame(['past', 'default', 'latest'], Bridge\Revision\RevisionStates::fromEdge($edge)->values(), $message);
+      self::assertTrue($edge->current, $message);
+      self::assertTrue($edge->future, $message);
+      self::assertSame(['past', 'current', 'future'], Bridge\Revision\RevisionStates::fromEdge($edge)->values(), $message);
     }
     $this->assertMatchesSeed();
   }
 
   /**
-   * Tests that each translation has a latest revision.
+   * Tests that each translation has a future revision.
    *
-   * A French draft is still the latest French revision after a newer English draft is saved. The French draft also
-   * has English values, but those are not latest, because the English draft is the latest English revision.
+   * A French draft is still the future French revision after a newer English draft is saved. The French draft also
+   * has English values, but those are not future, because the English draft is the future English revision.
    */
   public function testTranslationDrafts(): void {
     $this->moderate();
@@ -187,28 +187,28 @@ final class RevisionStatesTest extends LiveGraphTestBase {
     $french = $storage->createRevision($this->reload($this->page)->getTranslation('fr'), FALSE);
     $french->set('field_related', $other)->set('moderation_state', 'draft')->save();
     $edge = $this->edge($this->page, $other);
-    self::assertSame(['reference:field_related:fr:latest'], $edge->references);
-    self::assertTrue($edge->forward);
-    // English has no draft, so the default revision is the latest English revision.
+    self::assertSame(['reference:field_related:fr:future'], $edge->references);
+    self::assertTrue($edge->future);
+    // English has no draft, so no English revision is future. The French translation was never published, and the
+    // French draft replaced the French values of the default revision, which are past.
     $edge = $this->edge($this->page, $this->article);
-    self::assertTrue($edge->default);
-    self::assertTrue($edge->latest);
-    self::assertContains('reference:field_related:en:past+default+latest', $edge->references);
+    self::assertTrue($edge->current);
+    self::assertFalse($edge->future);
+    self::assertSame(['reference:field_related:en:past+current', 'reference:field_related:fr:past'], $edge->references);
     $this->assertMatchesSeed();
 
     $english = $storage->createRevision($this->reload($this->page)->getTranslation('en'), FALSE);
     $english->set('field_related', NULL)->set('moderation_state', 'draft')->save();
     $edge = $this->edge($this->page, $other);
     self::assertFalse($edge->past, 'The French draft is not past');
-    self::assertTrue($edge->latest);
-    self::assertTrue($edge->forward);
-    self::assertSame(['reference:field_related:fr:latest'], $edge->references);
+    self::assertTrue($edge->future);
+    self::assertSame(['reference:field_related:fr:future'], $edge->references);
     // The English draft removed the reference. The English values of the French draft still have the reference.
     $edge = $this->edge($this->page, $this->article);
-    self::assertTrue($edge->default);
-    self::assertFalse($edge->latest);
-    self::assertContains(self::nodeId($other), $this->reached($this->page, Bridge\Revision\RevisionState::Latest));
-    self::assertNotContains(self::nodeId($this->article), $this->reached($this->page, Bridge\Revision\RevisionState::Latest));
+    self::assertTrue($edge->current);
+    self::assertFalse($edge->future);
+    self::assertContains(self::nodeId($other), $this->reached($this->page, Bridge\Revision\RevisionState::Future));
+    self::assertNotContains(self::nodeId($this->article), $this->reached($this->page, Bridge\Revision\RevisionState::Future));
     $this->assertMatchesSeed();
   }
 
@@ -216,7 +216,7 @@ final class RevisionStatesTest extends LiveGraphTestBase {
    * Tests that an inline block gets the states of the layout revisions that contain the block.
    *
    * A newer revision removed one block from the layout. That block still has a default revision, but the references of
-   * the block are past. Both revisions keep the other block, which is past, default and latest.
+   * the block are past. Both revisions keep the other block, which is past and current.
    */
   public function testRemovedInlineBlock(): void {
     $page = $this->layoutPage();
@@ -226,7 +226,7 @@ final class RevisionStatesTest extends LiveGraphTestBase {
     $media = $removed->get('field_media')->entity;
     self::assertInstanceOf(Media::class, $media);
     $edge = $this->edge($removed, $media);
-    self::assertTrue($edge->default);
+    self::assertTrue($edge->current);
     self::assertFalse($edge->past);
 
     $layout = $this->reload($page)->get(OverridesSectionStorage::FIELD_NAME);
@@ -238,12 +238,12 @@ final class RevisionStatesTest extends LiveGraphTestBase {
 
     $edge = $this->edge($removed, $media);
     self::assertTrue($edge->past);
-    self::assertFalse($edge->default);
-    self::assertFalse($edge->latest);
+    self::assertFalse($edge->current);
+    self::assertFalse($edge->future);
     self::assertContains(self::nodeId($media), $this->reached($page, Bridge\Revision\RevisionState::Past));
-    self::assertNotContains(self::nodeId($media), $this->reached($page, Bridge\Revision\RevisionState::Default));
-    self::assertNotContains(self::nodeId($media), $this->reached($page, Bridge\Revision\RevisionState::Latest));
-    self::assertContains(self::nodeId($kept), $this->reached($page, Bridge\Revision\RevisionState::Default));
+    self::assertNotContains(self::nodeId($media), $this->reached($page, Bridge\Revision\RevisionState::Current));
+    self::assertNotContains(self::nodeId($media), $this->reached($page, Bridge\Revision\RevisionState::Future));
+    self::assertContains(self::nodeId($kept), $this->reached($page, Bridge\Revision\RevisionState::Current));
     self::assertContains(self::nodeId($kept), $this->reached($page, Bridge\Revision\RevisionState::Past));
     $this->assertMatchesSeed();
   }
@@ -257,7 +257,7 @@ final class RevisionStatesTest extends LiveGraphTestBase {
     self::assertInstanceOf(BlockContent::class, $block);
     $media = $block->get('field_media')->entity;
     self::assertInstanceOf(Media::class, $media);
-    self::assertTrue($this->edge($block, $media)->default);
+    self::assertTrue($this->edge($block, $media)->current);
 
     $page->delete();
 
@@ -284,14 +284,14 @@ final class RevisionStatesTest extends LiveGraphTestBase {
     $block->save();
 
     $edge = $this->edge($block, $media);
-    self::assertTrue($edge->default);
-    self::assertTrue($edge->latest);
+    self::assertTrue($edge->current);
+    self::assertFalse($edge->future);
     self::assertFalse($edge->past);
     $this->assertMatchesSeed();
   }
 
   /**
-   * Tests that publishing the draft changes the states: the reference of the draft is default, the old one is past.
+   * Tests that publishing the draft changes the states: the reference of the draft is current, the old one is past.
    */
   public function testPublishDraft(): void {
     $this->moderate();
@@ -301,9 +301,9 @@ final class RevisionStatesTest extends LiveGraphTestBase {
     $draft->set('field_related', $other)->set('moderation_state', 'draft')->save();
 
     $edge = $this->edge($this->page, $other);
-    self::assertFalse($edge->default);
-    self::assertTrue($edge->latest);
-    self::assertTrue($this->live->loadNode(self::nodeId($this->page))?->props->get('hasForward'));
+    self::assertFalse($edge->current);
+    self::assertTrue($edge->future);
+    self::assertTrue($this->live->loadNode(self::nodeId($this->page))?->props->get('hasFuture'));
 
     $storage = $this->container->get('entity_type.manager')->getStorage('node');
     self::assertInstanceOf(RevisionableStorageInterface::class, $storage);
@@ -314,13 +314,128 @@ final class RevisionStatesTest extends LiveGraphTestBase {
     $latest->set('moderation_state', 'published')->save();
 
     $edge = $this->edge($this->page, $other);
-    self::assertTrue($edge->default);
-    self::assertTrue($edge->latest);
+    self::assertTrue($edge->current);
+    self::assertFalse($edge->future);
     self::assertTrue($edge->past, 'The draft is now a past revision too');
     $edge = $this->edge($this->page, $this->article);
-    self::assertFalse($edge->default);
+    self::assertFalse($edge->current);
     self::assertTrue($edge->past);
-    self::assertFalse($this->live->loadNode(self::nodeId($this->page))?->props->get('hasForward'));
+    self::assertFalse($this->live->loadNode(self::nodeId($this->page))?->props->get('hasFuture'));
+    $this->assertMatchesSeed();
+  }
+
+  /**
+   * Tests that an entity that was never published is future, and has no current revision.
+   */
+  public function testNeverPublished(): void {
+    $draft = Node::create(['type' => 'page', 'title' => 'Not yet', 'status' => FALSE, 'field_related' => $this->article]);
+    $draft->save();
+
+    $edge = $this->edge($draft, $this->article);
+    self::assertSame(['future'], Bridge\Revision\RevisionStates::fromEdge($edge)->values());
+    self::assertSame(['reference:field_related:*:future'], $edge->references);
+    $props = $this->live->loadNode(self::nodeId($draft))?->props;
+    self::assertNotNull($props);
+    self::assertFalse($props->get('hasCurrent'));
+    self::assertTrue($props->get('hasFuture'));
+    self::assertFalse($props->get('hasPast'));
+    self::assertContains(self::nodeId($this->article), $this->reached($draft, Bridge\Revision\RevisionState::Future));
+    self::assertNotContains(self::nodeId($this->article), $this->reached($draft, Bridge\Revision\RevisionState::Current));
+
+    // A newer draft replaces the first draft, which is then past.
+    $other = Node::create(['type' => 'article', 'title' => 'Other article']);
+    $other->save();
+    $draft = $this->reload($draft);
+    $draft->set('field_related', $other)->setNewRevision();
+    $draft->save();
+    self::assertSame(['past'], Bridge\Revision\RevisionStates::fromEdge($this->edge($draft, $this->article))->values());
+    self::assertSame(['future'], Bridge\Revision\RevisionStates::fromEdge($this->edge($draft, $other))->values());
+
+    // Publishing the entity makes the newest revision current.
+    $draft = $this->reload($draft);
+    $draft->setPublished()->setNewRevision();
+    $draft->save();
+    self::assertSame(['past', 'current'], Bridge\Revision\RevisionStates::fromEdge($this->edge($draft, $other))->values());
+    self::assertTrue($this->live->loadNode(self::nodeId($draft))?->props->get('hasCurrent'));
+    $this->assertMatchesSeed();
+  }
+
+  /**
+   * Tests that an entity that a revision unpublished is past, and has no current revision.
+   *
+   * A newer revision of the unpublished entity is future.
+   */
+  public function testUnpublished(): void {
+    $page = $this->reload($this->page);
+    $page->setUnpublished()->setNewRevision();
+    $page->save();
+
+    $edge = $this->edge($this->page, $this->article);
+    self::assertSame(['past'], Bridge\Revision\RevisionStates::fromEdge($edge)->values());
+    $props = $this->live->loadNode(self::nodeId($this->page))?->props;
+    self::assertNotNull($props);
+    self::assertFalse($props->get('hasCurrent'));
+    self::assertFalse($props->get('hasFuture'));
+    self::assertTrue($props->get('hasPast'));
+    self::assertContains(self::nodeId($this->article), $this->reached($this->page, Bridge\Revision\RevisionState::Past));
+    self::assertNotContains(self::nodeId($this->article), $this->reached($this->page, Bridge\Revision\RevisionState::Current));
+    $this->assertMatchesSeed();
+
+    $other = Node::create(['type' => 'article', 'title' => 'Other article']);
+    $other->save();
+    $page = $this->reload($this->page);
+    $page->set('field_related', $other)->setNewRevision();
+    $page->save();
+
+    self::assertSame(['past'], Bridge\Revision\RevisionStates::fromEdge($this->edge($this->page, $this->article))->values());
+    self::assertSame(['future'], Bridge\Revision\RevisionStates::fromEdge($this->edge($this->page, $other))->values());
+    $props = $this->live->loadNode(self::nodeId($this->page))?->props;
+    self::assertNotNull($props);
+    self::assertFalse($props->get('hasCurrent'));
+    self::assertTrue($props->get('hasFuture'));
+    $this->assertMatchesSeed();
+  }
+
+  /**
+   * Tests that a moderated entity is past when archived, and current again when published.
+   */
+  public function testArchived(): void {
+    $this->moderate();
+    $page = $this->reload($this->page);
+    $page->set('moderation_state', 'archived')->save();
+
+    self::assertSame(['past'], Bridge\Revision\RevisionStates::fromEdge($this->edge($this->page, $this->article))->values());
+    self::assertFalse($this->live->loadNode(self::nodeId($this->page))?->props->get('hasCurrent'));
+    $this->assertMatchesSeed();
+
+    $page = $this->reload($this->page);
+    $page->set('moderation_state', 'published')->save();
+
+    self::assertSame(['past', 'current'], Bridge\Revision\RevisionStates::fromEdge($this->edge($this->page, $this->article))->values());
+    self::assertTrue($this->live->loadNode(self::nodeId($this->page))?->props->get('hasCurrent'));
+    $this->assertMatchesSeed();
+  }
+
+  /**
+   * Tests that each translation has a state: a translation that was never published is future.
+   *
+   * The English translation is published, so the English references are current.
+   */
+  public function testUnpublishedTranslation(): void {
+    $other = Node::create(['type' => 'article', 'title' => 'Other article']);
+    $other->save();
+    $this->reload($this->page)->addTranslation('fr', ['title' => 'Page FR', 'status' => FALSE, 'field_related' => $other])->save();
+
+    self::assertSame(['reference:field_related:fr:future'], $this->edge($this->page, $other)->references);
+    self::assertSame(['reference:field_related:en:current'], $this->edge($this->page, $this->article)->references);
+    $props = $this->live->loadNode(self::nodeId($this->page))?->props;
+    self::assertNotNull($props);
+    self::assertTrue($props->get('hasCurrent'));
+    self::assertTrue($props->get('hasFuture'));
+    // The paragraphs field is not translatable, and the English translation is published.
+    $accordion = $this->page->get('field_content')->entity;
+    self::assertInstanceOf(ParagraphInterface::class, $accordion);
+    self::assertSame(['current'], Bridge\Revision\RevisionStates::fromEdge($this->edge($this->page, $accordion))->values());
     $this->assertMatchesSeed();
   }
 
@@ -330,7 +445,7 @@ final class RevisionStatesTest extends LiveGraphTestBase {
   public function testNotRecorded(): void {
     $graph = Graph::load('site');
     self::assertInstanceOf(Graph::class, $graph);
-    $graph->setEntitySettings(Bridge\Source\EntitySettings::of(Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Default, Bridge\Revision\RevisionState::Latest)))->save();
+    $graph->setEntitySettings(Bridge\Source\EntitySettings::of(Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current, Bridge\Revision\RevisionState::Future)))->save();
     $this->container->get('kernel')->rebuildContainer();
     $locator = $this->container->get(Bridge\Source\EntityGraphDispatcherLocator::class);
     self::assertInstanceOf(Bridge\Source\EntityGraphDispatcherLocator::class, $locator);
@@ -362,7 +477,7 @@ final class RevisionStatesTest extends LiveGraphTestBase {
     $page->save();
 
     $source = $this->container->get(Bridge\Source\EntityGraphSource::class)->withEntitySettings(Bridge\Source\EntitySettings::of());
-    self::assertSame(['default', 'latest'], $source->entitySettings()->revisions->values());
+    self::assertSame(['current', 'future'], $source->entitySettings()->revisions->values());
     $manifest = $source->manifest(Bridge\Entity\EntityId::fromEntity($this->page));
     self::assertNull($manifest->edge(self::nodeId($this->page), self::nodeId($this->article)), 'The replaced reference is not recorded');
     self::assertNull($manifest->node(self::nodeId($this->page))?->get('hasPast'));

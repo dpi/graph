@@ -23,12 +23,9 @@ use Dpi\Graph\Props;
  * - `field`: the fields the edge came from, comma separated when there are
  *   several. None when no field contains the edge.
  * - `langcode`: the edge language, or EdgeSet::LANGCODE_ALL in every language
- * - `past`, `default`, `latest`: the revisions that contain the edge
- *   (RevisionState). `past` is written only when true.
- * - `forward`: true when a forward revision contains the edge. A forward
- *   revision is a latest revision newer than the default revision. `forward`
- *   is written only when true. An edge that is `default` and `latest` without
- *   `forward` is in one revision, which is both the default and the latest.
+ * - `past`, `current`, `future`: the revision states of the revisions that
+ *   contain the edge (RevisionState). `past` and `future` are written only
+ *   when true.
  * - `references`: the languages and revisions of each relation and field
  *   (References)
  * - a separate list for some relations: the `region` of a block in a section,
@@ -125,25 +122,17 @@ final class ReferenceEdgeProps implements Props\EdgePropsInterface
     }
 
     /**
-     * Checks whether a default revision contains the edge.
+     * Checks whether a current revision contains the edge.
      */
-    public bool $default {
-        get => true === $this->bool('default');
+    public bool $current {
+        get => true === $this->bool('current');
     }
 
     /**
-     * Checks whether a latest revision contains the edge.
+     * Checks whether a future revision contains the edge.
      */
-    public bool $latest {
-        get => true === $this->bool('latest');
-    }
-
-    /**
-     * Checks whether a forward revision, newer than the default revision,
-     * contains the edge.
-     */
-    public bool $forward {
-        get => true === $this->bool('forward');
+    public bool $future {
+        get => true === $this->bool('future');
     }
 
     /**
@@ -167,7 +156,7 @@ final class ReferenceEdgeProps implements Props\EdgePropsInterface
      *   (mergeLists())
      * - `langcode` is the one language when both edges are in that language, or
      *   else `*`
-     * - `past`, `default`, `latest` and `forward` are true when either edge is
+     * - `past`, `current` and `future` are true when either edge is
      * - `references` contains each relation, field and language once
      *   (References::merge())
      *
@@ -183,7 +172,7 @@ final class ReferenceEdgeProps implements Props\EdgePropsInterface
         if (is_array($this['references']) && is_array($more['references'])) {
             $merged['references'] = References::merge($this['references'], $more['references']);
         }
-        foreach (['past', 'default', 'latest', 'forward'] as $flag) {
+        foreach (['past', 'current', 'future'] as $flag) {
             if ($this->has($flag) && $more->has($flag)) {
                 $merged[$flag] = true === $this[$flag] || true === $more[$flag];
             }

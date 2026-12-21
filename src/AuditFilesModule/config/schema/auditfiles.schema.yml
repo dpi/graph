@@ -14,7 +14,7 @@ auditfiles.settings:
       label: "The graph the reports read, by id (the Graphs page); null for the default graph (graph.settings default-graph)"
     revisions:
       type: sequence
-      label: "The revision states in which the reports count a reference: a reference only in other states is skipped. The default revision is always counted"
+      label: "The revision states in which the reports count a reference: a reference only in other states is skipped. Current is always counted"
       sequence:
         type: string
         label: 'A revision state'
@@ -23,8 +23,8 @@ auditfiles.settings:
           Choice:
             choices:
               - past
-              - default
-              - latest
+              - current
+              - future
     reports:
       type: mapping
       label: "Whether each report is enabled, by the report's key (AuditReport): true for enabled, false for disabled, null for the module's default (AuditReport::enabledByDefault(), enabled). A disabled report has no page, menu link, export or service. Built into the container"

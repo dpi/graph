@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\reachability\Kernel;
 
+use Dpi\Graph\AdapterGraphStore;
 use Dpi\Graph\Bridge\Drupal as Bridge;
 use Dpi\Graph\GraphStoreInterface;
 use Dpi\Graph\Id\NodeId;
@@ -107,7 +108,10 @@ final class UrlSyncTest extends KernelTestBase {
   }
 
   protected function tearDown(): void {
-    $this->store->reset();
+    // The tables of the namespace are dropped, so a later test in the same database does not list the namespace.
+    if ($this->store instanceof AdapterGraphStore) {
+      $this->store->drop();
+    }
     parent::tearDown();
   }
 
@@ -250,14 +254,13 @@ final class UrlSyncTest extends KernelTestBase {
   /**
    * Tests that a sync saves the revision states of each URL and origin, limited to the states in the settings.
    *
-   * Latest counts as a state only for a forward revision. An edge that is `default` and `latest` without `forward` is
-   * in one revision, the default revision. A remote media URL gets the states of the content that uses the media item.
+   * A remote media URL gets the states of the content that uses the media item.
    */
   public function testRevisions(): void {
-    $current = ['default' => TRUE, 'latest' => TRUE];
-    $draft = ['default' => FALSE, 'latest' => TRUE, 'forward' => TRUE];
-    $both = ['default' => TRUE, 'latest' => TRUE, 'forward' => TRUE];
-    $past = ['past' => TRUE, 'default' => FALSE, 'latest' => FALSE];
+    $current = ['current' => TRUE];
+    $draft = ['current' => FALSE, 'future' => TRUE];
+    $both = ['current' => TRUE, 'future' => TRUE];
+    $past = ['past' => TRUE, 'current' => FALSE];
     $this->addRevisionRemote('https://example.com/current', 'drupal:node:1', $current);
     $this->addRevisionRemote('https://example.com/draft', 'drupal:node:2', $draft);
     $this->addRevisionRemote('https://example.com/both', 'drupal:node:1', $both);
@@ -268,39 +271,39 @@ final class UrlSyncTest extends KernelTestBase {
     $this->store->upsertNode(NodeId::of('drupal:node:4'), NodeProps::of(['type' => 'test']));
     $this->store->connect(NodeId::of('drupal:node:4'), NodeId::of('drupal:media:5'), EdgeProps::of(['relation' => 'reference'] + $draft));
 
-    // By default, current and latest are recorded, so the URL that only a past revision links to is not tracked.
+    // By default, current and future are recorded, so the URL that only a past revision links to is not tracked.
     self::assertSame(4, $this->sync()->added);
     self::assertSame([
-      'https://example.com/both' => ['default', 'latest'],
-      'https://example.com/current' => ['default'],
-      'https://example.com/draft' => ['latest'],
-      'https://www.youtube.com/watch?v=dQw4w9WgXcQ' => ['latest'],
+      'https://example.com/both' => ['current', 'future'],
+      'https://example.com/current' => ['current'],
+      'https://example.com/draft' => ['future'],
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ' => ['future'],
     ], $this->revisions());
     $this->assertFingerprints();
 
     // Recording past tracks the URL of the past revision.
-    $this->config('reachability.settings')->set('revisions', ['past', 'default', 'latest'])->save();
+    $this->config('reachability.settings')->set('revisions', ['past', 'current', 'future'])->save();
     $result = $this->sync();
     self::assertSame([1, 0], [$result->added, $result->changed]);
     self::assertSame(['past'], $this->revisions()['https://example.com/past']);
 
-    // After the draft is published, the URL is in the default revision, which is also the latest revision.
+    // After the draft is published, the URL is in the current revision.
     $this->store->disconnect(NodeId::of('drupal:node:2'), NodeId::of($this->remoteId('https://example.com/draft')));
     $this->store->connect(NodeId::of('drupal:node:2'), NodeId::of($this->remoteId('https://example.com/draft')), EdgeProps::of(['relation' => 'link'] + $current));
     $this->store->disconnect(NodeId::of('drupal:node:4'), NodeId::of('drupal:media:5'));
     $this->store->connect(NodeId::of('drupal:node:4'), NodeId::of('drupal:media:5'), EdgeProps::of(['relation' => 'reference'] + $current));
     $result = $this->sync();
     self::assertSame([0, 2], [$result->added, $result->changed]);
-    self::assertSame(['default'], $this->revisions()['https://example.com/draft']);
-    self::assertSame(['default'], $this->revisions()['https://www.youtube.com/watch?v=dQw4w9WgXcQ']);
+    self::assertSame(['current'], $this->revisions()['https://example.com/draft']);
+    self::assertSame(['current'], $this->revisions()['https://www.youtube.com/watch?v=dQw4w9WgXcQ']);
     $this->assertFingerprints();
 
-    // When latest is not recorded, the URL that is only in a draft is removed.
-    $this->config('reachability.settings')->set('revisions', ['default'])->save();
+    // When future is not recorded, the URL that is only in a draft is removed.
+    $this->config('reachability.settings')->set('revisions', ['current'])->save();
     $result = $this->sync();
     self::assertSame(1, $result->removed);
     self::assertArrayNotHasKey('https://example.com/past', $this->revisions());
-    self::assertSame(['default'], $this->revisions()['https://example.com/both']);
+    self::assertSame(['current'], $this->revisions()['https://example.com/both']);
   }
 
   /**
@@ -651,7 +654,7 @@ final class UrlSyncTest extends KernelTestBase {
    * @param string $origin
    *   The origin of the node, such as the entity that links to the URL.
    * @param array<string, bool> $states
-   *   The `past`, `default`, `latest` and `forward` props of the edge.
+   *   The `past`, `current` and `future` props of the edge.
    * @param string $relation
    *   The relation of the edge.
    */

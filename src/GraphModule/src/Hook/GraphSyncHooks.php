@@ -69,7 +69,7 @@ final readonly class GraphSyncHooks {
   /**
    * Implements hook_entity_revision_delete().
    *
-   * Deleting a forward revision changes which revision is the latest.
+   * Deleting the newest revision of an entity changes the revision states of the other revisions.
    */
   #[Hook('entity_revision_delete')]
   public function revisionDelete(EntityInterface $entity): void {

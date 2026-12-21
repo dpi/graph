@@ -750,7 +750,7 @@ final class GraphMapTest extends GraphTabTestBase {
    * Adds an edge to the graph.
    */
   private function link(Id\NodeId $from, Id\NodeId $to, string $relation, ?string $field = NULL): void {
-    $this->graph->connect($from, $to, Props\EdgeProps::of(['relation' => $relation, ...($field === NULL ? [] : ['field' => $field]), 'langcode' => 'en', 'default' => TRUE, 'latest' => TRUE]));
+    $this->graph->connect($from, $to, Props\EdgeProps::of(['relation' => $relation, ...($field === NULL ? [] : ['field' => $field]), 'langcode' => 'en', 'current' => TRUE]));
   }
 
   private function controller(): GraphNeighborhoodController {

@@ -3,10 +3,10 @@ import { Editor } from '../lib/editor';
 import { history } from '../lib/revisions';
 
 // Stage 5 of the content, together with the layouts. Builds revision histories for the three revision states of the
-// graph: past, current (the default revision) and latest. Each page is saved and then revised, so something is only in
-// a past revision, and Past, Current and Latest on the Graph tab show different things. Landing pages are not
-// moderated, so every save makes a new revision that is also the default revision. Venues are moderated
-// (09-moderation), so a draft is latest only.
+// graph: past, current and future. Each page is saved and then revised, so something is only in a past revision, and
+// Past, Current and Future on the Graph tab show different things. Landing pages are not moderated, so every save
+// makes a new revision that is also the current revision. Venues are moderated (09-moderation), so a draft is future
+// only.
 //
 // - Replaced reference: a featured event (entity reference) replaced by another.
 // - Replaced dynamic reference: related content and media (dynamic entity reference) replaced by others.
@@ -15,14 +15,14 @@ import { history } from '../lib/revisions';
 // - Replaced links: links (a link field) to another site and a page of the site, replaced by others.
 // - Translations: the French links replaced, so the old French links are past, in French only.
 // - Draft replaced by a draft: a published venue, then two drafts with other photos. The first draft's photo is past
-//   only, the second's latest only.
+//   only, the second's future only.
 // - External media in every state: a venue's tour video (remote video, oEmbed) replaced in a published revision, then
-//   in a draft. "As it was" is past only, "as it is" current only, and "as it will be" latest only. Nothing else uses
+//   in a draft. "As it was" is past only, "as it is" current only, and "as it will be" future only. Nothing else uses
 //   the three videos, so the URL of each is in one revision state, for the reachability reports too. The venue's
 //   website links change in each revision too: the hall's own site is in all three, the archive past only, the
-//   tickets current and latest, and the extension latest only (Future in the Reachability Links report).
+//   tickets current and future, and the extension future only (Future in the Reachability Links report).
 // - External media in two or more states: three venues, each keeping its tour video. Pilot ACE Hall is published twice
-//   then drafted (past, current and latest), Colossus Hall published then drafted (current and latest), and
+//   then drafted (past, current and future), Colossus Hall published then drafted (current and future), and
 //   Manchester Baby Hall published twice (past and current), for the Reachability Media report.
 //
 // 12-revisions-one-language and 14-revisions-three-languages have the venue histories, which have past revisions too.

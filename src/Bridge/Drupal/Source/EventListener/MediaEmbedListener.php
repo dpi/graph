@@ -58,10 +58,7 @@ final class MediaEmbedListener
                         uuid: $embed->uuid,
                         field: $text->field->name,
                         langcode: $text->langcode,
-                        default: $event->default,
-                        latest: $event->latestIn($text->langcode),
-                        past: $event->past,
-                        forward: $event->forwardIn($text->langcode),
+                        in: $event->statesIn($text->langcode),
                     ));
                 }
             }

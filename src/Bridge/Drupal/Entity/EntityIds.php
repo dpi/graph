@@ -20,6 +20,7 @@ use Drupal\Core\Entity\Query\QueryAggregateInterface;
 use Drupal\Core\Entity\Query\QueryInterface;
 use Drupal\Core\Entity\RevisionableInterface;
 use Drupal\Core\Field\FieldStorageDefinitionInterface;
+use Drupal\Core\Language\LanguageInterface;
 
 /**
  * Reads entity ids and revision ids.
@@ -102,6 +103,88 @@ final class EntityIds
     }
 
     /**
+     * Gets every revision of each of these entities, in one query.
+     *
+     * @param list<int|string> $ids
+     *
+     * @return array<int|string, non-empty-list<int|string>>
+     *   entity id => revision ids, oldest first. The last revision id is the
+     *   latest revision of the entity.
+     */
+    public function revisionIds(string $entityTypeId, array $ids): array
+    {
+        if ([] === $ids) {
+            return [];
+        }
+        $query = $this->query($entityTypeId)
+            ->allRevisions()
+            ->condition($this->key($entityTypeId, 'id'), $ids, 'IN')
+            ->sort($this->key($entityTypeId, 'revision'));
+
+        $revisionIds = [];
+        foreach (Bridge\Source\Load\QueryResults::ids($query) as $revisionId => $id) {
+            $revisionIds[$this->id($entityTypeId, $id)][] = $this->revisionId($entityTypeId, $revisionId);
+        }
+
+        return $revisionIds;
+    }
+
+    /**
+     * Gets the default revision of each of these entities, and whether each
+     * translation is published in that revision, in one query.
+     *
+     * The published flag is the field of the `published` entity key.
+     *
+     * @param list<int|string> $ids
+     *
+     * @return array<int|string, array{revisionId: int|string, published: array<string, bool>|null}>
+     *   entity id => the default revision id, and langcode => whether the
+     *   translation is published. The flags are null for an entity type
+     *   without the key.
+     */
+    public function defaultRevisions(string $entityTypeId, array $ids): array
+    {
+        if ([] === $ids) {
+            return [];
+        }
+        $entityType = $this->entityTypeManager->getDefinition($entityTypeId);
+        $idKey = $this->key($entityTypeId, 'id');
+        $defaults = [];
+        if (!$entityType->hasKey('published')) {
+            foreach (Bridge\Source\Load\QueryResults::ids($this->query($entityTypeId)->condition($idKey, $ids, 'IN')) as $revisionId => $id) {
+                $defaults[$this->id($entityTypeId, $id)] = ['revisionId' => $this->revisionId($entityTypeId, $revisionId), 'published' => null];
+            }
+
+            return $defaults;
+        }
+
+        $revisionKey = $this->key($entityTypeId, 'revision');
+        $publishedKey = $this->key($entityTypeId, 'published');
+        $langcodeKey = $entityType->hasKey('langcode') ? $this->key($entityTypeId, 'langcode') : null;
+        $query = $this->aggregateQuery($entityTypeId)
+            ->condition($idKey, $ids, 'IN')
+            ->groupBy($idKey)
+            ->groupBy($revisionKey)
+            ->groupBy($publishedKey);
+        if (null !== $langcodeKey) {
+            $query->groupBy($langcodeKey);
+        }
+
+        foreach (Bridge\Source\Load\QueryResults::rows($query->execute()) as $row) {
+            $id = $row[$idKey] ?? null;
+            $revisionId = $row[$revisionKey] ?? null;
+            $langcode = null === $langcodeKey ? LanguageInterface::LANGCODE_NOT_SPECIFIED : $row[$langcodeKey] ?? null;
+            if ((is_int($id) || is_string($id)) && (is_int($revisionId) || is_string($revisionId)) && is_string($langcode)) {
+                $id = $this->id($entityTypeId, $id);
+                $defaults[$id] ??= ['revisionId' => $this->revisionId($entityTypeId, $revisionId), 'published' => []];
+                $defaults[$id]['published'][$langcode] = (bool) ($row[$publishedKey] ?? false);
+            }
+        }
+
+        return $defaults;
+    }
+
+    /**
      * Gets the latest revision of each of these entities, in one query.
      *
      * @param list<int|string> $ids
@@ -164,6 +247,163 @@ final class EntityIds
         }
 
         return $latest;
+    }
+
+    /**
+     * Checks whether each translation of these entities is published, in one
+     * query.
+     *
+     * The published flag is the field of the `published` entity key, as stored
+     * in the default revision. Returns null for an entity type without the
+     * key.
+     *
+     * @param list<int|string> $ids
+     *
+     * @return array<int|string, array<string, bool>>|null
+     *   entity id => langcode => whether the translation is published
+     */
+    public function publishedTranslations(string $entityTypeId, array $ids): ?array
+    {
+        $entityType = $this->entityTypeManager->getDefinition($entityTypeId);
+        if (!$entityType->hasKey('published')) {
+            return null;
+        }
+        if ([] === $ids) {
+            return [];
+        }
+        $idKey = $this->key($entityTypeId, 'id');
+        $publishedKey = $this->key($entityTypeId, 'published');
+        $langcodeKey = $entityType->hasKey('langcode') ? $this->key($entityTypeId, 'langcode') : null;
+        $query = $this->aggregateQuery($entityTypeId)
+            ->condition($idKey, $ids, 'IN')
+            ->groupBy($idKey)
+            ->groupBy($publishedKey);
+        if (null !== $langcodeKey) {
+            $query->groupBy($langcodeKey);
+        }
+
+        $published = [];
+        foreach (Bridge\Source\Load\QueryResults::rows($query->execute()) as $row) {
+            $id = $row[$idKey] ?? null;
+            $langcode = null === $langcodeKey ? LanguageInterface::LANGCODE_NOT_SPECIFIED : $row[$langcodeKey] ?? null;
+            if ((is_int($id) || is_string($id)) && is_string($langcode)) {
+                $published[$this->id($entityTypeId, $id)][$langcode] = (bool) ($row[$publishedKey] ?? false);
+            }
+        }
+
+        return $published;
+    }
+
+    /**
+     * Gets the newest revision in which each translation of these entities is
+     * published, in one query.
+     *
+     * A translation that no revision publishes is skipped. Returns an empty
+     * array for an entity type that is not revisionable, or that has no
+     * `published` entity key.
+     *
+     * @param list<int|string> $ids
+     *
+     * @return array<int|string, array<string, int|string>>
+     *   entity id => langcode => revision id
+     */
+    public function lastPublishedRevisionIds(string $entityTypeId, array $ids): array
+    {
+        $entityType = $this->entityTypeManager->getDefinition($entityTypeId);
+        if ([] === $ids || !$entityType->isRevisionable() || !$entityType->hasKey('published')) {
+            return [];
+        }
+        $idKey = $this->key($entityTypeId, 'id');
+        $revisionKey = $this->key($entityTypeId, 'revision');
+        $langcodeKey = $entityType->hasKey('langcode') ? $this->key($entityTypeId, 'langcode') : null;
+        $query = $this->aggregateQuery($entityTypeId)
+            ->allRevisions()
+            ->condition($idKey, $ids, 'IN')
+            ->condition($this->key($entityTypeId, 'published'), 1)
+            ->groupBy($idKey)
+            ->aggregate($revisionKey, 'MAX');
+        if (null !== $langcodeKey) {
+            $query->groupBy($langcodeKey);
+        }
+
+        $last = [];
+        foreach (Bridge\Source\Load\QueryResults::rows($query->execute()) as $row) {
+            $id = $row[$idKey] ?? null;
+            $langcode = null === $langcodeKey ? LanguageInterface::LANGCODE_NOT_SPECIFIED : $row[$langcodeKey] ?? null;
+            $revisionId = $row[$revisionKey . '_max'] ?? null;
+            if ((is_int($id) || is_string($id)) && is_string($langcode) && (is_int($revisionId) || is_string($revisionId))) {
+                $last[$this->id($entityTypeId, $id)][$langcode] = $this->revisionId($entityTypeId, $revisionId);
+            }
+        }
+
+        return $last;
+    }
+
+    /**
+     * Gets the revisions that changed a translation and did not publish the
+     * translation, since the translation was last published, in one query.
+     *
+     * Only the revisions newer than the last published revision of the
+     * translation are read. So the unpublished revisions from before the
+     * translation was last published, such as the first drafts, cost nothing.
+     *
+     * An entity type that does not store which translations a revision changed
+     * gets every such revision in which the translation is not published.
+     * Returns an empty array for an entity type that is not revisionable, or
+     * that has no `published` entity key.
+     *
+     * @param array<int|string, array<string, int|string>> $lastPublished
+     *   entity id => langcode => the newest revision in which the translation
+     *   is published (lastPublishedRevisionIds())
+     *
+     * @return array<int|string, array<string, list<int|string>>>
+     *   entity id => langcode => revision ids
+     */
+    public function unpublishedRevisionIds(string $entityTypeId, array $lastPublished): array
+    {
+        $entityType = $this->entityTypeManager->getDefinition($entityTypeId);
+        if ([] === $lastPublished || !$entityType->isRevisionable() || !$entityType->hasKey('published')) {
+            return [];
+        }
+        $idKey = $this->key($entityTypeId, 'id');
+        $revisionKey = $this->key($entityTypeId, 'revision');
+        $langcodeKey = $entityType->hasKey('langcode') ? $this->key($entityTypeId, 'langcode') : null;
+        $query = $this->aggregateQuery($entityTypeId)
+            ->allRevisions()
+            ->condition($this->key($entityTypeId, 'published'), 0)
+            ->groupBy($idKey)
+            ->groupBy($revisionKey);
+        if (null !== $langcodeKey) {
+            $query->groupBy($langcodeKey);
+        }
+        if ($entityType->isTranslatable() && $entityType->hasKey('revision_translation_affected')) {
+            $query->condition($this->key($entityTypeId, 'revision_translation_affected'), 1);
+        }
+        $since = $query->orConditionGroup();
+        foreach ($lastPublished as $id => $translations) {
+            foreach ($translations as $langcode => $revisionId) {
+                $translation = $query->andConditionGroup()
+                    ->condition($idKey, $id)
+                    ->condition($revisionKey, $revisionId, '>');
+                if (null !== $langcodeKey) {
+                    $translation->condition($langcodeKey, (string) $langcode);
+                }
+                $since->condition($translation);
+            }
+        }
+        $query->condition($since);
+
+        $unpublished = [];
+        foreach (Bridge\Source\Load\QueryResults::rows($query->execute()) as $row) {
+            $id = $row[$idKey] ?? null;
+            $langcode = null === $langcodeKey ? LanguageInterface::LANGCODE_NOT_SPECIFIED : $row[$langcodeKey] ?? null;
+            $revisionId = $row[$revisionKey] ?? null;
+            if ((is_int($id) || is_string($id)) && is_string($langcode) && (is_int($revisionId) || is_string($revisionId))) {
+                $unpublished[$this->id($entityTypeId, $id)][$langcode][] = $this->revisionId($entityTypeId, $revisionId);
+            }
+        }
+
+        return $unpublished;
     }
 
     /**

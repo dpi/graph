@@ -149,7 +149,7 @@ final class SiteUrlsGraphTest extends KernelTestBase {
       self::EXAMPLE . "node/{$id}" => ['base' => self::EXAMPLE, 'bundle' => self::EXAMPLE, 'kind' => Bridge\Node\EntityKind::Locator->value, 'type' => Bridge\Node\UrlNode::NODE_TYPE, 'url' => self::EXAMPLE . "node/{$id}", 'urlType' => Bridge\Url\UrlType::Canonical->value],
     ], \array_filter($this->urlNodes(), static fn (string $url): bool => \str_ends_with($url, "/node/{$id}"), \ARRAY_FILTER_USE_KEY));
     self::assertSame(
-      ['default' => TRUE, 'langcode' => '*', 'latest' => TRUE, 'references' => ['canonical::*:default+latest'], 'relation' => Bridge\Source\Edge\Relation::CANONICAL],
+      ['current' => TRUE, 'langcode' => '*', 'references' => ['canonical::*:current'], 'relation' => Bridge\Source\Edge\Relation::CANONICAL],
       $this->edges()[Bridge\Node\UrlNode::for(self::EXAMPLE . "node/{$id}") . ' > ' . self::nodeId($this->about)] ?? NULL,
     );
 
@@ -289,7 +289,7 @@ final class SiteUrlsGraphTest extends KernelTestBase {
 
     // The redirect uses the source URLs.
     $edges = $this->edges();
-    self::assertSame(['default' => TRUE, 'field' => 'redirect_source', 'langcode' => '*', 'latest' => TRUE, 'references' => ['redirect-source:redirect_source:*:default+latest'], 'relation' => Bridge\Source\Edge\Relation::REDIRECT_SOURCE], $edges[self::nodeId($toAlias) . ' > ' . $old] ?? NULL);
+    self::assertSame(['current' => TRUE, 'field' => 'redirect_source', 'langcode' => '*', 'references' => ['redirect-source:redirect_source:*:current'], 'relation' => Bridge\Source\Edge\Relation::REDIRECT_SOURCE], $edges[self::nodeId($toAlias) . ' > ' . $old] ?? NULL);
     self::assertSame(Bridge\Source\Edge\Relation::REDIRECT, $edges[$old . ' > ' . Bridge\Node\UrlNode::for(self::EXAMPLE . 'about-us')]['relation'] ?? NULL);
 
     // Nothing else: no canonical URL for the redirect (the edit form), and no separate edge from the redirect to the
@@ -351,7 +351,7 @@ final class SiteUrlsGraphTest extends KernelTestBase {
       self::LOCAL . 'node/' . $this->about->id(),
       self::EXAMPLE . 'old-about',
     ], $linked, 'Not the other site, the file or the mail address; one node for the alias, however it is written');
-    self::assertSame(['default' => TRUE, 'field' => 'body', 'langcode' => '*', 'latest' => TRUE, 'references' => ['link:body:*:default+latest'], 'relation' => Bridge\Source\Edge\Relation::LINK], $edges[self::nodeId($page) . ' > ' . Bridge\Node\UrlNode::for(self::LOCAL . 'contact')]);
+    self::assertSame(['current' => TRUE, 'field' => 'body', 'langcode' => '*', 'references' => ['link:body:*:current'], 'relation' => Bridge\Source\Edge\Relation::LINK], $edges[self::nodeId($page) . ' > ' . Bridge\Node\UrlNode::for(self::LOCAL . 'contact')]);
     // The page on the other site is a separate remote node.
     self::assertSame('body', $edges[self::nodeId($page) . ' > ' . $this->remote('https://elsewhere.com/about-us')]['field'] ?? NULL);
 
@@ -524,7 +524,7 @@ final class SiteUrlsGraphTest extends KernelTestBase {
     }
     self::assertNotContains(self::LOCAL . 'a-propos', $urls);
     self::assertSame(
-      ['default' => TRUE, 'langcode' => 'fr', 'latest' => TRUE, 'references' => ['canonical::fr:default+latest'], 'relation' => Bridge\Source\Edge\Relation::CANONICAL],
+      ['current' => TRUE, 'langcode' => 'fr', 'references' => ['canonical::fr:current'], 'relation' => Bridge\Source\Edge\Relation::CANONICAL],
       $this->edges()[Bridge\Node\UrlNode::for(self::LOCAL . "fr/node/{$id}") . ' > ' . self::nodeId($this->about)] ?? NULL,
     );
     self::assertNotNull($this->path(Id\NodeId::of(Bridge\Node\UrlNode::for(self::LOCAL . 'fr/a-propos')), self::nodeId($this->about), FALSE, 'fr'));
@@ -595,16 +595,16 @@ final class SiteUrlsGraphTest extends KernelTestBase {
     $contact = self::nodeId($page) . ' > ' . Bridge\Node\UrlNode::for(self::LOCAL . 'contact');
 
     $this->build(['node']);
-    self::assertSame(['link:body:*:default+latest'], $this->edges()[$contact]['references'] ?? NULL);
+    self::assertSame(['link:body:*:current'], $this->edges()[$contact]['references'] ?? NULL);
 
     $this->setFeature(Bridge\Source\EventListener\RenderedPageListener::ID, TRUE);
     $this->graph = $this->newGraph();
     $this->build(['node']);
 
     $edges = $this->edges();
-    self::assertSame(['link:body:*:default+latest', 'page-link::*:default+latest'], $edges[$contact]['references'] ?? NULL);
-    self::assertSame(['link:body:*:default+latest', 'page-link::*:default+latest'], $edges[self::nodeId($page) . ' > ' . $this->remote('https://elsewhere.com/cat.jpg')]['references'] ?? NULL);
-    self::assertSame(['link:body:*:default+latest'], $edges[self::nodeId($hidden) . ' > ' . Bridge\Node\UrlNode::for(self::LOCAL . 'contact')]['references'] ?? NULL);
+    self::assertSame(['link:body:*:current', 'page-link::*:current'], $edges[$contact]['references'] ?? NULL);
+    self::assertSame(['link:body:*:current', 'page-link::*:current'], $edges[self::nodeId($page) . ' > ' . $this->remote('https://elsewhere.com/cat.jpg')]['references'] ?? NULL);
+    self::assertSame(['link:body:*:future'], $edges[self::nodeId($hidden) . ' > ' . Bridge\Node\UrlNode::for(self::LOCAL . 'contact')]['references'] ?? NULL);
   }
 
   /**
@@ -628,7 +628,7 @@ final class SiteUrlsGraphTest extends KernelTestBase {
     $pageLinks = [];
     foreach ($this->edges() as $edge => $props) {
       $references = $props['references'] ?? [];
-      if (\str_starts_with($edge, $from) && \is_array($references) && \in_array('page-link::*:default+latest', $references, TRUE)) {
+      if (\str_starts_with($edge, $from) && \is_array($references) && \in_array('page-link::*:current', $references, TRUE)) {
         $pageLinks[] = $edge;
       }
     }
@@ -663,7 +663,7 @@ final class SiteUrlsGraphTest extends KernelTestBase {
     $this->build(['node']);
 
     self::assertSame(5, (int) $this->container->get('current_user')->id());
-    self::assertSame(['link:body:*:default+latest', 'view-mode-link::*:default+latest'], $this->edges()[$contact]['references'] ?? NULL);
+    self::assertSame(['link:body:*:future', 'view-mode-link::*:future'], $this->edges()[$contact]['references'] ?? NULL);
     self::assertSame('teaser', $this->edges()[$contact]['viewMode'] ?? NULL, 'Not the default mode, which does not show the body');
   }
 
@@ -690,7 +690,7 @@ final class SiteUrlsGraphTest extends KernelTestBase {
       self::assertSame(Id\NodeId::list([Bridge\Node\UrlNode::for($root), Bridge\Node\FrontNode::ID]), \array_slice($this->path(Id\NodeId::of(Bridge\Node\UrlNode::for($root)), $nodeId) ?? [], 0, 2), $root);
     }
     $edges = $this->edges();
-    self::assertSame(['default' => TRUE, 'langcode' => 'fr', 'latest' => TRUE, 'references' => ['front-page::fr:default+latest'], 'relation' => Bridge\Source\Edge\Relation::FRONT_PAGE], $edges[Bridge\Node\UrlNode::for(self::LOCAL . 'fr') . ' > ' . Bridge\Node\FrontNode::ID] ?? NULL);
+    self::assertSame(['current' => TRUE, 'langcode' => 'fr', 'references' => ['front-page::fr:current'], 'relation' => Bridge\Source\Edge\Relation::FRONT_PAGE], $edges[Bridge\Node\UrlNode::for(self::LOCAL . 'fr') . ' > ' . Bridge\Node\FrontNode::ID] ?? NULL);
     self::assertSame(Bridge\Source\Edge\Relation::FRONT_PAGE_PATH, $edges[Bridge\Node\FrontNode::ID . ' > ' . Bridge\Node\UrlNode::for(self::EXAMPLE . 'node/' . $this->about->id())]['relation'] ?? NULL);
   }
 

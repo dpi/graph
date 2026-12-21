@@ -2,8 +2,8 @@ status-report: true
 items-per-page: 50
 graph: auditfiles
 revisions:
-  - default
-  - latest
+  - current
+  - future
 reports:
   orphaned-files: null
   files-not-on-disk: null

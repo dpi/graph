@@ -464,26 +464,25 @@ final class ReportsTest extends KernelTestBase {
       static fn(Reports\UrlEntry $entry): string => $entry->url . ' ' . \implode('+', $entry->revisions?->values() ?? []),
       $report->entries($of, new Reports\UrlFilter(revision: $revision))->entries,
     );
-    self::assertSame([self::PAGE . ' default', self::VIDEO . ' latest'], $urls(Reports\ReachabilityReport::Links, NULL));
-    self::assertSame([self::VIDEO . ' default'], $urls(Reports\ReachabilityReport::Media, NULL));
-    self::assertSame([self::PAGE . ' default'], $urls(Reports\ReachabilityReport::Links, 'default'));
-    self::assertSame([self::VIDEO . ' latest'], $urls(Reports\ReachabilityReport::Links, 'latest'));
-    self::assertSame([], $urls(Reports\ReachabilityReport::Media, 'latest'));
-    self::assertSame(['default', 'latest'], $report->revisions(Reports\ReachabilityReport::Links)->values());
-    self::assertSame(['default'], $report->revisions(Reports\ReachabilityReport::Media)->values());
+    self::assertSame([self::PAGE . ' current', self::VIDEO . ' future'], $urls(Reports\ReachabilityReport::Links, NULL));
+    self::assertSame([self::VIDEO . ' current'], $urls(Reports\ReachabilityReport::Media, NULL));
+    self::assertSame([self::PAGE . ' current'], $urls(Reports\ReachabilityReport::Links, 'current'));
+    self::assertSame([self::VIDEO . ' future'], $urls(Reports\ReachabilityReport::Links, 'future'));
+    self::assertSame([], $urls(Reports\ReachabilityReport::Media, 'future'));
+    self::assertSame(['current', 'future'], $report->revisions(Reports\ReachabilityReport::Links)->values());
+    self::assertSame(['current'], $report->revisions(Reports\ReachabilityReport::Media)->values());
 
     // Without origins, the report shows the states saved on the URL.
     $database->delete(TrackedUrls::ORIGIN_TABLE)->condition('url_hash', $hash)->execute();
-    self::assertSame([self::VIDEO . ' default+latest'], $urls(Reports\ReachabilityReport::Media, 'latest'));
-    self::assertSame(['default', 'latest'], $report->revisions(Reports\ReachabilityReport::Media)->values());
+    self::assertSame([self::VIDEO . ' current+future'], $urls(Reports\ReachabilityReport::Media, 'future'));
+    self::assertSame(['current', 'future'], $report->revisions(Reports\ReachabilityReport::Media)->values());
   }
 
   /**
    * Tests the Revisions column and filter of a report.
    *
    * The column and the filter are skipped when the URLs can have only one state, and Current counts as a state. The
-   * column is also skipped when the filter selects a state. Two or three states show as a stack of badges. Latest is
-   * labelled Future.
+   * column is also skipped when the filter selects a state. Two or three states show as a stack of badges.
    */
   public function testRevisions(): void {
     $other = 'https://elsewhere.example/';
@@ -503,13 +502,13 @@ final class ReportsTest extends KernelTestBase {
       $database->update($table)->fields(['revisions' => 7])->condition('url_hash', TrackedUrl::hash(self::PAGE))->execute();
       $database->update($table)->fields(['revisions' => 4])->condition('url_hash', TrackedUrl::hash($other))->execute();
     }
-    $this->config('reachability.settings')->set('revisions', ['past', 'default', 'latest'])->save();
+    $this->config('reachability.settings')->set('revisions', ['past', 'current', 'future'])->save();
     $content = (string) $this->request('/admin/reports/reachability/links')->getContent();
     self::assertStringContainsString('>Revisions<', $content);
     self::assertSame(1, \substr_count($content, 'reachability-revisions-cell--stack'));
     self::assertStringContainsString('data-initial="F"', $content);
     self::assertStringContainsString('title="Past, Current, Future"', $content);
-    foreach (['past' => 'Past', 'default' => 'Current', 'latest' => 'Future'] as $value => $label) {
+    foreach (['past' => 'Past', 'current' => 'Current', 'future' => 'Future'] as $value => $label) {
       self::assertStringContainsString('<option value="' . $value . '">' . $label . '</option>', $content);
     }
 
@@ -524,7 +523,7 @@ final class ReportsTest extends KernelTestBase {
     self::assertStringContainsString($other, $future);
 
     // Only current is recorded, which is one state, so there is no column and no filter.
-    $this->config('reachability.settings')->set('revisions', ['default'])->save();
+    $this->config('reachability.settings')->set('revisions', ['current'])->save();
     $content = (string) $this->request('/admin/reports/reachability/links')->getContent();
     self::assertStringNotContainsString('>Revisions<', $content);
     self::assertStringNotContainsString('name="revision"', $content);

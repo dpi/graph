@@ -60,15 +60,16 @@ final class GraphTabBuilder {
   /**
    * Builds the Graph tab of a node in a revision state.
    *
-   * A state that does not apply to the node, such as Past without past revisions, shows Current.
+   * A state that does not apply to the node, such as Past without past revisions, shows another state
+   * (GraphRevisions::shown()).
    */
-  public function tab(Node\NodeInterface $subject, Preset $preset, Bridge\Revision\RevisionState $revision = Bridge\Revision\RevisionState::Default): UiPinto\GraphTab {
+  public function tab(Node\NodeInterface $subject, Preset $preset, Bridge\Revision\RevisionState $revision = Bridge\Revision\RevisionState::Current): UiPinto\GraphTab {
     $stored = $this->graph->loadNode($subject->id());
     $recorded = $this->revisions->defaultGraphStates();
     // The counts that decide which states apply are also the counts of the tab.
     $stateCounts = StateCounts::of($this->counter, $subject, $preset);
     $applicable = $this->applicable->for($subject, $stored?->props, $recorded, $stateCounts);
-    $state = $applicable->has($revision) ? $revision : Bridge\Revision\RevisionState::Default;
+    $state = GraphRevisions::shown($revision, $applicable);
     $perspective = Bridge\Revision\Perspective::of($state);
 
     $usedBy = $this->searchUsedBy($subject, $preset, $perspective);

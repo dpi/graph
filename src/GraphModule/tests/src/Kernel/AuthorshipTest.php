@@ -98,8 +98,8 @@ final class AuthorshipTest extends KernelTestBase {
     $this->build(['node', 'user']);
 
     self::assertSame([
-      self::nodeId($this->ann)->value => ['owner:uid:en:default+latest'],
-      self::nodeId($this->bea)->value => ['owner:uid:fr:default+latest'],
+      self::nodeId($this->ann)->value => ['owner:uid:en:current'],
+      self::nodeId($this->bea)->value => ['owner:uid:fr:current'],
     ], $this->references($article));
     self::assertSame(Bridge\Source\Edge\Relation::OWNER, $this->edge($article, $this->ann)['relation'] ?? NULL, 'No `uid` reference');
     self::assertSame('uid', $this->edge($article, $this->ann)['field'] ?? NULL, 'The owner field');
@@ -130,7 +130,7 @@ final class AuthorshipTest extends KernelTestBase {
 
     $this->build(['node', 'user']);
 
-    self::assertSame([self::nodeId($this->ann)->value => ['owner:uid:*:past+default+latest']], $this->references($article));
+    self::assertSame([self::nodeId($this->ann)->value => ['owner:uid:*:past+current']], $this->references($article));
   }
 
   /**
@@ -155,8 +155,8 @@ final class AuthorshipTest extends KernelTestBase {
     $this->build(['node', 'user']);
 
     // The past revisions are recorded too, with each language as it was in each past revision.
-    $both = 'default+latest';
-    $all = 'past+default+latest';
+    $both = 'current';
+    $all = 'past+current';
     self::assertSame([
       self::nodeId($this->ann)->value => ["created-by::en:$all", 'created-by::fr:past', "last-modified-by::en:$all", 'last-modified-by::fr:past', "revised-by::en:$all", 'revised-by::fr:past'],
       self::nodeId($this->bea)->value => ['last-modified-by::en:past', "last-modified-by::fr:$all", "revised-by::*:$all"],
@@ -169,10 +169,10 @@ final class AuthorshipTest extends KernelTestBase {
   }
 
   /**
-   * Tests that the history of a forward revision is in preview only.
+   * Tests that the history of a future revision is future only.
    *
-   * The user who last modified the entity is separate for live and for preview. A user who only made the forward
-   * revision revised the entity in preview only.
+   * The user who last modified the entity is separate for the current and the future revision. A user who only made
+   * the future revision revised the entity in the future only. The future revision keeps the earlier users.
    */
   public function testForwardRevision(): void {
     $this->setEnabled(Bridge\Source\EventListener\AuthorshipListener::ID, TRUE);
@@ -184,9 +184,9 @@ final class AuthorshipTest extends KernelTestBase {
     $this->build(['node', 'user']);
 
     self::assertSame([
-      self::nodeId($this->ann)->value => ['created-by::*:past+default+latest', 'last-modified-by::*:past', 'revised-by::*:past+default+latest'],
-      self::nodeId($this->bea)->value => ['last-modified-by::*:default', 'revised-by::*:default+latest'],
-      self::nodeId($this->cy)->value => ['last-modified-by::*:latest', 'revised-by::*:latest'],
+      self::nodeId($this->ann)->value => ['created-by::*:past+current+future', 'last-modified-by::*:past', 'revised-by::*:past+current+future'],
+      self::nodeId($this->bea)->value => ['last-modified-by::*:current', 'revised-by::*:current+future'],
+      self::nodeId($this->cy)->value => ['last-modified-by::*:future', 'revised-by::*:future'],
     ], $this->references($article));
     self::assertNull($this->path(self::nodeId($article), self::nodeId($this->cy)), 'Not live');
     self::assertNotNull($this->path(self::nodeId($article), self::nodeId($this->cy), TRUE));
@@ -262,7 +262,7 @@ final class AuthorshipTest extends KernelTestBase {
   }
 
   /**
-   * Adds a new revision of one translation, by a user, as the default revision or a forward revision.
+   * Adds a new revision of one translation, by a user, as the default revision or a newer draft.
    */
   private function revise(NodeInterface $article, string $langcode, UserInterface $user, bool $default = TRUE): void {
     $revision = $this->container->get('entity_type.manager')->getStorage('node')->createRevision($this->latest($article)->getTranslation($langcode), $default);

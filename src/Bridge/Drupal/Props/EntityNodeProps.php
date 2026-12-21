@@ -26,22 +26,48 @@ final class EntityNodeProps implements Props\NodePropsInterface
     use EntityPropsTrait;
 
     /**
-     * Whether the entity has a revision newer than the default revision.
+     * Checks whether the entity has a past revision (RevisionState::Past).
      *
-     * Null for an entity that is not revisionable.
+     * Null when the graph does not record past revisions, and for an entity
+     * without revision states.
      */
-    public ?bool $hasForward {
-        get => $this->bool('hasForward');
+    public ?bool $hasPast {
+        get => $this->bool(self::stateProp(Bridge\Revision\RevisionState::Past));
     }
 
     /**
-     * Checks whether the entity has a past revision (RevisionState::Past).
+     * Checks whether the entity has a current revision
+     * (RevisionState::Current).
      *
-     * Null when the entity is not revisionable, or when the graph does not
-     * record past revisions.
+     * False for an entity that the site does not show in any language, such as
+     * an entity that was never published. Null for an entity without revision
+     * states.
      */
-    public ?bool $hasPast {
-        get => $this->bool('hasPast');
+    public ?bool $hasCurrent {
+        get => $this->bool(self::stateProp(Bridge\Revision\RevisionState::Current));
+    }
+
+    /**
+     * Checks whether the entity has a future revision (RevisionState::Future).
+     *
+     * Null when the graph does not record future revisions, and for an entity
+     * without revision states.
+     */
+    public ?bool $hasFuture {
+        get => $this->bool(self::stateProp(Bridge\Revision\RevisionState::Future));
+    }
+
+    /**
+     * Gets the name of the node prop that says whether an entity has a
+     * revision in a state, such as `hasPast`.
+     */
+    public static function stateProp(Bridge\Revision\RevisionState $state): string
+    {
+        return match ($state) {
+            Bridge\Revision\RevisionState::Past => 'hasPast',
+            Bridge\Revision\RevisionState::Current => 'hasCurrent',
+            Bridge\Revision\RevisionState::Future => 'hasFuture',
+        };
     }
 
     /**

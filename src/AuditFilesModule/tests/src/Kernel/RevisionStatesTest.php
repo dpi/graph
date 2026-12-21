@@ -57,10 +57,10 @@ final class RevisionStatesTest extends MediaReportTestBase {
    * The settings of the counted states, by a name of the states.
    */
   private const STATES = [
-    'current' => ['default'],
-    'current and future' => ['default', 'latest'],
-    'past and current' => ['past', 'default'],
-    'every state' => ['past', 'default', 'latest'],
+    'current' => ['current'],
+    'current and future' => ['current', 'future'],
+    'past and current' => ['past', 'current'],
+    'every state' => ['past', 'current', 'future'],
   ];
 
   protected function setUp(): void {
@@ -80,37 +80,37 @@ final class RevisionStatesTest extends MediaReportTestBase {
    * The current state is always counted, and a state that is not a revision state is skipped.
    */
   public function testSettings(): void {
-    self::assertSame(['default', 'latest'], $this->auditedRevisions()->states()->values());
+    self::assertSame(['current', 'future'], $this->auditedRevisions()->states()->values());
     self::assertFalse($this->auditedRevisions()->all());
 
     $this->config('auditfiles.settings')->set('revisions', ['past', 'nonsense'])->save();
-    self::assertSame(['past', 'default'], $this->auditedRevisions()->states()->values());
+    self::assertSame(['past', 'current'], $this->auditedRevisions()->states()->values());
 
     $this->config('auditfiles.settings')->set('revisions', [])->save();
-    self::assertSame(['default'], $this->auditedRevisions()->states()->values());
-    self::assertEquals([Bridge\Revision\Perspective::of(Bridge\Revision\RevisionState::Default)], $this->auditedRevisions()->perspectives());
+    self::assertSame(['current'], $this->auditedRevisions()->states()->values());
+    self::assertEquals([Bridge\Revision\Perspective::of(Bridge\Revision\RevisionState::Current)], $this->auditedRevisions()->perspectives());
 
     $this->config('auditfiles.settings')->set('revisions', self::STATES['every state'])->save();
     self::assertTrue($this->auditedRevisions()->all());
     self::assertSame([NULL], $this->auditedRevisions()->perspectives(), 'One search of every edge');
 
     $this->config('auditfiles.settings')->clear('revisions')->save();
-    self::assertSame(['default', 'latest'], $this->auditedRevisions()->states()->values(), 'Missing: current and future');
+    self::assertSame(['current', 'future'], $this->auditedRevisions()->states()->values(), 'Missing: current and future');
   }
 
   /**
    * Tests that a reference of the edge `references` counts in the states that the entry names.
    *
-   * An entry in the default revision is current, also when the entry is in the latest revision. An entry only in
-   * the latest revision is future.
+   * An entry counts when one of the states that the entry names is counted. Every entry counts when every state is
+   * counted.
    */
   public function testCountsReference(): void {
     $counted = fn (string $revisions): bool => $this->auditedRevisions()->countsReference('reference:field_media_file:en:' . $revisions);
     $expected = [
-      'current' => ['default' => TRUE, 'default+latest' => TRUE, 'latest' => FALSE, 'past' => FALSE, 'past+latest' => FALSE, 'none' => FALSE],
-      'current and future' => ['default' => TRUE, 'default+latest' => TRUE, 'latest' => TRUE, 'past' => FALSE, 'past+latest' => TRUE, 'none' => FALSE],
-      'past and current' => ['default' => TRUE, 'default+latest' => TRUE, 'latest' => FALSE, 'past' => TRUE, 'past+latest' => TRUE, 'none' => FALSE],
-      'every state' => ['default' => TRUE, 'default+latest' => TRUE, 'latest' => TRUE, 'past' => TRUE, 'past+latest' => TRUE, 'none' => TRUE],
+      'current' => ['current' => TRUE, 'current+future' => TRUE, 'future' => FALSE, 'past' => FALSE, 'past+future' => FALSE, 'none' => FALSE],
+      'current and future' => ['current' => TRUE, 'current+future' => TRUE, 'future' => TRUE, 'past' => FALSE, 'past+future' => TRUE, 'none' => FALSE],
+      'past and current' => ['current' => TRUE, 'current+future' => TRUE, 'future' => FALSE, 'past' => TRUE, 'past+future' => TRUE, 'none' => FALSE],
+      'every state' => ['current' => TRUE, 'current+future' => TRUE, 'future' => TRUE, 'past' => TRUE, 'past+future' => TRUE, 'none' => TRUE],
     ];
     foreach (self::STATES as $name => $states) {
       $this->config('auditfiles.settings')->set('revisions', $states)->save();

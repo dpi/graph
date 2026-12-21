@@ -93,8 +93,8 @@ config:
         entities:
           revisions:
             - past
-            - default
-            - latest
+            - current
+            - future
     s3fs.settings:
       simpleConfigUpdate:
         bucket: graph-s3fs

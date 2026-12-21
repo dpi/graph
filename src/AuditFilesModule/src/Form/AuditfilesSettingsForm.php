@@ -7,7 +7,6 @@ namespace Drupal\auditfiles\Form;
 use Dpi\Graph\Bridge\Drupal as Bridge;
 use Drupal\auditfiles\AuditReport;
 use Drupal\auditfiles\Settings\AuditfilesSettings;
-use Drupal\auditfiles\Settings\RevisionLabels;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\TypedConfigManagerInterface;
 use Drupal\Core\Form\ConfigFormBase;
@@ -15,6 +14,7 @@ use Drupal\Core\Form\ConfigTarget;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
 use Drupal\graph\Entity\Graph;
+use Drupal\graph\Settings\GraphRevisions;
 
 /**
  * @internal
@@ -75,16 +75,16 @@ final class AuditfilesSettingsForm extends ConfigFormBase {
         'revisions',
         fromConfig: fn(mixed $values): array => $this->settings->revisions->values(),
         toConfig: static fn(array $checked): array => (\array_filter($checked) |> Bridge\Revision\RevisionStates::fromValues(...))
-          ->with(Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Default))
+          ->with(Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current))
           ->values(),
       ),
     ];
     foreach (Bridge\Revision\RevisionState::cases() as $state) {
-      $form['revisions']['#options'][$state->value] = RevisionLabels::label($state);
+      $form['revisions']['#options'][$state->value] = GraphRevisions::label($state);
       $form['revisions'][$state->value] = [
-        '#description' => RevisionLabels::description($state),
-        // The default revision is always counted.
-        '#disabled' => $state === Bridge\Revision\RevisionState::Default,
+        '#description' => GraphRevisions::description($state),
+        // Current is always counted.
+        '#disabled' => $state === Bridge\Revision\RevisionState::Current,
       ];
     }
 

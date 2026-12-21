@@ -47,13 +47,13 @@ final class GraphEntitiesForm extends FormBase {
         'label' => GraphRevisions::label($state),
         'description' => GraphRevisions::description($state),
         'checked' => static fn (Graph $graph): bool => $graph->entitySettings()->records($state),
-        'locked' => $state === Bridge\Revision\RevisionState::Default,
+        'locked' => $state === Bridge\Revision\RevisionState::Current,
       ];
     }
     $form['revisions'] = $this->matrix($graphs, $this->t('Revisions'), $this->t('Revision'), $rows);
     $form['revisions_help'] = [
       '#type' => 'item',
-      '#description' => $this->t('The revisions of each entity the graph records. The default revision is always recorded. A revision of an embedded entity, such as a paragraph, is in the states of the host revisions that use the embedded revision. Recording past revisions reads every revision of every entity, which makes seeding slower on a site with long histories. Seed the graph again after saving.'),
+      '#description' => $this->t('The revisions of each entity the graph records. Current is always recorded. An entity that is not published has no current revision. A revision of an embedded entity, such as a paragraph, gets the states of the host revisions that use the embedded revision. Recording past revisions reads every revision of every entity, which makes seeding slower on a site with long histories. Seed the graph again after saving.'),
     ];
 
     $form['actions'] = ['#type' => 'actions'];

@@ -578,7 +578,7 @@ final class SiteGraphTest extends KernelTestBase {
     self::assertSame($ids, $everything['files'], 'Nothing from elsewhere');
     foreach ($linked as $uri) {
       $edge = $everything['edges'][self::nodeId($page) . ' > ' . $id($uri)] ?? NULL;
-      self::assertSame(['default' => TRUE, 'field' => 'body', 'langcode' => '*', 'latest' => TRUE, 'references' => ['link:body:*:default+latest'], 'relation' => 'link'], $edge, $uri);
+      self::assertSame(['current' => TRUE, 'field' => 'body', 'langcode' => '*', 'references' => ['link:body:*:current'], 'relation' => 'link'], $edge, $uri);
       $props = $everything['nodes'][$id($uri)];
       self::assertSame($uri, $props['uri'], $uri);
       self::assertSame(LocalFileNode::FILE_SYSTEM, $props['fileSystem'], $uri);
@@ -667,8 +667,8 @@ final class SiteGraphTest extends KernelTestBase {
     ))?->edges[0]->props->toArray() ?? [];
     self::assertSame(Relation::FILE, $edge['relation'] ?? NULL);
     self::assertSame(EntityGraphSource::FILE_URI_FIELD, $edge['field'] ?? NULL);
-    self::assertTrue($edge['default'] ?? NULL);
-    self::assertTrue($edge['latest'] ?? NULL);
+    self::assertTrue($edge['current'] ?? NULL);
+    self::assertArrayNotHasKey('future', $edge);
   }
 
   /**

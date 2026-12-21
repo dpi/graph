@@ -35,6 +35,6 @@ listeners:
 entities:
   revisions:
     - past
-    - default
-    - latest
+    - current
+    - future
 updates: live

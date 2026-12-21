@@ -29,16 +29,15 @@ final readonly class ConfigEmbed
      * @param string $langcode
      *   a language, or EdgeSet::LANGCODE_ALL for a field that is not
      *   translatable
+     * @param Bridge\Revision\RevisionStates $in
+     *   the revision states of the revisions that contain the embed
      */
     public function __construct(
         public Id\NodeId $from,
         public Bridge\Html\EmbeddedEntity $embed,
         public string $field,
         public string $langcode,
-        public bool $default,
-        public bool $latest,
-        public bool $past = false,
-        public ?bool $forward = null,
+        public Bridge\Revision\RevisionStates $in,
     ) {
     }
 
@@ -53,10 +52,7 @@ final readonly class ConfigEmbed
             relation: Bridge\Source\Edge\Relation::EMBED,
             field: $this->field,
             langcode: $this->langcode,
-            default: $this->default,
-            latest: $this->latest,
-            past: $this->past,
-            forward: $this->forward,
+            in: $this->in,
         );
     }
 }

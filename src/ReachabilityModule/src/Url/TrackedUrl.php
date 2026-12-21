@@ -20,7 +20,7 @@ use Uri\WhatWg\Url;
  *   media item is of the URL. A URL can be both.
  * - `originUses`: the use of each origin. An origin not listed is a link origin.
  * - `revisions`: the revision states the site uses the URL in (past, current,
- *   latest), as bits (RevisionStates::bits()), and `originRevisions` those of
+ *   future), as bits (RevisionStates::bits()), and `originRevisions` those of
  *   each origin.
  *
  * @internal

@@ -43,20 +43,20 @@ final readonly class GraphRevisions {
   /**
    * Gets the revision state for a value of the query parameter.
    *
-   * Gets the default revision when the value is not a state that the default graph records.
+   * Gets Current when the value is not a state that the default graph records.
    */
   public function fromQuery(mixed $value): Bridge\Revision\RevisionState {
     $state = \is_string($value) ? Bridge\Revision\RevisionState::tryFrom($value) : NULL;
 
-    return $state !== NULL && $this->defaultGraphStates()->has($state) ? $state : Bridge\Revision\RevisionState::Default;
+    return $state !== NULL && $this->defaultGraphStates()->has($state) ? $state : Bridge\Revision\RevisionState::Current;
   }
 
   /**
    * Gets the revision states that apply to a node, from the props of the node.
    *
-   * Current always applies. Past applies when the entity has past revisions (`hasPast`). Latest applies when the
-   * entity has a draft newer than the default revision (`hasForward`). Without such a draft, Latest would show the same
-   * as Current. A node that is not a revisionable entity has Current only.
+   * Each state applies when the entity has a revision in the state (`hasPast`, `hasCurrent`, `hasFuture`). For
+   * example, only Future applies to an entity that was never published. Current applies to a node without revision
+   * states, such as a file or a URL.
    *
    * The Graph tab adds more states, from the usage of the node. For example, Past applies to an image that only an
    * older revision of a page used.
@@ -65,10 +65,23 @@ final readonly class GraphRevisions {
     $entity = $props === NULL ? NULL : Bridge\Props\EntityNodeProps::of($props);
 
     return Bridge\Revision\RevisionStates::of(
-      Bridge\Revision\RevisionState::Default,
       ...$entity?->hasPast === TRUE ? [Bridge\Revision\RevisionState::Past] : [],
-      ...$entity?->hasForward === TRUE ? [Bridge\Revision\RevisionState::Latest] : [],
+      ...$entity?->hasCurrent === FALSE ? [] : [Bridge\Revision\RevisionState::Current],
+      ...$entity?->hasFuture === TRUE ? [Bridge\Revision\RevisionState::Future] : [],
     );
+  }
+
+  /**
+   * Gets the revision state that a Graph tab shows, when $chosen is the state asked for.
+   *
+   * $applicable are the states that apply to the node. A chosen state that does not apply is replaced by the first
+   * state that applies, in the order Current, Future, Past. For example, the tab of an entity that was never
+   * published shows Future. Current is shown when no state applies.
+   */
+  public static function shown(Bridge\Revision\RevisionState $chosen, Bridge\Revision\RevisionStates $applicable): Bridge\Revision\RevisionState {
+    $order = [$chosen, Bridge\Revision\RevisionState::Current, Bridge\Revision\RevisionState::Future, Bridge\Revision\RevisionState::Past];
+
+    return \array_find($order, $applicable->has(...)) ?? Bridge\Revision\RevisionState::Current;
   }
 
   /**
@@ -77,8 +90,8 @@ final readonly class GraphRevisions {
   public static function label(Bridge\Revision\RevisionState $state): TranslatableMarkup {
     return match ($state) {
       Bridge\Revision\RevisionState::Past => new TranslatableMarkup('Past'),
-      Bridge\Revision\RevisionState::Default => new TranslatableMarkup('Current'),
-      Bridge\Revision\RevisionState::Latest => new TranslatableMarkup('Latest'),
+      Bridge\Revision\RevisionState::Current => new TranslatableMarkup('Current'),
+      Bridge\Revision\RevisionState::Future => new TranslatableMarkup('Future'),
     };
   }
 
@@ -87,9 +100,9 @@ final readonly class GraphRevisions {
    */
   public static function description(Bridge\Revision\RevisionState $state): TranslatableMarkup {
     return match ($state) {
-      Bridge\Revision\RevisionState::Past => new TranslatableMarkup('Older revisions, and drafts replaced by newer drafts.'),
-      Bridge\Revision\RevisionState::Default => new TranslatableMarkup('The default revision: what the site shows.'),
-      Bridge\Revision\RevisionState::Latest => new TranslatableMarkup('The newest revision, such as a draft not yet published. The same as Current when there is no newer draft.'),
+      Bridge\Revision\RevisionState::Past => new TranslatableMarkup('Older revisions, drafts replaced by newer drafts, and content that was unpublished.'),
+      Bridge\Revision\RevisionState::Current => new TranslatableMarkup('The published revision: what the site shows.'),
+      Bridge\Revision\RevisionState::Future => new TranslatableMarkup('A revision that the site does not show yet, such as a draft, or content that was never published.'),
     };
   }
 
@@ -99,8 +112,8 @@ final readonly class GraphRevisions {
   public static function unavailable(Bridge\Revision\RevisionState $state): TranslatableMarkup {
     return match ($state) {
       Bridge\Revision\RevisionState::Past => new TranslatableMarkup('There are no past revisions, and no past revision uses this.'),
-      Bridge\Revision\RevisionState::Default => new TranslatableMarkup('There is no current revision.'),
-      Bridge\Revision\RevisionState::Latest => new TranslatableMarkup('No draft newer than the current revision changes this.'),
+      Bridge\Revision\RevisionState::Current => new TranslatableMarkup('This is not published, and no current revision uses this.'),
+      Bridge\Revision\RevisionState::Future => new TranslatableMarkup('There are no future revisions, and no future revision uses this.'),
     };
   }
 

@@ -1,5 +1,5 @@
 /*
- * Styles the revision control of the Graph tab: Past, Current and Latest in a row of joined buttons. The button of the
+ * Styles the revision control of the Graph tab: Past, Current and Future in a row of joined buttons. The button of the
  * state on show looks pressed.
  *
  * The colours come from the admin theme. The --admin-color-* tokens of core's admin theme are tried first, then the

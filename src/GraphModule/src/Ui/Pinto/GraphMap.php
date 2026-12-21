@@ -142,7 +142,7 @@ final class GraphMap {
    * @param \Dpi\Graph\Bridge\Drupal\Revision\RevisionState $revision
    *   The revision state whose edges the map follows.
    */
-  public static function create(Id\NodeId $subject, string $label, int $hops, bool $expandEnabled, int $expand, GraphMapLayout $layout, GraphButtonStyle $buttonStyle, bool $softNavigation, Bridge\Revision\RevisionState $revision = Bridge\Revision\RevisionState::Default): self {
+  public static function create(Id\NodeId $subject, string $label, int $hops, bool $expandEnabled, int $expand, GraphMapLayout $layout, GraphButtonStyle $buttonStyle, bool $softNavigation, Bridge\Revision\RevisionState $revision = Bridge\Revision\RevisionState::Current): self {
     return new self(
       endpoint: Url::fromRoute('graph.neighborhood', ['id' => self::ID])->toString(),
       subject: $subject->value,

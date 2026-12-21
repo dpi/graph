@@ -24,38 +24,40 @@ final class ReferenceEdgePropsTest extends TestCase
      */
     public function testEdge(): void
     {
-        $props = Bridge\Source\Edge\References::edge(Bridge\Source\Edge\Relation::REFERENCE, 'field_tags', Bridge\Source\Edge\EdgeSet::LANGCODE_ALL, latest: false);
+        $props = Bridge\Source\Edge\References::edge(Bridge\Source\Edge\Relation::REFERENCE, 'field_tags', Bridge\Source\Edge\EdgeSet::LANGCODE_ALL);
 
         self::assertSame([Bridge\Source\Edge\Relation::REFERENCE], $props->relations);
         self::assertSame(['field_tags'], $props->fields);
         self::assertTrue($props->everyLanguage);
-        self::assertTrue($props->default);
-        self::assertFalse($props->latest);
-        self::assertSame(['reference:field_tags:*:default'], $props->references);
+        self::assertTrue($props->current);
+        self::assertFalse($props->future);
+        self::assertSame(['reference:field_tags:*:current'], $props->references);
 
         $read = Bridge\Source\Edge\ReferenceEdgeProps::of(Props\EdgeProps::of(['field' => 'field_a,,field_b', 'langcode' => 'en']));
         self::assertSame([], $read->relations);
         self::assertSame(['field_a', 'field_b'], $read->fields);
         self::assertFalse($read->everyLanguage);
-        self::assertFalse($read->default, 'No revision is no default revision');
+        self::assertFalse($read->current, 'No revision is no current revision');
         self::assertSame([], $read->references);
     }
 
     /**
-     * The `past` prop is written only when a past revision contains the reference, and is kept when edges are merged.
+     * The `past` and `future` props are written only when a revision in the state contains the reference, and are kept when edges are merged.
      */
     public function testPast(): void
     {
-        $props = Bridge\Source\Edge\References::edge(Bridge\Source\Edge\Relation::REFERENCE, 'field_tags', 'en', default: false, latest: false, past: true);
+        $props = Bridge\Source\Edge\References::edge(Bridge\Source\Edge\Relation::REFERENCE, 'field_tags', 'en', Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Past));
         self::assertTrue($props->past);
         self::assertTrue($props->toArray()['past'] ?? null);
         self::assertSame(['reference:field_tags:en:past'], $props->references);
         self::assertArrayNotHasKey('past', Bridge\Source\Edge\References::edge(Bridge\Source\Edge\Relation::REFERENCE, 'field_tags', 'en')->toArray());
-        self::assertSame('reference:field_tags:en:none', Bridge\Source\Edge\References::of(Bridge\Source\Edge\Relation::REFERENCE, 'field_tags', 'en', false, false));
+        self::assertArrayNotHasKey('future', $props->toArray());
+        self::assertTrue(Bridge\Source\Edge\References::edge(Bridge\Source\Edge\Relation::REFERENCE, 'field_tags', 'en', Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Future))->future);
+        self::assertSame('reference:field_tags:en:none', Bridge\Source\Edge\References::of(Bridge\Source\Edge\Relation::REFERENCE, 'field_tags', 'en', Bridge\Revision\RevisionStates::none()));
 
         self::assertSame(
-            ['reference:field_tags:en:past+default', 'reference:field_tags:fr:latest'],
-            Bridge\Source\Edge\References::merge(['reference:field_tags:en:past', 'reference:field_tags:fr:latest'], ['reference:field_tags:en:default']),
+            ['reference:field_tags:en:past+current', 'reference:field_tags:fr:future'],
+            Bridge\Source\Edge\References::merge(['reference:field_tags:en:past', 'reference:field_tags:fr:future'], ['reference:field_tags:en:current']),
         );
     }
 
@@ -69,7 +71,7 @@ final class ReferenceEdgePropsTest extends TestCase
         self::assertSame([Bridge\Source\Edge\Relation::CANONICAL], $props->relations);
         self::assertSame([], $props->fields);
         self::assertArrayNotHasKey('field', $props->toArray());
-        self::assertSame(['canonical::en:default+latest'], $props->references);
+        self::assertSame(['canonical::en:current'], $props->references);
     }
 
     /**
@@ -77,14 +79,14 @@ final class ReferenceEdgePropsTest extends TestCase
      */
     public function testMerge(): void
     {
-        $merged = Bridge\Source\Edge\References::edge(Bridge\Source\Edge\Relation::REFERENCE, 'field_a', 'en')->merge(Bridge\Source\Edge\References::edge(Bridge\Source\Edge\Relation::OWNER, 'uid', 'fr', default: false));
+        $merged = Bridge\Source\Edge\References::edge(Bridge\Source\Edge\Relation::REFERENCE, 'field_a', 'en')->merge(Bridge\Source\Edge\References::edge(Bridge\Source\Edge\Relation::OWNER, 'uid', 'fr', Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Future)));
 
         self::assertSame([Bridge\Source\Edge\Relation::REFERENCE, Bridge\Source\Edge\Relation::OWNER], $merged->relations);
         self::assertSame(['field_a', 'uid'], $merged->fields);
         self::assertSame(Bridge\Source\Edge\EdgeSet::LANGCODE_ALL, $merged->langcode);
-        self::assertTrue($merged->default);
-        self::assertTrue($merged->latest);
-        self::assertSame(['owner:uid:fr:latest', 'reference:field_a:en:default+latest'], $merged->references);
+        self::assertTrue($merged->current);
+        self::assertTrue($merged->future);
+        self::assertSame(['owner:uid:fr:future', 'reference:field_a:en:current'], $merged->references);
     }
 
     /**

@@ -13,9 +13,9 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Routing\RouteProviderInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
+use Drupal\graph\Settings\GraphRevisions;
 use Drupal\reachability\Export;
 use Drupal\reachability\Fetch\Fetches;
-use Drupal\reachability\Settings\RevisionLabels;
 use Drupal\reachability\Url\GraphUrls;
 use Drupal\reachability\Url\TrackedUrls;
 
@@ -126,7 +126,7 @@ final readonly class UrlReport {
           rgb: $entry->statusClass()->fill(),
         ),
         'fetched' => Export\ExportTable::time($entry->fetched),
-        'revisions' => \implode(', ', \array_map(static fn(Bridge\Revision\RevisionState $state): string => (string) RevisionLabels::label($state), [...$entry->revisions ?? []])),
+        'revisions' => \implode(', ', \array_map(static fn(Bridge\Revision\RevisionState $state): string => (string) GraphRevisions::label($state), [...$entry->revisions ?? []])),
         'origins' => Export\ExportTable::origins($entry->origins),
       ],
       categorical: ['provider'],
@@ -149,9 +149,6 @@ final readonly class UrlReport {
 
   /**
    * Gets the revision states that one or more URLs of a report have, for the revision filter.
-   *
-   * A URL is latest only when a forward revision (a draft newer than the default revision) uses the URL. Without such
-   * a URL, the result has no latest state.
    *
    * Each report is about one use: links or media. The states come from the origins with that use. When a URL has no
    * origin with that use, the states saved on the URL are used (withoutOrigins()). For example, a draft links to a

@@ -14,27 +14,34 @@ namespace Dpi\Graph\Bridge\Drupal\Revision;
 use Dpi\Graph\Bridge\Drupal as Bridge;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\Sql\SqlEntityStorageInterface;
-use Drupal\Core\Field\FieldStorageDefinitionInterface;
 
 /**
  * Finds the revision states of each revision of some entities, without loading
  * the revisions.
  *
- * For most entities, the states come from the revisions of the entity:
+ * For most entities, the states come from the revisions of the entity and
+ * from the published flag of each translation (the `published` entity key).
+ * An entity type without the flag is always published. In each language:
  *
- * - The default revision is default. The default revision is also latest when
- *   the entity has no forward revision (a draft newer than the default
- *   revision).
- * - The latest revision is latest, when newer than the default revision.
+ * - The default revision is current when the translation is published. A
+ *   newer revision that changed the translation, such as a draft, is future.
+ * - The newest revision is future when the translation is not published and
+ *   never was published.
+ * - The newest revision is past when that revision unpublished the
+ *   translation. For example, an editor archives a page. When a newer
+ *   revision changes the translation again, that newer revision is future.
  * - Every other revision is past.
  *
- * Each translation has a latest revision too. That is the newest revision that
- * changed the translation, when newer than the default revision. Otherwise the
- * default revision is the latest revision of the translation. For example, an
- * entity has a French draft and then a newer English draft. The French draft
- * is latest in French, the English draft is latest in English, and the default
- * revision is latest in every language without a draft. Fields that are not
- * translatable are latest in the latest revision of the entity.
+ * So an entity can have no current revision. Each translation is resolved
+ * separately. For example, the default revision is current in English, where
+ * the translation is published, and future in French, where the translation
+ * was never published. Fields that are not translatable are current when any
+ * translation is published, and otherwise follow the newest revision of the
+ * entity.
+ *
+ * The published flag does not say whether a translation was published in a
+ * revision that was later changed in place. An entity that was unpublished
+ * without a new revision has no published revision, so the entity is future.
  *
  * An embedded entity, such as a paragraph, gets the states from the host
  * entity. (Entity Reference Revisions calls such an entity type composite.)
@@ -53,6 +60,10 @@ use Drupal\Core\Field\FieldStorageDefinitionInterface;
  *
  * Only the states that the graph records are returned. A revision in none of
  * those states is skipped.
+ *
+ * The revisions are read by query, for a chunk of entities at once
+ * (EntityIds). The states of one entity are then found from the revisions of
+ * that entity (EntityRevisions).
  *
  * @internal
  */
@@ -85,6 +96,42 @@ final readonly class RevisionResolver
     }
 
     /**
+     * Finds the revision states of entities of an entity type without
+     * revisions.
+     *
+     * A published translation is current. A translation that is not published
+     * is future, because nothing says whether the translation ever was
+     * published. An entity type without a published flag is current.
+     *
+     * @param list<int|string> $ids
+     *
+     * @return array<int|string, ResolvedRevision>
+     *   entity id => the states of the entity. Only entities in a recorded
+     *   state are listed.
+     */
+    public function resolveEntities(string $entityTypeId, array $ids, RevisionStates $recorded): array
+    {
+        $published = $this->ids->publishedTranslations($entityTypeId, $ids);
+        if (null === $published) {
+            // An entity type without a published flag is always published,
+            // so every entity is current.
+            $in = ResolvedRevision::of(RevisionStates::of(RevisionState::Current))->intersect($recorded);
+
+            return $in->isEmpty() ? [] : array_fill_keys($ids, $in);
+        }
+
+        $states = [];
+        foreach ($published as $id => $translations) {
+            $in = EntityRevisions::unrevisioned($id, $translations)->ofDefault()->intersect($recorded);
+            if (!$in->isEmpty()) {
+                $states[$id] = $in;
+            }
+        }
+
+        return $states;
+    }
+
+    /**
      * @param list<int|string> $ids
      *
      * @return array<int|string, array<int|string, ResolvedRevision>>
@@ -110,15 +157,16 @@ final readonly class RevisionResolver
                 continue;
             }
 
-            $revisionable = $this->entityTypeManager->getDefinition($hostTypeId)->isRevisionable();
             $hostIds = array_column($references, 0) |> array_unique(...) |> array_values(...);
-            $hostStates = $revisionable ? $this->resolveAt($hostTypeId, $hostIds, $recorded, $depth + 1) : [];
+            $revisionable = $this->entityTypeManager->getDefinition($hostTypeId)->isRevisionable();
+            $hostRevisions = $revisionable ? $this->resolveAt($hostTypeId, $hostIds, $recorded, $depth + 1) : [];
+            $hostEntities = $revisionable ? [] : $this->resolveEntities($hostTypeId, $hostIds, $recorded);
             foreach ($references as [$hostId, $hostRevisionId, $id, $revisionId]) {
-                $in = $revisionable
-                    ? $hostStates[$hostId][$hostRevisionId ?? ''] ?? ResolvedRevision::none()
-                    : ResolvedRevision::of(RevisionStates::of(RevisionState::Default, RevisionState::Latest))->intersect($recorded);
-                if (!$in->isEmpty()) {
-                    $states[$id][$revisionId] = ($states[$id][$revisionId] ?? ResolvedRevision::none())->with($in);
+                // The host revision id is null when the host entity type has
+                // no revisions. Such a host has one set of states.
+                $in = null === $hostRevisionId ? $hostEntities[$hostId] ?? null : $hostRevisions[$hostId][$hostRevisionId] ?? null;
+                if (null !== $in) {
+                    $states[$id][$revisionId] = isset($states[$id][$revisionId]) ? $states[$id][$revisionId]->with($in) : $in;
                 }
             }
         }
@@ -138,66 +186,80 @@ final readonly class RevisionResolver
         if ([] === $ids) {
             return [];
         }
-        $idKey = $this->ids->key($entityTypeId, 'id');
-        $latest = $this->ids->latestRevisionIds($entityTypeId, $ids);
-        $past = $recorded->has(RevisionState::Past)
-            ? Bridge\Source\Load\QueryResults::ids($this->ids->query($entityTypeId)->allRevisions()->condition($idKey, $ids, 'IN'))
-            : [];
-        /** @var array<int|string, int|string> $defaults entity id => default revision id */
-        $defaults = [];
-        foreach (Bridge\Source\Load\QueryResults::ids($this->ids->query($entityTypeId)->condition($idKey, $ids, 'IN')) as $revisionId => $id) {
-            $defaults[$this->ids->id($entityTypeId, $id)] = $this->ids->revisionId($entityTypeId, $revisionId);
-        }
-        $drafted = array_filter(array_keys($defaults), static fn (int|string $id): bool => ($latest[$id] ?? $defaults[$id]) !== $defaults[$id]) |> array_values(...);
-        $translations = $recorded->has(RevisionState::Latest) ? $this->ids->latestTranslationRevisionIds($entityTypeId, $drafted) : [];
+        $every = $recorded->has(RevisionState::Past) ? $this->ids->revisionIds($entityTypeId, $ids) : null;
+        $past = ResolvedRevision::of(RevisionStates::of(RevisionState::Past));
 
         $states = [];
-        foreach ($defaults as $id => $revisionId) {
-            $latestRevisionId = $latest[$id] ?? $revisionId;
-            if ($latestRevisionId === $revisionId) {
-                $states[$id][$revisionId] = ResolvedRevision::of(RevisionStates::of(RevisionState::Default, RevisionState::Latest));
-                continue;
+        foreach ($this->entityRevisions($entityTypeId, $ids, $recorded, $every) as $id => $revisions) {
+            $resolved = $revisions->states();
+            // Every other revision of the entity is past.
+            foreach ($every[$id] ?? [] as $revisionId) {
+                $resolved[$revisionId] ??= $past;
             }
-            $states[$id][$revisionId] = ResolvedRevision::of(RevisionStates::of(RevisionState::Default));
-            // The languages each revision is latest in, by revision id.
-            $languages = [(string) $latestRevisionId => [Bridge\Source\Edge\EdgeSet::LANGCODE_ALL]];
-            foreach ($translations[$id] ?? [] as $langcode => $changed) {
-                $languages[(string) (self::isNewer($changed, than: $revisionId) ? $changed : $revisionId)][] = $langcode;
-            }
-            if (1 === count($languages)) {
-                // Every language has the same latest revision.
-                $states[$id][$latestRevisionId] = ResolvedRevision::of(RevisionStates::of(RevisionState::Latest), forward: null);
-                continue;
-            }
-            foreach ($languages as $in => $langcodes) {
-                $in = $this->ids->revisionId($entityTypeId, $in);
-                $states[$id][$in] = $in === $revisionId
-                    ? ResolvedRevision::of(RevisionStates::of(RevisionState::Default, RevisionState::Latest), latest: $langcodes)
-                    : ResolvedRevision::of(RevisionStates::of(RevisionState::Latest), latest: $langcodes, forward: $langcodes);
-            }
-        }
-        foreach ($past as $revisionId => $id) {
-            $id = $this->ids->id($entityTypeId, $id);
-            $revisionId = $this->ids->revisionId($entityTypeId, $revisionId);
-            if (isset($states[$id]) && !isset($states[$id][$revisionId])) {
-                $states[$id][$revisionId] = ResolvedRevision::of(RevisionStates::of(RevisionState::Past));
-            }
-        }
-
-        foreach ($states as $id => $revisions) {
-            $revisions = array_map(static fn (ResolvedRevision $in): ResolvedRevision => $in->intersect($recorded), $revisions);
-            $states[$id] = array_filter($revisions, static fn (ResolvedRevision $in): bool => !$in->isEmpty());
+            $resolved = array_map(static fn (ResolvedRevision $in): ResolvedRevision => $in->intersect($recorded), $resolved);
+            $states[$id] = array_filter($resolved, static fn (ResolvedRevision $in): bool => !$in->isEmpty());
         }
 
         return $states;
     }
 
     /**
-     * Checks whether a revision is newer than another revision of the entity.
+     * Reads the revisions that decide the states of each entity.
+     *
+     * Only the default revision can be current. So when the graph records
+     * neither past nor future revisions, only the default revision and the
+     * published flags are read, in one query. Each entity then has no newer
+     * revision, and each translation that is not published has no recorded
+     * state.
+     *
+     * @param list<int|string> $ids
+     * @param array<int|string, non-empty-list<int|string>>|null $every
+     *   entity id => every revision id, oldest first. Null when the graph does
+     *   not record past revisions, so the revisions were not read.
+     *
+     * @return array<int|string, EntityRevisions>
+     *   by entity id. An entity that does not exist is skipped.
      */
-    private static function isNewer(int|string $revisionId, int|string $than): bool
+    private function entityRevisions(string $entityTypeId, array $ids, RevisionStates $recorded, ?array $every): array
     {
-        return is_int($revisionId) && is_int($than) ? $revisionId > $than : $revisionId !== $than;
+        $defaults = $this->ids->defaultRevisions($entityTypeId, $ids);
+        $latest = match (true) {
+            null !== $every => array_map(static fn (array $revisionIds): int|string => array_last($revisionIds), $every),
+            $recorded->has(RevisionState::Future) => $this->ids->latestRevisionIds($entityTypeId, $ids),
+            default => [],
+        };
+        $drafted = [];
+        $unpublished = [];
+        foreach ($defaults as $id => ['revisionId' => $revisionId, 'published' => $published]) {
+            if (($latest[$id] ?? $revisionId) !== $revisionId) {
+                $drafted[] = $id;
+            }
+            if (in_array(false, $published ?? [], true)) {
+                $unpublished[] = $id;
+            }
+        }
+        $newest = $this->ids->latestTranslationRevisionIds($entityTypeId, $drafted);
+        // A translation that is not published is past or future. The revisions
+        // of the entity say which, so the revisions are read only when the
+        // graph records one of those states.
+        $lastPublished = $recorded->has(RevisionState::Past) || $recorded->has(RevisionState::Future)
+            ? $this->ids->lastPublishedRevisionIds($entityTypeId, $unpublished)
+            : [];
+        $unpublishedSince = $this->ids->unpublishedRevisionIds($entityTypeId, $lastPublished);
+
+        $revisions = [];
+        foreach ($defaults as $id => ['revisionId' => $revisionId, 'published' => $published]) {
+            $revisions[$id] = EntityRevisions::of(
+                default: $revisionId,
+                latest: $latest[$id] ?? $revisionId,
+                published: $published,
+                newest: $newest[$id] ?? [],
+                lastPublished: $lastPublished[$id] ?? [],
+                unpublished: $unpublishedSince[$id] ?? [],
+            );
+        }
+
+        return $revisions;
     }
 
     /**
@@ -262,8 +324,13 @@ final readonly class RevisionResolver
     {
         $hostType = $this->entityTypeManager->getDefinition($hostTypeId, false);
         $storage = null === $hostType ? null : $this->entityTypeManager->getStorage($hostTypeId);
+        // The fields are read only for an entity type that exists and is
+        // stored in SQL tables.
+        if (null === $hostType || !$storage instanceof SqlEntityStorageInterface) {
+            return null;
+        }
         $definition = $this->ids->fieldStorageDefinition($hostTypeId, $hostField);
-        if (null === $hostType || !$storage instanceof SqlEntityStorageInterface || !$definition instanceof FieldStorageDefinitionInterface || null === $definition->getPropertyDefinition('target_revision_id')) {
+        if (null === $definition?->getPropertyDefinition('target_revision_id')) {
             return null;
         }
         $mapping = $storage->getTableMapping();

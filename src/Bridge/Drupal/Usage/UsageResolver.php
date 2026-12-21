@@ -36,7 +36,7 @@ use Dpi\Graph\Traversal;
  *
  * The searches follow every edge. With a perspective (withPerspective()), the
  * searches follow only the edges in the perspective, such as the edges of the
- * default revisions.
+ * current revisions.
  */
 final class UsageResolver
 {
@@ -207,7 +207,7 @@ final class UsageResolver
 
     /**
      * Makes a copy that follows only the edges in a perspective, such as the
-     * references of the default revisions.
+     * references of the current revisions.
      *
      * @param Bridge\Revision\Perspective|null $perspective
      *   null to follow every edge

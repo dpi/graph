@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Dpi\Graph\Bridge\Drupal\Source\Load;
 
+use Dpi\Graph\Bridge\Drupal as Bridge;
 use Dpi\Graph\Id;
 
 /**
@@ -29,20 +30,15 @@ final readonly class AuthoredRevision
      *   the translation that each language reads
      *   (CollectRevisionEvent::translations()). A langcode, or
      *   EdgeSet::LANGCODE_ALL, => the langcode of the translation.
-     * @param list<string> $latest
-     *   the keys of $languages in which the revision is latest
-     * @param list<string> $forward
-     *   the keys of $languages in which the revision is forward
+     * @param array<string, Bridge\Revision\RevisionStates> $in
+     *   the revision states of the revision in each key of $languages
      */
     public function __construct(
         public Id\NodeId $from,
         public int|string $id,
         public int|string $revisionId,
         public array $languages,
-        public bool $default,
-        public array $latest,
-        public bool $past = false,
-        public array $forward = [],
+        public array $in,
     ) {
     }
 }

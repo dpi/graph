@@ -31,14 +31,18 @@ final class EntityNodePropsTest extends TestCase
             'bundle' => 'page',
             'entityId' => '12',
             'present' => true,
-            'hasForward' => false,
+            'hasCurrent' => false,
+            'hasFuture' => true,
         ]);
 
         self::assertSame('page', $props->bundle);
         self::assertSame(Bridge\Entity\EntityId::of('node', 12), $props->entity);
         self::assertSame(Bridge\Node\EntityKind::Embedded, $props->kind);
         self::assertTrue($props->present);
-        self::assertFalse($props->hasForward);
+        self::assertFalse($props->hasCurrent);
+        self::assertTrue($props->hasFuture);
+        self::assertNull($props->hasPast, 'Not recorded');
+        self::assertSame('hasFuture', Bridge\Props\EntityNodeProps::stateProp(Bridge\Revision\RevisionState::Future));
     }
 
     /**
@@ -52,7 +56,7 @@ final class EntityNodePropsTest extends TestCase
         self::assertSame(Bridge\Entity\EntityId::of('media', 3), $props->entity);
         self::assertNull($props->kind);
         self::assertNull($props->present, 'Only a loaded entity is present');
-        self::assertNull($props->hasForward);
+        self::assertNull($props->hasCurrent);
         self::assertNull(Bridge\Props\EntityNodeProps::of(['entityType' => 'node'])->entity);
     }
 }

@@ -35,53 +35,41 @@ final readonly class ApplicableStates {
   public function for(Node\NodeInterface $subject, ?Props\NodePropsInterface $props, Bridge\Revision\RevisionStates $recorded, StateCounts $counts): Bridge\Revision\RevisionStates {
     $states = GraphRevisions::nodeStates($props);
     // The usage decides only for a recorded state that the revisions of the node do not give.
-    $undecided = static fn (Bridge\Revision\RevisionState $state): bool => $recorded->has($state) && !$states->has($state);
-
     $fromUsage = [];
-    if ($undecided(Bridge\Revision\RevisionState::Past) && $this->usedInPast($subject, $counts)) {
-      $fromUsage[] = Bridge\Revision\RevisionState::Past;
-    }
-    if ($undecided(Bridge\Revision\RevisionState::Latest) && self::latestDiffers($counts)) {
-      $fromUsage[] = Bridge\Revision\RevisionState::Latest;
+    foreach ($recorded as $state) {
+      if (!$states->has($state) && $this->usedIn($subject, $state, $counts)) {
+        $fromUsage[] = $state;
+      }
     }
 
     return $states->with(Bridge\Revision\RevisionStates::of(...$fromUsage));
   }
 
   /**
-   * Checks whether the node uses something, or is used, in a past revision.
+   * Checks whether the node uses something, or is used, in a revision state.
    *
-   * An example is an image that an older revision of a page had.
+   * An example is an image that only an older revision of a page had, or a file that only a draft uses.
    *
-   * A search in the Past state follows only the edges that a past revision contains. So the usage is counted only when
-   * the node has such an edge.
+   * A search in a state follows only the edges that a revision in the state contains. So the usage is counted only
+   * when the node has such an edge.
    */
-  private function usedInPast(Node\NodeInterface $subject, StateCounts $counts): bool {
-    return $this->hasPastEdge($subject) && !$counts->in(Bridge\Revision\RevisionState::Past)->isEmpty();
+  private function usedIn(Node\NodeInterface $subject, Bridge\Revision\RevisionState $state, StateCounts $counts): bool {
+    return $this->hasEdgeIn($subject, $state) && !$counts->in($state)->isEmpty();
   }
 
   /**
-   * Checks whether a past revision contains an edge from the node or to the node.
+   * Checks whether a revision in a state contains an edge from the node or to the node.
    */
-  private function hasPastEdge(Node\NodeInterface $subject): bool {
-    $past = Bridge\Revision\Perspective::of(Bridge\Revision\RevisionState::Past)->conditions();
+  private function hasEdgeIn(Node\NodeInterface $subject, Bridge\Revision\RevisionState $state): bool {
+    $conditions = Bridge\Revision\Perspective::of($state)->conditions();
     $ids = [$subject->id()];
-    foreach ([new Filter\Criteria\EdgeCriteria(from: $ids, conditions: $past, limit: 1), new Filter\Criteria\EdgeCriteria(to: $ids, conditions: $past, limit: 1)] as $criteria) {
+    foreach ([new Filter\Criteria\EdgeCriteria(from: $ids, conditions: $conditions, limit: 1), new Filter\Criteria\EdgeCriteria(to: $ids, conditions: $conditions, limit: 1)] as $criteria) {
       foreach ($this->graph->edges($criteria) as $edge => $edgeProps) {
         return TRUE;
       }
     }
 
     return FALSE;
-  }
-
-  /**
-   * Checks whether the Latest counts differ from the Current counts.
-   *
-   * An example is a file that only a draft uses.
-   */
-  private static function latestDiffers(StateCounts $counts): bool {
-    return !$counts->in(Bridge\Revision\RevisionState::Latest)->equals($counts->in(Bridge\Revision\RevisionState::Default));
   }
 
 }

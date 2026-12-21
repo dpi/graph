@@ -200,10 +200,7 @@ final readonly class GraphUrls {
    * - When the origin is a remote media item, the states come from the content that uses the media item, because the
    *   media item is saved separately from that content. A media item that nothing uses gets the states of the edge
    *   from the media item to the URL.
-   * - An origin without such an edge, such as a menu, is in the default revision.
-   *
-   * Latest counts as a state only for a forward revision, which is newer than the default revision
-   * (RevisionStates::fromEdge()). So a URL in content without a draft is in the default revision only.
+   * - An origin without such an edge, such as a menu, is current.
    *
    * @phpstan-param array<string, int> $edges
    *   The states of each edge to the remote node, keyed by the node the edge is from.
@@ -223,7 +220,7 @@ final readonly class GraphUrls {
       $bits |= $into[$node][$origin] ?? 0;
     }
 
-    return $bits === 0 && !isset($edges[$origin]) ? Bridge\Revision\RevisionState::Default->bit() : $bits;
+    return $bits === 0 && !isset($edges[$origin]) ? Bridge\Revision\RevisionState::Current->bit() : $bits;
   }
 
   /**

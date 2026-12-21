@@ -12,50 +12,51 @@ declare(strict_types=1);
 namespace Dpi\Graph\Bridge\Drupal\Revision;
 
 /**
- * The revision states of one revision, and the languages in which the
- * revision is latest.
+ * The revision states of one revision, in each language.
  *
- * A past or default revision is past or default in every language. A revision
- * can be latest in some languages only, because each translation has a latest
- * revision. For example, a French draft is still the latest French revision
- * after a newer English draft is saved. A language is a langcode.
- * EdgeSet::LANGCODE_ALL stands for the fields that are not translatable.
+ * A revision can have a different state in each language, because each
+ * translation is published separately and has a newest revision. For example,
+ * the default revision is current in English, where the translation is
+ * published, and future in French, where the translation was never published.
+ * A language is a langcode. EdgeSet::LANGCODE_ALL stands for the fields that
+ * are not translatable.
  *
- * A revision is forward in a language when the revision is latest in that
- * language and newer than the default revision. The default revision of an
- * entity without a draft is latest, and is not forward in any language.
+ * A revision of an entity has one state in a language. A revision of an
+ * embedded entity, such as a paragraph, gets the states of every host
+ * revision that references the revision, so the revision can have several
+ * states in a language.
  */
 final readonly class ResolvedRevision
 {
     /**
-     * @param list<string>|null $latest
-     *   the languages in which the revision is latest, or null for every
-     *   language. Empty for a revision that is not latest.
-     * @param list<string>|null $forward
-     *   the languages in which the revision is forward, or null for every
-     *   language
+     * @param RevisionStates $states
+     *   the states in every language that is not a key of $languages
+     * @param array<string, RevisionStates> $languages
+     *   langcode, or EdgeSet::LANGCODE_ALL => the states in the language
      */
     private function __construct(
-        public RevisionStates $states,
-        private ?array $latest,
-        private ?array $forward,
+        private RevisionStates $states,
+        private array $languages,
     ) {
     }
 
     /**
      * Makes a revision with these states.
      *
-     * @param list<string>|null $latest
-     * @param list<string>|null $forward
+     * A language with the same states as $states is not kept, because in()
+     * gets $states for that language anyway. So a revision with the same
+     * states in every language keeps no languages.
+     *
+     * @param RevisionStates $states
+     *   the states in every language that is not a key of $languages
+     * @param array<string, RevisionStates> $languages
+     *   langcode, or EdgeSet::LANGCODE_ALL => the states in the language
      */
-    public static function of(RevisionStates $states, ?array $latest = null, ?array $forward = []): self
+    public static function of(RevisionStates $states, array $languages = []): self
     {
-        $isLatest = $states->has(RevisionState::Latest);
-
         return new self(
             states: $states,
-            latest: $isLatest ? $latest : [],
-            forward: $isLatest ? $forward : [],
+            languages: [] === $languages ? [] : array_filter($languages, static fn (RevisionStates $in): bool => $in !== $states),
         );
     }
 
@@ -67,75 +68,65 @@ final readonly class ResolvedRevision
         return self::of(RevisionStates::none());
     }
 
+    /**
+     * Checks whether the revision is in a state in one or more languages.
+     */
     public function has(RevisionState $state): bool
     {
-        return $this->states->has($state);
+        return $this->states->has($state) || array_any($this->languages, static fn (RevisionStates $states): bool => $states->has($state));
     }
 
+    /**
+     * Checks whether the revision has no state in any language.
+     */
     public function isEmpty(): bool
     {
-        return $this->states->isEmpty();
+        return $this->states->isEmpty() && array_all($this->languages, static fn (RevisionStates $states): bool => $states->isEmpty());
     }
 
     /**
-     * Checks whether the revision is latest in a language.
+     * Gets the states of the revision in a language.
      *
      * @param string $langcode
      *   a language, or EdgeSet::LANGCODE_ALL
      */
-    public function latestIn(string $langcode): bool
+    public function in(string $langcode): RevisionStates
     {
-        return $this->has(RevisionState::Latest) && (null === $this->latest || in_array($langcode, $this->latest, true));
+        return $this->languages[$langcode] ?? $this->states;
     }
 
     /**
-     * Checks whether the revision is forward in a language.
-     *
-     * A forward revision is latest, and newer than the default revision.
-     *
-     * @param string $langcode
-     *   a language, or EdgeSet::LANGCODE_ALL
-     */
-    public function forwardIn(string $langcode): bool
-    {
-        return $this->has(RevisionState::Latest) && (null === $this->forward || in_array($langcode, $this->forward, true));
-    }
-
-    /**
-     * Makes a revision with the states and languages of both this revision and
-     * the other revision.
+     * Makes a revision with the states of both this revision and the other
+     * revision, in each language.
      */
     #[\NoDiscard]
     public function with(self $other): self
     {
+        $languages = [];
+        foreach (array_keys($this->languages + $other->languages) as $langcode) {
+            $languages[$langcode] = $this->in($langcode)->with($other->in($langcode));
+        }
+
         return self::of(
             states: $this->states->with($other->states),
-            latest: self::languages($this->latest, $other->latest),
-            forward: self::languages($this->forward, $other->forward),
+            languages: $languages,
         );
     }
 
     /**
      * Makes a revision with only the states that are also in $recorded.
+     *
+     * Returns this revision when every state is in $recorded.
      */
     #[\NoDiscard]
     public function intersect(RevisionStates $recorded): self
     {
-        return self::of(
-            states: $this->states->intersect($recorded),
-            latest: $this->latest,
-            forward: $this->forward,
-        );
-    }
+        $states = $this->states->intersect($recorded);
+        $languages = array_map(static fn (RevisionStates $in): RevisionStates => $in->intersect($recorded), $this->languages);
 
-    /**
-     * @param list<string>|null $languages
-     * @param list<string>|null $more
-     *
-     * @return list<string>|null
-     */
-    private static function languages(?array $languages, ?array $more): ?array
-    {
-        return null === $languages || null === $more ? null : [...$languages, ...$more] |> array_unique(...) |> array_values(...);
+        return $states === $this->states && $languages === $this->languages ? $this : self::of(
+            states: $states,
+            languages: $languages,
+        );
     }
 }

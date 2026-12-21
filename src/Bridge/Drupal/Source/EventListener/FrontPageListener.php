@@ -63,8 +63,7 @@ final class FrontPageListener
                 relation: Bridge\Source\Edge\Relation::FRONT_PAGE,
                 field: null,
                 langcode: $root->langcode,
-                default: true,
-                latest: true,
+                in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current),
                 origin: $id,
             ));
         }
@@ -80,8 +79,7 @@ final class FrontPageListener
                 relation: Bridge\Source\Edge\Relation::FRONT_PAGE_PATH,
                 field: null,
                 langcode: $url->langcode,
-                default: true,
-                latest: true,
+                in: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current),
             ));
         }
     }

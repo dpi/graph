@@ -80,7 +80,8 @@ final class EntityDisplayConfigListener
                 $node = Bridge\Node\DrupalConfigEntityNode::fromEntity($display);
                 $id = $node->id();
                 $event->addNode($node, $node->props());
-                $enabled = $display->status();
+                // A disabled display is in no revision state.
+                $in = $display->status() ? Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current) : Bridge\Revision\RevisionStates::none();
                 $relation = Bridge\Entity\DisplayContext::View === $context ? Bridge\Source\Edge\Relation::FORMATTER : Bridge\Source\Edge\Relation::WIDGET;
 
                 if (null !== $bundleEntityTypeId) {
@@ -91,8 +92,7 @@ final class EntityDisplayConfigListener
                         relation: Bridge\Source\Edge\Relation::BUNDLE,
                         field: null,
                         langcode: Bridge\Source\Edge\EdgeSet::LANGCODE_ALL,
-                        default: $enabled,
-                        latest: $enabled,
+                        in: $in,
                     ));
                 }
                 // to a mode in the registry, or to no mode
@@ -103,8 +103,7 @@ final class EntityDisplayConfigListener
                     relation: Bridge\Source\Edge\Relation::DISPLAY_MODE,
                     field: null,
                     langcode: Bridge\Source\Edge\EdgeSet::LANGCODE_ALL,
-                    default: $enabled,
-                    latest: $enabled,
+                    in: $in,
                 ));
 
                 foreach ($display->getComponents() as $name => $component) {
@@ -123,8 +122,7 @@ final class EntityDisplayConfigListener
                         relation: $relation,
                         field: null,
                         langcode: Bridge\Source\Edge\EdgeSet::LANGCODE_ALL,
-                        default: $enabled,
-                        latest: $enabled,
+                        in: $in,
                         props: ['component' => (string) $name],
                     ));
                 }

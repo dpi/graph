@@ -12,10 +12,10 @@ use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\ConfigTarget;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\graph\Entity\Graph;
+use Drupal\graph\Settings\GraphRevisions;
 use Drupal\reachability\Report\ReachabilityReport;
 use Drupal\reachability\Settings\ReachabilitySettings;
 use Drupal\reachability\Settings\ReachabilityTabStatus;
-use Drupal\reachability\Settings\RevisionLabels;
 
 /**
  * The reachability settings.
@@ -89,16 +89,16 @@ final class ReachabilitySettingsForm extends ConfigFormBase {
         'revisions',
         fromConfig: fn(mixed $values): array => $this->settings->revisions()->values(),
         toConfig: static fn(array $checked): array => (\array_filter($checked) |> Bridge\Revision\RevisionStates::fromValues(...))
-          ->with(Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Default))
+          ->with(Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current))
           ->values(),
       ),
     ];
     foreach (Bridge\Revision\RevisionState::cases() as $state) {
-      $form['revisions']['#options'][$state->value] = RevisionLabels::label($state);
+      $form['revisions']['#options'][$state->value] = GraphRevisions::label($state);
       $form['revisions'][$state->value] = [
-        '#description' => RevisionLabels::description($state),
-        // The default revision is always recorded.
-        '#disabled' => $state === Bridge\Revision\RevisionState::Default,
+        '#description' => GraphRevisions::description($state),
+        // Current is always recorded.
+        '#disabled' => $state === Bridge\Revision\RevisionState::Current,
       ];
     }
 

@@ -476,8 +476,8 @@ final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Sour
         }
         $settings = $this->entitySettings();
         $revisionable = $storage instanceof RevisionableStorageInterface && $entityType->isRevisionable();
-        $latest = $revisionable ? $this->ids->latestRevisionIds($entityTypeId, $ids) : [];
         $states = $revisionable ? $this->revisions->resolve($entityTypeId, $ids, $settings->revisions) : [];
+        $unrevisioned = $revisionable ? [] : $this->revisions->resolveEntities($entityTypeId, $ids, $settings->revisions);
 
         $nodes = iterator_to_array(self::load($storage, $ids), false);
         $loaded = $this->eventDispatcher->dispatch(new Event\ChunkLoadedEvent(
@@ -492,23 +492,15 @@ final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Sour
             $entity = $node->entity;
             $id = $this->ids->id($entityTypeId, $entity);
             $revisionId = $revisionable ? $this->ids->revisionId($entityTypeId, $entity) : null;
-            $latestRevisionId = $latest[$id] ?? null;
             if ($loaded->isOwned($entity)) {
                 $load->addEntity(node: $node, props: $this->ownedProps($node, $settings));
                 ++$count;
                 continue;
             }
-            $revisions = $states[$id] ?? [];
-            $hasPast = [] !== array_filter($revisions, static fn (Bridge\Revision\ResolvedRevision $in): bool => $in->has(Bridge\Revision\RevisionState::Past));
-
-            $load->addEntity(node: $node, props: $this->props(
-                node: $node,
-                hasForward: null !== $latestRevisionId && $latestRevisionId !== $revisionId,
-                hasPast: $settings->records(Bridge\Revision\RevisionState::Past) ? $hasPast : null,
-            ));
+            $revisions = null === $revisionId ? array_filter([$unrevisioned[$id] ?? null]) : $states[$id] ?? [];
+            $load->addEntity(node: $node, props: $this->props($node, $settings, $revisions));
             if (null === $revisionId) {
-                $in = Bridge\Revision\ResolvedRevision::of(Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Default, Bridge\Revision\RevisionState::Latest))->intersect($settings->revisions);
-                $this->dispatchRevision($load, $entity, $node->id(), $in);
+                $this->dispatchRevision($load, $entity, $node->id(), $unrevisioned[$id] ?? Bridge\Revision\ResolvedRevision::none());
             } else {
                 if (isset($revisions[$revisionId])) {
                     $this->dispatchRevision($load, $entity, $node->id(), $revisions[$revisionId]);
@@ -630,11 +622,7 @@ final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Sour
      */
     private function ownedProps(Bridge\Node\DrupalEntityNode $node, EntitySettings $settings): Bridge\Props\EntityNodeProps
     {
-        return $this->props(
-            node: $node,
-            hasForward: false,
-            hasPast: $settings->records(Bridge\Revision\RevisionState::Past) ? false : null,
-        );
+        return $this->props($node, $settings, null);
     }
 
     /**
@@ -748,15 +736,21 @@ final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Sour
     /**
      * Gets the properties that every entity node has.
      *
+     * The node of an entity type with revisions or with a published flag says
+     * which revision states the entity has: `hasPast`, `hasCurrent` and
+     * `hasFuture`. `hasPast` and `hasFuture` are written only when the graph
+     * records the state.
+     *
      * The listeners to CollectEntityPropsEvent add the other properties.
      *
-     * @param bool|null $hasPast
-     *   whether the entity has a past revision, or null when the graph records
-     *   no past revisions
+     * @param array<int|string, Bridge\Revision\ResolvedRevision>|null $revisions
+     *   the revision states of each revision of the entity, or null for an
+     *   owned entity, whose node says nothing about revision states
      */
-    private function props(Bridge\Node\DrupalEntityNode $node, bool $hasForward, ?bool $hasPast): Bridge\Props\EntityNodeProps
+    private function props(Bridge\Node\DrupalEntityNode $node, EntitySettings $settings, ?array $revisions): Bridge\Props\EntityNodeProps
     {
         $entity = $node->entity;
+        $entityType = $entity->getEntityType();
         $props = [
             'type' => $entity->getEntityTypeId(),
             'kind' => $node->kind()->value,
@@ -766,10 +760,9 @@ final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Sour
             // Because we're loading everything from the DB we know it exists.
             Bridge\Node\DrupalEntityNode::PRESENT => true,
         ];
-        if ($entity->getEntityType()->isRevisionable()) {
-            $props['hasForward'] = $hasForward;
-            if (null !== $hasPast) {
-                $props['hasPast'] = $hasPast;
+        if (null !== $revisions && ($entityType->isRevisionable() || $entityType->hasKey('published'))) {
+            foreach ($settings->revisions as $state) {
+                $props[Bridge\Props\EntityNodeProps::stateProp($state)] = array_any($revisions, static fn (Bridge\Revision\ResolvedRevision $in): bool => $in->has($state));
             }
         }
 
