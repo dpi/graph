@@ -14,7 +14,9 @@ enum GraphTabBlock: string {
   case Map = 'map';
   case UsedBy = 'used-by';
   case Uses = 'uses';
-  case Properties = 'properties';
+  case NodeProperties = 'node-properties';
+  case EdgePropertiesOut = 'edge-properties-out';
+  case EdgePropertiesIn = 'edge-properties-in';
 
   /**
    * Gets the label of the block.
@@ -24,7 +26,9 @@ enum GraphTabBlock: string {
       self::Map => new TranslatableMarkup('Map'),
       self::UsedBy => new TranslatableMarkup('Used by'),
       self::Uses => new TranslatableMarkup('Uses'),
-      self::Properties => new TranslatableMarkup('Properties'),
+      self::NodeProperties => new TranslatableMarkup('Node properties'),
+      self::EdgePropertiesOut => new TranslatableMarkup('Edge properties out'),
+      self::EdgePropertiesIn => new TranslatableMarkup('Edge properties in'),
     };
   }
 

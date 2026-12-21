@@ -1,6 +1,7 @@
 ui: true
 profiling: totals
-properties: false
+node-properties: false
+edge-properties: false
 list-missing-entities: true
 tab-count-badges: true
 neighborhood:

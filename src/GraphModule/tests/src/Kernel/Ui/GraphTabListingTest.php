@@ -6,11 +6,13 @@ namespace Drupal\Tests\graph\Kernel\Ui;
 
 use Dpi\Graph\Bridge\Drupal as Bridge;
 use Dpi\Graph\GraphStoreInterface;
+use Dpi\Graph\Props;
 use Drupal\Core\Form\FormState;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\graph\Form\GraphSettingsForm;
 use Drupal\graph\Settings\GraphSettings;
+use Drupal\graph\Settings\GraphTabLayout;
 use Drupal\graph\Ui\Controller\EntityGraphController;
 use Drupal\graph\Ui\Controller\GraphController;
 use Drupal\graph\Ui\ParamConverter\GraphNodeConverter;
@@ -24,12 +26,14 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use function Safe\file_put_contents;
+use function Safe\preg_replace;
 
 /**
  * Tests what the Uses and Used by sections of a Graph tab list.
  *
  * The sections list nodes through embedded entities, as far as the reach goes, and only the nodes the user can view.
- * The tab also shows the node props, unless the settings disable the table.
+ * The tab also shows the node props, the edges out of the node and the edges into the node, unless the settings
+ * disable the tables.
  */
 #[CoversClass(GraphController::class)]
 #[CoversClass(GraphTabBuilder::class)]
@@ -52,37 +56,236 @@ final class GraphTabListingTest extends GraphTabTestBase {
   }
 
   /**
-   * The Properties table lists the node props.
+   * The Node properties table lists the node props.
    */
-  public function testProperties(): void {
+  public function testNodeProperties(): void {
     $tab = $this->container->get('class_resolver')->getInstanceFromDefinition(GraphTabBuilder::class)->tab(Bridge\Node\DrupalEntityNode::fromEntity($this->article), $this->presetFor(Bridge\Node\DrupalEntityNode::fromEntity($this->article)));
-    self::assertSame('Hello', $tab->props['label'] ?? NULL);
-    self::assertSame('article', $tab->props['bundle'] ?? NULL);
+    self::assertSame('Hello', $tab->nodeProps['label'] ?? NULL);
+    self::assertSame('article', $tab->nodeProps['bundle'] ?? NULL);
   }
 
   /**
-   * Tests that disabling the props removes the Properties table.
+   * Tests that disabling the node props removes the Node properties table.
    *
    * The Graph tab shows the node props when enabled, and on a site without the setting. When disabled on the settings
-   * form, the tab has no Properties table, and the sections are still there.
+   * form, the tab has no Node properties table, and the sections are still there.
    */
-  public function testPropertiesDisabled(): void {
-    $this->config('graph.settings')->set('properties', TRUE)->save();
+  public function testNodePropertiesDisabled(): void {
+    $this->config('graph.settings')->set('node-properties', TRUE)->save();
     $this->assertConfigSchemaByName('graph.settings');
-    self::assertStringContainsString('Properties (', $this->html($this->page($this->article)));
+    self::assertStringContainsString('Node properties (', $this->html($this->page($this->article)));
 
-    $this->config('graph.settings')->clear('properties')->save();
-    self::assertTrue($this->container->get(GraphSettings::class)->propertiesEnabled);
+    $this->config('graph.settings')->clear('node-properties')->save();
+    self::assertTrue($this->container->get(GraphSettings::class)->nodePropertiesEnabled);
 
-    $form_state = (new FormState())->setValues(['properties' => NULL]);
+    $form_state = (new FormState())->setValues(['node-properties' => NULL]);
     $this->container->get('form_builder')->submitForm(GraphSettingsForm::class, $form_state);
     self::assertSame([], $form_state->getErrors());
-    self::assertFalse($this->config('graph.settings')->get('properties'));
-    self::assertFalse($this->container->get(GraphSettings::class)->propertiesEnabled);
+    self::assertFalse($this->config('graph.settings')->get('node-properties'));
+    self::assertFalse($this->container->get(GraphSettings::class)->nodePropertiesEnabled);
     $this->assertConfigSchemaByName('graph.settings');
 
     $page = $this->html($this->page($this->article));
-    self::assertStringNotContainsString('Properties (', $page);
+    self::assertStringNotContainsString('Node properties (', $page);
+    self::assertStringContainsString('Uses (', $page);
+    self::assertStringContainsString('Used by (', $page);
+  }
+
+  /**
+   * Tests that the two Edge properties blocks list the edges out of the node and the edges into the node.
+   *
+   * The article references the image, and the Related article references the article. Each edge is a table of the
+   * edge props, captioned with the id of the node at the other end. The blocks list the edges as stored, so an edge of
+   * a future revision is listed on the tab of the current revision too.
+   */
+  public function testEdgeProperties(): void {
+    $this->config('graph.settings')->set('edge-properties', TRUE)->save();
+    $article = Bridge\Node\DrupalEntityNode::fromEntity($this->article)->id();
+    $url = new Bridge\Node\UrlNode('https://example.com/draft', 'https://example.com/');
+    $this->graph->upsertNode($url->id(), $url->props());
+    $this->graph->connect($article, $url->id(), Props\EdgeProps::of(['relation' => 'link', 'weight' => 2, 'future' => TRUE, 'label' => 'Draft link']));
+    $related = $this->container->get('entity_type.manager')->getStorage('node')->loadByProperties(['title' => 'Related']);
+    $related = \reset($related);
+    self::assertInstanceOf(Node::class, $related);
+
+    $html = $this->html($this->page($this->article));
+    $out = self::edgeProperties($html, 'out');
+    $in = self::edgeProperties($html, 'in');
+    self::assertNotNull($out);
+    self::assertNotNull($in);
+    foreach ([$out, $in] as $details) {
+      self::assertTrue($details->hasAttribute('open'));
+      foreach ($details->querySelectorAll('table') as $table) {
+        self::assertSame(['Key', 'Value'], \array_map(self::text(...), \iterator_to_array($table->querySelectorAll('thead th'), FALSE)));
+      }
+      self::assertStringNotContainsString('Only the first', self::text($details));
+    }
+    // The block of the edges out of the node comes first.
+    self::assertLessThan(\strpos($html, 'Edge properties in ('), \strpos($html, 'Edge properties out ('));
+
+    $outTables = self::edgeTables($out);
+    self::assertSame('Edge properties out (' . \count($outTables) . ')', self::text($out->querySelector('summary')));
+    $image = self::edgeProps($outTables[(string) Bridge\Node\DrupalEntityNode::fromEntity($this->image)->id()] ?? NULL);
+    self::assertSame('field_hero', $image['field'] ?? NULL);
+    self::assertSame('reference', $image['relation'] ?? NULL);
+    self::assertArrayNotHasKey('from', $image);
+    self::assertArrayNotHasKey('to', $image);
+
+    $inTables = self::edgeTables($in);
+    $referrer = (string) Bridge\Node\DrupalEntityNode::fromEntity($related)->id();
+    self::assertSame([$referrer], \array_keys($inTables));
+    self::assertSame('Edge properties in (1)', self::text($in->querySelector('summary')));
+    self::assertSame('field_related', self::edgeProps($inTables[$referrer] ?? NULL)['field'] ?? NULL);
+
+    // Strings are shown as stored, other values as JSON, sorted by key.
+    self::assertSame([
+      'future' => 'true',
+      'label' => 'Draft link',
+      'relation' => 'link',
+      'weight' => '2',
+    ], self::edgeProps($outTables[(string) $url->id()] ?? NULL));
+  }
+
+  /**
+   * Tests that an edge without props is a table with the empty text.
+   */
+  public function testEdgePropertiesNoProps(): void {
+    $this->config('graph.settings')->set('edge-properties', TRUE)->save();
+    $url = new Bridge\Node\UrlNode('https://example.com/bare', 'https://example.com/');
+    $this->graph->upsertNode($url->id(), $url->props());
+    $this->graph->connect(Bridge\Node\DrupalEntityNode::fromEntity($this->article)->id(), $url->id(), Props\EdgeProps::of());
+
+    $out = self::edgeProperties($this->html($this->page($this->article)), 'out');
+    self::assertNotNull($out);
+    $table = self::edgeTables($out)[(string) $url->id()] ?? NULL;
+    self::assertNotNull($table);
+    self::assertSame([], self::edgeProps($table));
+    self::assertSame('The edge has no properties.', self::text($table->querySelector('tbody')));
+  }
+
+  /**
+   * Tests that a layout with one of the two Edge properties blocks shows only the block of that direction.
+   */
+  public function testEdgePropertiesOneDirection(): void {
+    $this->config('graph.settings')->set('edge-properties', TRUE)->save();
+    $related = $this->container->get('entity_type.manager')->getStorage('node')->loadByProperties(['title' => 'Related']);
+    $related = \reset($related);
+    self::assertInstanceOf(Node::class, $related);
+
+    $this->setPreset(['layout' => GraphTabLayout::fromText('uses | edge-properties-in')->toConfig()]);
+    $html = $this->html($this->page($this->article));
+    self::assertNull(self::edgeProperties($html, 'out'));
+    $in = self::edgeProperties($html, 'in');
+    self::assertNotNull($in);
+    self::assertSame([(string) Bridge\Node\DrupalEntityNode::fromEntity($related)->id()], \array_keys(self::edgeTables($in)));
+
+    $this->setPreset(['layout' => GraphTabLayout::fromText('edge-properties-out')->toConfig()]);
+    $html = $this->html($this->page($this->article));
+    self::assertNull(self::edgeProperties($html, 'in'));
+    $out = self::edgeProperties($html, 'out');
+    self::assertNotNull($out);
+    self::assertArrayHasKey((string) Bridge\Node\DrupalEntityNode::fromEntity($this->image)->id(), self::edgeTables($out));
+  }
+
+  /**
+   * Tests the texts of the two Edge properties blocks without edges.
+   *
+   * A URL in the graph without edges has no edges out and no edges in. A URL that is not stored is not in the graph.
+   * Neither block has a table.
+   */
+  public function testEdgePropertiesEmpty(): void {
+    $this->config('graph.settings')->set('edge-properties', TRUE)->save();
+    $builder = $this->container->get('class_resolver')->getInstanceFromDefinition(GraphTabBuilder::class);
+    $stored = new Bridge\Node\UrlNode('https://example.com/alone', 'https://example.com/');
+    $this->graph->upsertNode($stored->id(), $stored->props());
+    $missing = new Bridge\Node\UrlNode('https://example.com/gone', 'https://example.com/');
+
+    $cases = [
+      [$stored, 'out', 'The node has no edges out.'],
+      [$stored, 'in', 'The node has no edges in.'],
+      [$missing, 'out', 'The node is not in the graph.'],
+      [$missing, 'in', 'The node is not in the graph.'],
+    ];
+    foreach ($cases as [$node, $direction, $empty]) {
+      $details = self::edgeProperties($this->html($builder->tab($node, $this->presetFor($node))()), $direction);
+      self::assertNotNull($details, $empty);
+      self::assertSame('Edge properties ' . $direction . ' (0)', self::text($details->querySelector('summary')));
+      self::assertNull($details->querySelector('table'));
+      self::assertSame([$empty], \array_map(self::text(...), \iterator_to_array($details->querySelectorAll('p'), FALSE)));
+    }
+  }
+
+  /**
+   * Tests that each Edge properties block lists only the first 100 edges.
+   *
+   * The article has 101 links out to URLs, and one edge in from the Related article. A note after the last table of
+   * the edges out of the node says that the edges are cut off.
+   */
+  public function testEdgePropertiesLimit(): void {
+    $this->config('graph.settings')->set('edge-properties', TRUE)->save();
+    $article = Bridge\Node\DrupalEntityNode::fromEntity($this->article)->id();
+    for ($i = 0; $i <= GraphTabBuilder::EDGE_LIMIT; $i++) {
+      $url = new Bridge\Node\UrlNode('https://example.com/page-' . $i, 'https://example.com/');
+      $this->graph->upsertNode($url->id(), $url->props());
+      $this->graph->connect($article, $url->id(), Props\EdgeProps::of(['relation' => 'link']));
+    }
+
+    $html = $this->html($this->page($this->article));
+    $out = self::edgeProperties($html, 'out');
+    $in = self::edgeProperties($html, 'in');
+    self::assertNotNull($out);
+    self::assertNotNull($in);
+    self::assertCount(100, $out->querySelectorAll('table'));
+    self::assertCount(100, self::edgeTables($out));
+    self::assertSame('Edge properties out (100)', self::text($out->querySelector('summary')));
+    $notes = \iterator_to_array($out->querySelectorAll('p'), FALSE);
+    self::assertSame(['Only the first 100 edges out of the node are listed.'], \array_map(self::text(...), $notes));
+    // The note is after the last table.
+    $last = \iterator_to_array($out->querySelectorAll('table'), FALSE) |> \array_last(...);
+    self::assertNotNull($last);
+    self::assertSame(\Dom\Node::DOCUMENT_POSITION_FOLLOWING, $last->compareDocumentPosition($notes[0]) & \Dom\Node::DOCUMENT_POSITION_FOLLOWING);
+    self::assertCount(1, self::edgeTables($in));
+    self::assertSame('Edge properties in (1)', self::text($in->querySelector('summary')));
+    self::assertNull($in->querySelector('p'));
+    self::assertStringNotContainsString('edges into the node', $html);
+  }
+
+  /**
+   * Tests that disabling the edge props removes the two Edge properties tables.
+   *
+   * A new site has the tables disabled. The Graph tab shows the edges of the node when enabled, and on a site without
+   * the setting. When disabled on the settings form, the tab has no Edge properties table, and the sections are still
+   * there.
+   */
+  public function testEdgePropertiesDisabled(): void {
+    self::assertFalse($this->config('graph.settings')->get('edge-properties'));
+    self::assertFalse($this->container->get(GraphSettings::class)->edgePropertiesEnabled);
+    $page = $this->html($this->page($this->article));
+    self::assertStringNotContainsString('Edge properties out (', $page);
+    self::assertStringNotContainsString('Edge properties in (', $page);
+
+    $this->config('graph.settings')->set('edge-properties', TRUE)->save();
+    $this->assertConfigSchemaByName('graph.settings');
+    $page = $this->html($this->page($this->article));
+    self::assertStringContainsString('Edge properties out (', $page);
+    self::assertStringContainsString('Edge properties in (', $page);
+
+    $this->config('graph.settings')->clear('edge-properties')->save();
+    self::assertTrue($this->container->get(GraphSettings::class)->edgePropertiesEnabled);
+    $page = $this->html($this->page($this->article));
+    self::assertStringContainsString('Edge properties out (', $page);
+    self::assertStringContainsString('Edge properties in (', $page);
+
+    $form_state = (new FormState())->setValues(['edge-properties' => NULL]);
+    $this->container->get('form_builder')->submitForm(GraphSettingsForm::class, $form_state);
+    self::assertSame([], $form_state->getErrors());
+    self::assertFalse($this->config('graph.settings')->get('edge-properties'));
+    self::assertFalse($this->container->get(GraphSettings::class)->edgePropertiesEnabled);
+    $this->assertConfigSchemaByName('graph.settings');
+
+    $page = $this->html($this->page($this->article));
+    self::assertStringNotContainsString('Edge properties out (', $page);
+    self::assertStringNotContainsString('Edge properties in (', $page);
     self::assertStringContainsString('Uses (', $page);
     self::assertStringContainsString('Used by (', $page);
   }
@@ -267,6 +470,76 @@ final class GraphTabListingTest extends GraphTabTestBase {
     self::assertSame(['/admin/graph/' . Bridge\Node\DrupalConfigEntityNode::for(Bridge\Entity\EntityId::of('webform', 'contact'))], $this->graphLinks($row));
 
     self::assertSame([['Get in touch', 'Page (Content)', 'Body']], $this->rows($contact, 'used_by'));
+  }
+
+  /**
+   * Gets the details element of an Edge properties table in the HTML of a Graph tab.
+   *
+   * $direction is `out` for the table of the edges out of the node, or `in` for the table of the edges into the node.
+   */
+  private static function edgeProperties(string $html, string $direction): ?\Dom\Element {
+    $document = \Dom\HTMLDocument::createFromString($html, \LIBXML_NOERROR, 'UTF-8');
+    foreach ($document->querySelectorAll('details') as $details) {
+      if (\str_starts_with(self::text($details->querySelector('summary')), 'Edge properties ' . $direction . ' (')) {
+        return $details;
+      }
+    }
+
+    return NULL;
+  }
+
+  /**
+   * Gets the tables of the edges in an Edge properties block.
+   *
+   * The caption of each table is the id of the node at the other end, in `<code>`.
+   *
+   * @return array<string, \Dom\Element>
+   *   The table of each edge, keyed by the id of the node at the other end.
+   */
+  private static function edgeTables(\Dom\Element $details): array {
+    $tables = [];
+    foreach ($details->querySelectorAll('table') as $table) {
+      $caption = $table->querySelector('caption');
+      self::assertNotNull($caption);
+      self::assertStringStartsWith('<code>', \trim($caption->innerHTML));
+      $tables[self::text($caption)] = $table;
+    }
+
+    return $tables;
+  }
+
+  /**
+   * Gets the edge props in the table of an edge, in the order shown.
+   *
+   * The key and the value of each row are each in `<code>`.
+   *
+   * @return array<string, string>
+   *   The value text of each prop, keyed by prop key.
+   */
+  private static function edgeProps(?\Dom\Element $table): array {
+    self::assertNotNull($table);
+    $props = [];
+    foreach ($table->querySelectorAll('tbody tr') as $row) {
+      $cells = \iterator_to_array($row->querySelectorAll('td'), FALSE);
+      // The row of the empty text has one cell.
+      if (\count($cells) === 1) {
+        continue;
+      }
+      self::assertCount(2, $cells);
+      foreach ($cells as $cell) {
+        self::assertStringStartsWith('<code>', \trim($cell->innerHTML));
+      }
+      $props[self::text($cells[0])] = self::text($cells[1]);
+    }
+
+    return $props;
+  }
+
+  /**
+   * Gets the text of an element, with the white space collapsed.
+   */
+  private static function text(?\Dom\Node $node): string {
+    return \trim(preg_replace('/\s+/', ' ', $node->textContent ?? ''));
   }
 
 }

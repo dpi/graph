@@ -91,4 +91,6 @@ graph.preset.*:
                       - map
                       - used-by
                       - uses
-                      - properties
+                      - node-properties
+                      - edge-properties-out
+                      - edge-properties-in

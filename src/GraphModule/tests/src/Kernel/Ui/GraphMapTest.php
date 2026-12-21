@@ -672,7 +672,7 @@ final class GraphMapTest extends GraphTabTestBase {
   public function testDisabled(): void {
     $this->setUpCurrentUser([], self::MAP);
 
-    $form_state = (new FormState())->setValues(['layout' => "used-by | uses\nproperties", 'op' => 'Save']);
+    $form_state = (new FormState())->setValues(['layout' => "used-by | uses\nnode-properties", 'op' => 'Save']);
     $this->container->get('form_builder')->submitForm($this->presetForm(), $form_state);
     self::assertSame([], $form_state->getErrors());
     self::assertFalse($this->presetFor(Bridge\Node\DrupalEntityNode::fromEntity($this->image))->mapEnabled());
