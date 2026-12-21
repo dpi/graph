@@ -128,11 +128,13 @@ final class GraphPresetForm extends EntityForm {
     $form['layout'] = [
       '#type' => 'graph_layout',
       '#title' => $this->t('Layout'),
-      '#description' => $this->t('The sections of the Graph tab, top to bottom, each of one or two columns, and the blocks in each column. A block in no column is not shown. The map is the nodes around the entity, by references either way, for users who may view the map; with no map in the layout, the map\'s endpoint answers no request for the preset\'s nodes. How the map is laid out and how many hops the map shows are on the <a href=":settings">settings page</a>, as is whether the Properties table shows: Properties can be placed either way. A column with nothing to show is left out, and so is a section. Without JavaScript, the layout is a line per section, <code>|</code> between the columns and commas between the blocks of a column, such as <code>used-by | uses</code>.', [':settings' => Url::fromRoute('graph.settings')->toString()]),
+      '#description' => $this->t('The sections of the Graph tab, top to bottom, each of one or two columns, and the blocks in each column. A block in no column is not shown. The map is the nodes around the entity, by references either way, for users who may view the map; with no map in the layout, the map\'s endpoint answers no request for the preset\'s nodes. How the map is laid out and how many hops the map shows are on the <a href=":settings">settings page</a>, as is whether the Node properties table and the Edge properties tables show. These tables can be placed either way. A column with nothing to show is left out, and so is a section. Without JavaScript, the layout is a line per section, <code>|</code> between the columns and commas between the blocks of a column, such as <code>used-by | uses</code>.', [':settings' => Url::fromRoute('graph.settings')->toString()]),
       '#default_value' => $settings->layout,
-      '#notes' => $this->settings->propertiesEnabled ? [] : [
-        GraphTabBlock::Properties->value => $this->t('Off in the settings'),
-      ],
+      '#notes' => \array_filter([
+        GraphTabBlock::NodeProperties->value => $this->settings->nodePropertiesEnabled ? NULL : $this->t('Off in the settings'),
+        GraphTabBlock::EdgePropertiesOut->value => $this->settings->edgePropertiesEnabled ? NULL : $this->t('Off in the settings'),
+        GraphTabBlock::EdgePropertiesIn->value => $this->settings->edgePropertiesEnabled ? NULL : $this->t('Off in the settings'),
+      ]),
     ];
 
     return $form;

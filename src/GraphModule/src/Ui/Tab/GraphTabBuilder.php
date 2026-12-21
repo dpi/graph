@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\graph\Ui\Tab;
 
 use Dpi\Graph\Bridge\Drupal as Bridge;
+use Dpi\Graph\Filter;
 use Dpi\Graph\GraphStoreInterface;
 use Dpi\Graph\Node;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
@@ -13,6 +14,7 @@ use Drupal\graph\Display\GraphEntities;
 use Drupal\graph\Settings\GraphFacets;
 use Drupal\graph\Settings\GraphRevisions;
 use Drupal\graph\Settings\GraphSettings;
+use Drupal\graph\Settings\GraphTabBlock;
 use Drupal\graph\Settings\Preset;
 use Drupal\graph\Ui\Pinto as UiPinto;
 use Drupal\graph\Usage\UsageCounter;
@@ -21,13 +23,19 @@ use Symfony\Component\HttpFoundation\RequestStack;
 /**
  * Builds the Graph tab of a node.
  *
- * The tab has the map, the Used by and Uses sections, the properties of the node, and the revision control.
+ * The tab has the map, the Used by and Uses sections, the node props, the edges of the node, and the revision
+ * control.
  *
  * @internal
  */
 final class GraphTabBuilder {
 
   use StringTranslationTrait;
+
+  /**
+   * The most edges each Edge properties table lists.
+   */
+  public const EDGE_LIMIT = 100;
 
   public function __construct(
     private readonly Bridge\Usage\UsageResolver $usage,
@@ -87,8 +95,11 @@ final class GraphTabBuilder {
       direct: $preset->usesReach === Bridge\Usage\Reach::Direct,
       usedBy: $this->table->usedBy($usedBy, $counts->usedBy, $subject),
       uses: $this->table->uses($uses, $counts->uses, $subject),
-      props: $stored?->props->toArray(),
-      propertiesEnabled: $this->settings->propertiesEnabled,
+      nodeProps: $stored?->props->toArray(),
+      nodePropertiesEnabled: $this->settings->nodePropertiesEnabled,
+      edgesOut: $stored === NULL ? NULL : $this->edgesOut($subject, $preset),
+      edgesIn: $stored === NULL ? NULL : $this->edgesIn($subject, $preset),
+      edgePropertiesEnabled: $this->settings->edgePropertiesEnabled,
       layout: $preset->layout,
       control: $this->revisionControl($recorded, $applicable, $state),
     );
@@ -148,6 +159,59 @@ final class GraphTabBuilder {
       buttonStyle: $this->settings->buttonStyle,
       softNavigation: $this->settings->mapSoftNavigationEnabled,
       revision: $state,
+    );
+  }
+
+  /**
+   * Reads the edges out of the node, as stored in the graph.
+   *
+   * The edges are read only when the settings enable the Edge properties tables and the preset layout places the
+   * Edge properties out block. NULL is returned otherwise.
+   */
+  private function edgesOut(Node\NodeInterface $subject, Preset $preset): ?NodeEdges {
+    if (!$this->edgesShown($preset, GraphTabBlock::EdgePropertiesOut)) {
+      return NULL;
+    }
+
+    return NodeEdges::out($this->graph->edges(self::edgeCriteria(from: [$subject->id()])), self::EDGE_LIMIT);
+  }
+
+  /**
+   * Reads the edges into the node, as stored in the graph.
+   *
+   * The edges are read only when the settings enable the Edge properties tables and the preset layout places the
+   * Edge properties in block. NULL is returned otherwise.
+   */
+  private function edgesIn(Node\NodeInterface $subject, Preset $preset): ?NodeEdges {
+    if (!$this->edgesShown($preset, GraphTabBlock::EdgePropertiesIn)) {
+      return NULL;
+    }
+
+    return NodeEdges::in($this->graph->edges(self::edgeCriteria(to: [$subject->id()])), self::EDGE_LIMIT);
+  }
+
+  /**
+   * Checks whether the tab shows an Edge properties block.
+   */
+  private function edgesShown(Preset $preset, GraphTabBlock $block): bool {
+    return $this->settings->edgePropertiesEnabled && $preset->layout->has($block);
+  }
+
+  /**
+   * Gets the criteria of the edges of a node in one direction, not filtered by revision state.
+   *
+   * The edges are in order of start node then end node. One more edge than EDGE_LIMIT shows whether the direction has
+   * more edges.
+   *
+   * @phpstan-param list<\Dpi\Graph\Id\NodeId>|null $from
+   * @phpstan-param list<\Dpi\Graph\Id\NodeId>|null $to
+   */
+  private static function edgeCriteria(?array $from = NULL, ?array $to = NULL): Filter\Criteria\EdgeCriteria {
+    return new Filter\Criteria\EdgeCriteria(
+      from: $from,
+      to: $to,
+      limit: self::EDGE_LIMIT + 1,
+      offset: 0,
     );
   }
 

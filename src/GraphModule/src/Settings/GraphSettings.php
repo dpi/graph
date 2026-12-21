@@ -48,8 +48,15 @@ final class GraphSettings {
   /**
    * Whether the Graph tab shows the node props, as stored in the graph, in a table.
    */
-  public bool $propertiesEnabled {
-    get => $this->config()->get('properties') !== FALSE;
+  public bool $nodePropertiesEnabled {
+    get => $this->config()->get('node-properties') !== FALSE;
+  }
+
+  /**
+   * Whether the Graph tab shows the edges out of the node and into the node, with the edge props, in a table.
+   */
+  public bool $edgePropertiesEnabled {
+    get => $this->config()->get('edge-properties') !== FALSE;
   }
 
   /**

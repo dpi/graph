@@ -16,9 +16,12 @@ graph.settings:
             - totals
             - timings
             - store
-    properties:
+    node-properties:
       type: boolean
-      label: "Whether the Graph tab shows the node's properties, as the graph stores them, in a table under Uses"
+      label: 'Whether the Graph tab shows the node props, as stored in the graph, in the Node properties table'
+    edge-properties:
+      type: boolean
+      label: 'Whether the Graph tab shows the edges out of the node and the edges into the node, with the edge props, in the two Edge properties tables'
     list-missing-entities:
       type: boolean
       label: 'Whether the Graph tab lists the nodes of entities that no longer exist, by entity type and id'

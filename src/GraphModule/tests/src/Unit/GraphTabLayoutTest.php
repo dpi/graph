@@ -23,11 +23,12 @@ final class GraphTabLayoutTest extends UnitTestCase {
    * Tests the default layout.
    */
   public function testDefaults(): void {
-    self::assertSame("map\nused-by, uses\nproperties", GraphTabLayout::defaults()->toText());
+    self::assertSame("map\nused-by, uses\nnode-properties\nedge-properties-out | edge-properties-in", GraphTabLayout::defaults()->toText());
     self::assertSame([
       ['columns' => [['map']]],
       ['columns' => [['used-by', 'uses']]],
-      ['columns' => [['properties']]],
+      ['columns' => [['node-properties']]],
+      ['columns' => [['edge-properties-out'], ['edge-properties-in']]],
     ], GraphTabLayout::defaults()->toConfig());
   }
 
@@ -35,13 +36,14 @@ final class GraphTabLayoutTest extends UnitTestCase {
    * Text is read as sections, columns and blocks, and written back the same.
    */
   public function testText(): void {
-    $layout = GraphTabLayout::fromText("map\n\n used-by|uses \r\nproperties |\n");
+    $layout = GraphTabLayout::fromText("map\n\n used-by|uses \r\nnode-properties |\nedge-properties-in,edge-properties-out ");
     self::assertSame([
       [[GraphTabBlock::Map]],
       [[GraphTabBlock::UsedBy], [GraphTabBlock::Uses]],
-      [[GraphTabBlock::Properties], []],
+      [[GraphTabBlock::NodeProperties], []],
+      [[GraphTabBlock::EdgePropertiesIn, GraphTabBlock::EdgePropertiesOut]],
     ], $layout->sections);
-    self::assertSame("map\nused-by | uses\nproperties |", $layout->toText());
+    self::assertSame("map\nused-by | uses\nnode-properties |\nedge-properties-in, edge-properties-out", $layout->toText());
     self::assertEquals($layout, GraphTabLayout::fromText($layout->toText()));
     self::assertEquals([[[], [GraphTabBlock::Map, GraphTabBlock::Uses]]], GraphTabLayout::fromText('| map, uses')->sections);
   }
@@ -70,7 +72,7 @@ final class GraphTabLayoutTest extends UnitTestCase {
    *   The text, and the start of the error.
    */
   public static function providerInvalidText(): iterable {
-    yield 'unknown block' => ["map\ntable", 'table is not a block. The blocks are map, used-by, uses, properties.'];
+    yield 'unknown block' => ["map\ntable", 'table is not a block. The blocks are map, used-by, uses, node-properties, edge-properties-out, edge-properties-in.'];
     yield 'block twice' => ["uses\nmap | uses", 'The block uses is in the layout twice.'];
     yield 'block twice in a column' => ['map, map', 'The block map is in the layout twice.'];
     yield 'three columns' => ['map | uses | used-by', 'A section has one or 2 columns, not 3.'];
@@ -82,17 +84,20 @@ final class GraphTabLayoutTest extends UnitTestCase {
   public function testConfig(): void {
     $layout = GraphTabLayout::fromConfig([
       ['columns' => [['map', 'table'], ['uses'], ['used-by']]],
-      ['columns' => [['uses', 'properties']]],
+      ['columns' => [['uses', 'node-properties']]],
+      ['columns' => [['properties', 'edge-properties'], ['edge-properties-out', 'edge-properties-in']]],
       ['columns' => 'map'],
       'section',
     ]);
     self::assertSame([
       [[GraphTabBlock::Map], [GraphTabBlock::Uses]],
-      [[GraphTabBlock::Properties]],
+      [[GraphTabBlock::NodeProperties]],
+      [[], [GraphTabBlock::EdgePropertiesOut, GraphTabBlock::EdgePropertiesIn]],
     ], $layout->sections);
     self::assertSame([
       ['columns' => [['map'], ['uses']]],
-      ['columns' => [['properties']]],
+      ['columns' => [['node-properties']]],
+      ['columns' => [[], ['edge-properties-out', 'edge-properties-in']]],
     ], $layout->toConfig());
     self::assertEquals($layout, GraphTabLayout::fromConfig($layout->toConfig()));
   }
@@ -117,7 +122,7 @@ final class GraphTabLayoutTest extends UnitTestCase {
    * Each block has a label.
    */
   public function testLabels(): void {
-    self::assertSame(['Map', 'Used by', 'Uses', 'Properties'], \array_map(static fn (GraphTabBlock $block): string => $block->label()->getUntranslatedString(), GraphTabBlock::cases()));
+    self::assertSame(['Map', 'Used by', 'Uses', 'Node properties', 'Edge properties out', 'Edge properties in'], \array_map(static fn (GraphTabBlock $block): string => $block->label()->getUntranslatedString(), GraphTabBlock::cases()));
   }
 
 }

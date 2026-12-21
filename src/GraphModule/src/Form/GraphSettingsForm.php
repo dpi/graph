@@ -152,11 +152,17 @@ final class GraphSettingsForm extends ConfigFormBase {
       '#description' => $this->t('Lists references to entities that no longer exist, such as a deleted media item, by entity type and id, for example <em>Media 12 (missing)</em>. Disabled, these references are counted as not listed.'),
       '#config_target' => 'graph.settings:list-missing-entities',
     ];
-    $form['tab']['properties'] = [
+    $form['tab']['node-properties'] = [
       '#type' => 'checkbox',
-      '#title' => $this->t('Properties'),
-      '#description' => $this->t("A table of the node's properties, as the graph stores them, under Uses. Disabled, the Graph tab has no Properties table."),
-      '#config_target' => 'graph.settings:properties',
+      '#title' => $this->t('Node properties'),
+      '#description' => $this->t("A table of the node's properties, as the graph stores them, under Uses. Disabled, the Graph tab has no Node properties table."),
+      '#config_target' => 'graph.settings:node-properties',
+    ];
+    $form['tab']['edge-properties'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Edge properties'),
+      '#description' => $this->t('The tables of the edges out of the node and into the node, with the properties of each edge, as the graph stores them. Disabled, the Graph tab has no Edge properties tables.'),
+      '#config_target' => 'graph.settings:edge-properties',
     ];
 
     $form['map'] = [

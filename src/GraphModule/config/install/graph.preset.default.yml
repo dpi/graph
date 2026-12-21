@@ -58,4 +58,10 @@ layout:
   -
     columns:
       -
-        - properties
+        - node-properties
+  -
+    columns:
+      -
+        - edge-properties-out
+      -
+        - edge-properties-in

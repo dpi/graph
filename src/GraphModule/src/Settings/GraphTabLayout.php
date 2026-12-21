@@ -64,7 +64,8 @@ final readonly class GraphTabLayout {
     return new self(sections: [
       [[GraphTabBlock::Map]],
       [[GraphTabBlock::UsedBy, GraphTabBlock::Uses]],
-      [[GraphTabBlock::Properties]],
+      [[GraphTabBlock::NodeProperties]],
+      [[GraphTabBlock::EdgePropertiesOut], [GraphTabBlock::EdgePropertiesIn]],
     ]);
   }
 
@@ -129,7 +130,8 @@ final readonly class GraphTabLayout {
    * @code
    * map
    * used-by | uses
-   * properties
+   * node-properties
+   * edge-properties-out | edge-properties-in
    * @endcode
    *
    * @throws \InvalidArgumentException
