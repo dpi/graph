@@ -17,6 +17,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\graph\Display\GraphEntities;
 use Drupal\graph\Settings\Preset;
 use Drupal\reachability\Report as Reports;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -35,6 +36,8 @@ final readonly class EntityReachabilityController implements ContainerInjectionI
     private TimeInterface $time,
     #[Autowire(service: 'current_user')]
     private AccountInterface $currentUser,
+    #[Autowire(service: 'logger.channel.reachability')]
+    private LoggerInterface $logger,
   ) {
   }
 
@@ -60,8 +63,25 @@ final readonly class EntityReachabilityController implements ContainerInjectionI
    * @phpstan-return array<string, mixed>
    */
   public function __invoke(Node\NodeInterface $subject, Preset $preset): array {
+    try {
+      $urls = $this->urls->for($subject, $preset, $this->reports($this->currentUser));
+    }
+    catch (\Exception $e) {
+      // The graph cannot be read. For example, a graph that was never built has no schema.
+      $this->logger->warning('The Reachability tab of @node could not read the graph: @message', [
+        '@node' => (string) $subject->id(),
+        '@message' => $e->getMessage(),
+      ]);
+
+      return [
+        '#markup' => '<p>' . new TranslatableMarkup('The graph cannot be read. The error is in the log. If the graph was never built, build the graph with <code>dr graph:seed</code>.') . '</p>',
+        // The graph changes without invalidating any cache tag.
+        '#cache' => ['max-age' => 0],
+      ];
+    }
+
     return Reports\Pinto\EntityReachability::create(
-      urls: $this->urls->for($subject, $preset, $this->reports($this->currentUser)),
+      urls: $urls,
       path: fn(Reports\EntityUrl $url): array => $this->entities->path($url->usage, $subject),
       dateFormatter: $this->dateFormatter,
       now: \DateTimeImmutable::createFromTimestamp($this->time->getCurrentTime()),

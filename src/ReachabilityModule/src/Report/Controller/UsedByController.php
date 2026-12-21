@@ -13,6 +13,8 @@ use Drupal\graph\Settings\GraphPresets;
 use Drupal\graph\Ui\Tab\GraphTabBuilder;
 use Drupal\reachability\Report as Reports;
 use Drupal\reachability\Url\GraphUrls;
+use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -30,6 +32,8 @@ final readonly class UsedByController implements ContainerInjectionInterface {
     private GraphPresets $presets,
     private GraphTabBuilder $graphTab,
     private GraphEntities $entities,
+    #[Autowire(service: 'logger.channel.reachability')]
+    private LoggerInterface $logger,
   ) {
   }
 
@@ -66,8 +70,45 @@ final readonly class UsedByController implements ContainerInjectionInterface {
       Reports\ReachabilityReport::Links => [$this->graphUrls->resolve($url)[1] ?? NULL],
       Reports\ReachabilityReport::Media => \array_map(Id\NodeId::of(...), $this->histories->origins($hash, $reachabilityReport)),
     };
+    try {
+      $sections = $this->sections(\array_filter($ids));
+      $empty = match ($reachabilityReport) {
+        Reports\ReachabilityReport::Links => new TranslatableMarkup('The URL is not in the graph.'),
+        Reports\ReachabilityReport::Media => new TranslatableMarkup('No media item of the URL is in the graph.'),
+      };
+    }
+    catch (\Exception $e) {
+      $this->logger->warning('The Used by page of @url could not read the graph: @message', [
+        '@url' => $url,
+        '@message' => $e->getMessage(),
+      ]);
+      $sections = [];
+      $empty = new TranslatableMarkup('The graph cannot be read. The error is in the log. If the graph was never built, build the graph with <code>dr graph:seed</code>.');
+    }
+
+    return [
+      '#type' => 'container',
+      '#attributes' => ['id' => self::id($hash)],
+      'content' => $sections === [] ? ['#markup' => $empty] : $sections,
+      // The graph changes without invalidating any cache tag.
+      '#cache' => ['max-age' => 0],
+    ];
+  }
+
+  /**
+   * Builds a section of what uses each node that the user can view.
+   *
+   * A section has a heading with the node label when there is more than one section.
+   *
+   * @phpstan-param array<int, \Dpi\Graph\Id\NodeId> $ids
+   * @phpstan-return list<array<string, mixed>>
+   *
+   * @throws \Exception
+   *   When the graph cannot be read, such as a graph never built, which has no schema.
+   */
+  private function sections(array $ids): array {
     $nodes = [];
-    foreach (\array_filter($ids) as $id) {
+    foreach ($ids as $id) {
       $node = $this->graph->loadNode($id);
       if ($node !== NULL && $this->entities->viewable($node->node)) {
         $nodes[] = $node;
@@ -82,18 +123,7 @@ final readonly class UsedByController implements ContainerInjectionInterface {
       ];
     }
 
-    $empty = match ($reachabilityReport) {
-      Reports\ReachabilityReport::Links => new TranslatableMarkup('The URL is not in the graph.'),
-      Reports\ReachabilityReport::Media => new TranslatableMarkup('No media item of the URL is in the graph.'),
-    };
-
-    return [
-      '#type' => 'container',
-      '#attributes' => ['id' => self::id($hash)],
-      'content' => $sections === [] ? ['#markup' => $empty] : $sections,
-      // The graph changes without invalidating any cache tag.
-      '#cache' => ['max-age' => 0],
-    ];
+    return $sections;
   }
 
 }

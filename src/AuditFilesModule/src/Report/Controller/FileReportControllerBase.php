@@ -8,6 +8,8 @@ use Drupal\auditfiles\Form\ReportFilterForm;
 use Drupal\auditfiles\Report as Reports;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Form\FormBuilderInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolverInterface;
@@ -60,6 +62,13 @@ abstract class FileReportControllerBase implements ContainerInjectionInterface {
    */
   private ?ArgumentResolverInterface $argumentResolver = NULL;
 
+  /**
+   * Logs the error when the graph cannot be read.
+   *
+   * The logger is set in create(), together with the form builder.
+   */
+  private ?LoggerInterface $logger = NULL;
+
   final public static function create(ContainerInterface $container): static {
     $controller = $container->get(static::class);
     \assert($controller instanceof static);
@@ -67,6 +76,9 @@ abstract class FileReportControllerBase implements ContainerInjectionInterface {
     $argumentResolver = $container->get(ArgumentResolverInterface::class);
     \assert($argumentResolver instanceof ArgumentResolverInterface);
     $controller->argumentResolver = $argumentResolver;
+    $logger = $container->get('logger.channel.auditfiles');
+    \assert($logger instanceof LoggerInterface);
+    $controller->logger = $logger;
 
     return $controller;
   }
@@ -89,10 +101,28 @@ abstract class FileReportControllerBase implements ContainerInjectionInterface {
    *
    * Without a request or an argument resolver, such as in a test, report() is called with the defaults.
    *
+   * When the graph cannot be read, the page has a message in place of the report, and the error is logged. For example,
+   * a graph that was never built has no schema.
+   *
    * @phpstan-return array<string, mixed>
    */
   final public function __invoke(?Request $request = NULL): array {
-    $report = ($request === NULL || $this->argumentResolver === NULL ? $this->report() : $this->report(...$this->argumentResolver->getArguments($request, $this->report(...))))();
+    $arguments = $request === NULL || $this->argumentResolver === NULL ? [] : $this->argumentResolver->getArguments($request, $this->report(...));
+    try {
+      $report = $this->report(...$arguments)();
+    }
+    catch (\Exception $e) {
+      $this->logger?->warning('The report of @controller could not read the graph: @message', [
+        '@controller' => static::class,
+        '@message' => $e->getMessage(),
+      ]);
+
+      return [
+        '#markup' => '<p>' . new TranslatableMarkup('The graph cannot be read. The error is in the log. If the graph was never built, build the graph with <code>dr graph:seed</code>.') . '</p>',
+        // The graph changes without invalidating any cache tag.
+        '#cache' => ['max-age' => 0],
+      ];
+    }
     if (!static::PROPS_FILTER || $this->formBuilder === NULL) {
       return $report;
     }
