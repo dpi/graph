@@ -10,6 +10,9 @@ use Drupal\auditfiles\AuditedGraph;
 use Drupal\auditfiles\MediaFileMap;
 use Drupal\auditfiles\Report as Reports;
 use Drupal\auditfiles\Report\BrokenMedia\Pinto as BrokenMediaPinto;
+use Drupal\field\Entity\FieldConfig;
+use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\media\Entity\MediaType;
 use Drupal\Tests\auditfiles\Kernel\Report\MediaReportTestBase;
 use PHPUnit\Framework\Attributes;
 
@@ -24,6 +27,8 @@ use PHPUnit\Framework\Attributes;
 #[Attributes\Group('auditfiles')]
 #[Attributes\RunTestsInSeparateProcesses]
 final class BrokenMediaTest extends MediaReportTestBase {
+
+  protected static $modules = ['graph_field_test'];
 
   /**
    * Tests that the report lists a media item without a file entity, and a media item without a file on disk.
@@ -96,6 +101,36 @@ final class BrokenMediaTest extends MediaReportTestBase {
       ['Poster', 'image', 'public://poster.png', 'File not on disk'],
     ]);
     $this->assertReportPage('auditfiles.broken_media', self::filtered($path, 'bundle: image'), ['Poster'], ['Floor plan'], [1, 4], [['Media', 'Problem'], ['Poster', 'File not on disk']]);
+  }
+
+  /**
+   * Tests that the report reads the file of a media item whose source field type extends the file field item.
+   *
+   * The field type id is not the id of a core field type. The media item with a file is not listed. The media item
+   * without a file on disk is listed with the file.
+   */
+  public function testFileItemSubclass(): void {
+    FieldStorageConfig::create(['entity_type' => 'media', 'field_name' => 'field_media_attachment', 'type' => 'graph_field_test_attachment'])->save();
+    MediaType::create(['id' => 'attachment', 'label' => 'Attachment', 'source' => 'file', 'source_configuration' => ['source_field' => 'field_media_attachment']])->save();
+    FieldConfig::create(['entity_type' => 'media', 'bundle' => 'attachment', 'field_name' => 'field_media_attachment', 'label' => 'Attachment'])->save();
+    $this->createFileMedia('attachment', 'Handbook', $this->createFile('public://handbook.pdf', 'handbook'));
+    $this->createFileMedia('attachment', 'Minutes', $this->createFile('public://minutes.pdf', NULL));
+    $this->build(['file', 'media', 'node']);
+
+    $props = [];
+    foreach ($this->files()->media(ofFiles: FALSE) as $nodeProps) {
+      $props[(string) $nodeProps->string('label')] = [$nodeProps->string(Bridge\Source\EventListener\EntityPropsListener::SOURCE_FIELD), $nodeProps->bool(Bridge\Source\EventListener\EntityPropsListener::MANAGED_FILE)];
+    }
+    \ksort($props);
+    self::assertSame([
+      'Handbook' => ['field_media_attachment', TRUE],
+      'Minutes' => ['field_media_attachment', TRUE],
+    ], $props);
+
+    $controller = new Reports\BrokenMedia\Controller\BrokenMediaController($this->brokenMedia(), $this->reportTable());
+    self::assertSame([
+      ['Minutes', 'attachment', 'public://minutes.pdf', 'File not on disk'],
+    ], $this->rows($controller->report()->table, [0, 1, 2, 3]));
   }
 
   /**

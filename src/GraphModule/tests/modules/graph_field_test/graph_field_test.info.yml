@@ -1,0 +1,6 @@
+name: 'Graph field test'
+type: module
+description: 'Provides a field type for the Graph tests.'
+package: Testing
+dependencies:
+  - drupal:file

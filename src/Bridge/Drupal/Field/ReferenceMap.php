@@ -15,6 +15,7 @@ use Dpi\Graph\Bridge\Drupal as Bridge;
 use Drupal\Core\Entity\ContentEntityTypeInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Field\Plugin\Field\FieldType\EntityReferenceItem;
 use Drupal\link\LinkItemInterface;
 use Drupal\text\Plugin\Field\FieldType\TextItemBase;
 use Drupal\user\EntityOwnerInterface;
@@ -23,8 +24,11 @@ use Drupal\user\EntityOwnerInterface;
  * Finds the reference fields of each entity type and bundle.
  *
  * The fields are worked out once from the field definitions. A reference
- * field is a field of one of TYPES whose target is a content entity type.
- * These fields are skipped:
+ * field is a field whose item class is an entity reference item
+ * (EntityReferenceItem), and whose target is a content entity type. The entity
+ * reference, file and image fields are reference fields. So is a field type
+ * of another module whose item class extends one of these item classes. These
+ * fields are skipped:
  *
  * - references to config entities, such as the node `type` and the user `roles`
  * - the fields that only record who made a revision or a translation
@@ -41,11 +45,6 @@ use Drupal\user\EntityOwnerInterface;
  */
 final class ReferenceMap
 {
-    /**
-     * Field types that reference one entity type, set by the field `target_type` setting.
-     */
-    public const TYPES = ['entity_reference', 'entity_reference_revisions', 'file', 'image'];
-
     /**
      * The field type of Dynamic Entity Reference.
      *
@@ -168,7 +167,8 @@ final class ReferenceMap
                 }
                 continue;
             }
-            if (!in_array($definition->getType(), self::TYPES, true)) {
+            // A field type that extends a reference item has another field type id, so the item class is checked.
+            if (!is_a($definition->getItemDefinition()->getClass(), EntityReferenceItem::class, true)) {
                 continue;
             }
             $target = $definition->getSetting('target_type');
