@@ -64,6 +64,7 @@ final class EntityGraphSourceTest extends KernelTestBase {
     'block_content',
     'dynamic_entity_reference',
     'graph',
+    'graph_field_test',
   ];
 
   protected function setUp(): void {
@@ -436,6 +437,34 @@ final class EntityGraphSourceTest extends KernelTestBase {
     $expected = [self::nodeId($image)->value => $edge, self::nodeId($article)->value => $edge, 'drupal:config:node_type:page' => ['current' => TRUE, 'field' => 'type', 'langcode' => '*', 'references' => ['bundle:type:*:current'], 'relation' => Bridge\Source\Edge\Relation::BUNDLE]];
     \ksort($expected);
     self::assertSame($expected, $edges);
+  }
+
+  /**
+   * Tests that a field whose item class extends a reference item is an edge to the target of each item.
+   *
+   * The field type id is not the id of a core field type.
+   */
+  public function testReferenceItemSubclass(): void {
+    FieldStorageConfig::create(['entity_type' => 'node', 'field_name' => 'field_attachment', 'type' => 'graph_field_test_attachment'])->save();
+    FieldConfig::create(['entity_type' => 'node', 'bundle' => 'page', 'field_name' => 'field_attachment', 'label' => 'Attachment'])->save();
+    $file = File::create(['uri' => 'public://attachment.txt', 'filename' => 'attachment.txt']);
+    $file->save();
+    $page = Node::create(['type' => 'page', 'title' => 'FAQ', 'field_attachment' => ['target_id' => $file->id()]]);
+    $page->save();
+
+    $this->build(['file', 'node']);
+
+    $edges = [];
+    foreach ($this->graph->edges() as $edge => $edgeProps) {
+      if ($edge->from->id() === self::nodeId($page) && $edge->to->id() === self::nodeId($file)) {
+        $props = self::withoutOrigins($edgeProps->toArray());
+        \ksort($props);
+        $edges[] = $props;
+      }
+    }
+    self::assertSame([
+      ['current' => TRUE, 'field' => 'field_attachment', 'langcode' => '*', 'references' => ['reference:field_attachment:*:current'], 'relation' => Bridge\Source\Edge\Relation::REFERENCE],
+    ], $edges);
   }
 
   /**
