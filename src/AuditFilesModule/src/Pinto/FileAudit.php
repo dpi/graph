@@ -40,8 +40,11 @@ final class FileAudit implements RefinableCacheableDependencyInterface {
    *   is disabled.
    * @param string $diagramUrl
    *   The URL of the diagram data (FileAuditDiagramController). The data has the state and findings of each report,
-   *   and the count of each record. The diagram script fetches the data, so the page is the same for every request,
-   *   and can be cached.
+   *   and the count of each record. The diagram script fetches the data, so the page can be cached.
+   * @param string $requests
+   *   The parts of the diagram data in each request (DiagramRequests), as JSON. For example,
+   *   `[["counts","orphaned-files"],["broken-file-links"]]`. The diagram script sends a request to the diagram data
+   *   URL for each list of parts.
    */
   public function __construct(
     public readonly array $reports,
@@ -49,6 +52,7 @@ final class FileAudit implements RefinableCacheableDependencyInterface {
     public readonly array $urls,
     public readonly array $recordUrls,
     public readonly string $diagramUrl,
+    public readonly string $requests,
   ) {
   }
 

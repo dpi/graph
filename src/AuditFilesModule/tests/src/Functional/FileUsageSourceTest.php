@@ -104,8 +104,8 @@ final class FileUsageSourceTest extends BrowserTestBase {
     // In the File audit diagram data, a report with findings is failing and counts the findings. The finding is one
     // file entity without usage. A report without findings is ok.
     [$reports, $counts] = $this->diagram();
-    self::assertSame(['state' => 'failing', 'findings' => 1], $reports['unused-files'] ?? NULL);
-    self::assertSame(['state' => 'ok', 'findings' => 0], $reports['dangling-usage'] ?? NULL);
+    self::assertSame(['state' => 'failing', 'findings' => 1, 'record' => 'file-entity'], $reports['unused-files'] ?? NULL);
+    self::assertSame(['state' => 'ok', 'findings' => 0, 'record' => 'usage'], $reports['dangling-usage'] ?? NULL);
     // The count of each record: two file entities, one with usage.
     self::assertSame(2, $counts['file-entity'] ?? NULL);
     self::assertSame(1, $counts['usage'] ?? NULL);
@@ -177,6 +177,8 @@ final class FileUsageSourceTest extends BrowserTestBase {
     $this->assertSession()->elementTextEquals('xpath', '//*[contains(@class, "record") and contains(@class, "file-entity")]//*[contains(@class, "badge")]', '–');
     $this->assertSession()->elementExists('xpath', '//a[contains(@class, "pending")][title = "Unused files"]');
     $this->assertSession()->elementAttributeContains('css', '.auditfiles-diagram', 'data-url', '/admin/reports/file-audit/diagram');
+    // The diagram script fetches the diagram data in the requests of the page.
+    $this->assertSession()->elementAttributeContains('css', '.auditfiles-diagram', 'data-requests', '"counts"');
     // The diagram styles and script are files, for a strict Content Security Policy. The page has no style element or
     // attribute.
     $this->assertSession()->elementNotExists('xpath', '//*[contains(@class, "auditfiles-diagram")]//style | //*[contains(@class, "auditfiles-diagram")]/descendant-or-self::*[@style]');
@@ -198,7 +200,7 @@ final class FileUsageSourceTest extends BrowserTestBase {
     [$reports, $counts] = $this->diagram();
     self::assertArrayHasKey('file-entity', $counts);
     self::assertNull($counts['file-entity']);
-    self::assertSame(['state' => 'empty', 'findings' => 0], $reports['unused-files'] ?? NULL);
+    self::assertSame(['state' => 'empty', 'findings' => 0, 'record' => 'file-entity'], $reports['unused-files'] ?? NULL);
   }
 
   /**

@@ -4,22 +4,17 @@ declare(strict_types=1);
 
 namespace Drupal\auditfiles\Controller;
 
+use Drupal\auditfiles\DiagramRequests;
 use Drupal\auditfiles\EnabledReports;
 use Drupal\auditfiles\Report as Reports;
+use Drupal\auditfiles\ReportState;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Returns the File audit diagram data as JSON.
- *
- * The data has the state and the number of findings of each enabled check, and the number of items in each record
- * (FileReports). The diagram script (auditfiles-file-audit.js) fetches the data, so the File audit page is the same
- * for every request.
- *
- * Every record is counted, and the entries of every check are counted (EntryCollection::count()). No check builds the
- * entries, but the response takes as long as all the counts together. The graph changes without invalidating a cache
- * tag, so the response is never cached.
  *
  * @internal
  */
@@ -28,6 +23,7 @@ final class FileAuditDiagramController implements ContainerInjectionInterface {
   public function __construct(
     private readonly Reports\FileReports $reports,
     private readonly EnabledReports $enabledReports,
+    private readonly DiagramRequests $diagramRequests,
   ) {
   }
 
@@ -39,21 +35,35 @@ final class FileAuditDiagramController implements ContainerInjectionInterface {
 
   /**
    * Builds the diagram data.
-   *
-   * The `reports` are keyed by check (AuditReport). Each check has a `state` (`ok`, `failing` or `empty`) and the
-   * number of `findings`, which is 0 unless the check is failing. The `counts` are keyed by record (`disk`,
-   * `file-entity`, `usage`, `references`, `media`). A count is NULL when the graph cannot be counted.
    */
-  public function __invoke(): JsonResponse {
-    $counts = $this->reports->counts();
-
-    $reports = [];
-    foreach ($this->enabledReports->checks() as $check) {
-      [$state, $findings] = $this->reports->state($check, $counts[$check->record()]);
-      $reports[$check->value] = ['state' => $state->value, 'findings' => $findings];
+  public function __invoke(Request $request): JsonResponse {
+    $parts = $this->diagramRequests->parts();
+    $asked = $request->query->getString('parts');
+    if ($asked !== '') {
+      $parts = \array_intersect($parts, \explode(',', $asked)) |> \array_values(...);
     }
 
-    return new JsonResponse(['reports' => $reports, 'counts' => $counts]);
+    $data = ['reports' => []];
+    $counts = NULL;
+    if (\in_array(DiagramRequests::COUNTS, $parts, TRUE)) {
+      $counts = $this->diagramRequests->measure(DiagramRequests::COUNTS, $this->reports->counts(...));
+      $data['counts'] = $counts;
+    }
+
+    foreach ($this->enabledReports->checks() as $check) {
+      if (!\in_array($check->value, $parts, TRUE)) {
+        continue;
+      }
+      // The entries are counted even when the checked record is empty, so the time of the check is the time of a full
+      // count.
+      [$state, $findings] = $this->diagramRequests->measure($check->value, fn(): array => $this->reports->findings($check));
+      if ($counts !== NULL && \in_array($counts[$check->record()] ?? NULL, [NULL, 0], TRUE)) {
+        [$state, $findings] = [ReportState::Empty, 0];
+      }
+      $data['reports'][$check->value] = ['state' => $state->value, 'findings' => $findings, 'record' => $check->record()];
+    }
+
+    return new JsonResponse($data);
   }
 
 }
