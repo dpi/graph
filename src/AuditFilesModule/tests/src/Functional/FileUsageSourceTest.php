@@ -178,7 +178,7 @@ final class FileUsageSourceTest extends BrowserTestBase {
     $this->assertSession()->elementExists('xpath', '//a[contains(@class, "pending")][title = "Unused files"]');
     $this->assertSession()->elementAttributeContains('css', '.auditfiles-diagram', 'data-url', '/admin/reports/file-audit/diagram');
     // The diagram script fetches the diagram data in the requests of the page.
-    $this->assertSession()->elementAttributeContains('css', '.auditfiles-diagram', 'data-requests', '"counts"');
+    $this->assertSession()->elementAttributeContains('css', '.auditfiles-diagram', 'data-requests', '"count:disk"');
     // The diagram styles and script are files, for a strict Content Security Policy. The page has no style element or
     // attribute.
     $this->assertSession()->elementNotExists('xpath', '//*[contains(@class, "auditfiles-diagram")]//style | //*[contains(@class, "auditfiles-diagram")]/descendant-or-self::*[@style]');

@@ -6,8 +6,9 @@
  * fetches the diagram data from the `data-url` of the diagram, and applies the data. The data has the state and
  * findings of each report, and the count of each record. The `data-requests` of the diagram splits the data into
  * requests, by the parts of each request. The requests are sent at once, and the data of each request is applied as
- * the data arrives. A report is empty when the count of the checked record is 0 or a dash. So a report stays pending
- * until the counts arrive, even when the state of the report arrives first.
+ * the data arrives. Each record count is a separate part. A report is empty when the count of the checked record is
+ * 0 or a dash. So a report stays pending until the count of the checked record arrives, even when the state of the
+ * report arrives first.
  *
  * The state of a report is a class on the report arrow, the arrow head and the report label. So the stylesheet
  * (auditfiles-file-audit.css) blends each colour to the state colour, and splits the arrow of a failing report. Each
@@ -242,23 +243,27 @@ const measure = (report, counter) => {
 };
 
 // The diagram data that arrived so far: the state, findings and checked record of each report, and the count of each
-// record. The counts are null until the counts arrive.
-const arrived = { reports: {}, counts: null };
+// record. A record is missing until the count of the record arrives.
+const arrived = { reports: {}, counts: {} };
 
 /**
  * Applies the diagram data of one request.
  *
  * The data has the state of each report, the findings of a failing report, and the count of each record. A request
- * can have only some of the reports, and no counts.
+ * can have only some of the reports, and only some of the counts.
  *
- * A report without counts could be empty, so the state of a report is applied only after the counts arrive. The state
- * of a report is then applied once, and an arrow never changes from ok or failing to empty.
+ * A report could be empty until the count of the checked record arrives, so the state of a report is applied only
+ * after that count arrives. The state of a report is then applied once, and an arrow never changes from ok or failing
+ * to empty. Each report waits only for the count of the checked record, not for the other counts.
  */
-const apply = ({ reports = {}, counts = null }) => {
+const apply = ({ reports = {}, counts = {} }) => {
   Object.assign(arrived.reports, reports);
-  arrived.counts ??= counts;
-  // The reports of this request. When the counts are in this request, the reports that arrived earlier too.
-  const ready = arrived.counts === null ? [] : Object.keys(counts ? arrived.reports : reports);
+  Object.assign(arrived.counts, counts);
+  // The reports of this request with a count, and the earlier reports whose count is in this request.
+  const ready = Object.keys(arrived.reports).filter((key) => {
+    const { record } = arrived.reports[key];
+    return Object.hasOwn(arrived.counts, record) && (Object.hasOwn(reports, key) || Object.hasOwn(counts, record));
+  });
   for (const key of ready) {
     const empty = !arrived.counts[arrived.reports[key].record];
     const { state, findings } = empty ? { state: 'empty', findings: 0 } : arrived.reports[key];
@@ -280,7 +285,7 @@ const apply = ({ reports = {}, counts = null }) => {
       }
     }
   }
-  for (const [key, count] of Object.entries(counts ?? {})) {
+  for (const [key, count] of Object.entries(counts)) {
     const badge = diagram.querySelector(`.record.${key} .badge`);
     if (badge) {
       roll(badge, count, BADGE);
@@ -306,8 +311,8 @@ if (diagram?.dataset.url) {
       // The data is applied one frame after the diagram is drawn as pending, so the colours blend from pending even
       // when the data arrives first.
       .then((data) => window.requestAnimationFrame(() => window.requestAnimationFrame(() => apply(data))))
-      // The reports of the request stay pending and grey when the data cannot be fetched. Every report stays pending
-      // when the counts cannot be fetched.
+      // The reports of the request stay pending and grey when the data cannot be fetched. The reports of a record stay
+      // pending when the count of the record cannot be fetched.
       .catch((error) => console.error('The File audit diagram\'s data cannot be fetched:', error));
   }
 }

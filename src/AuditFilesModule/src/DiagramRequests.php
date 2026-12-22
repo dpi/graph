@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\auditfiles;
 
+use Drupal\auditfiles\Report as Reports;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Cache\CacheTagsInvalidatorInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -12,10 +13,10 @@ use Symfony\Component\Stopwatch\Stopwatch;
 /**
  * Splits the File audit diagram data into requests by the time of each part.
  *
- * A part is a piece of the diagram data with a separate time. The parts are the record counts (COUNTS) and each
- * enabled check (AuditReport). The data is never cached, so each request gets fresh counts and states. Only the last
- * time of each part is cached, in a cache item for each part. The work of a part runs in measure(), which measures and
- * stores the time.
+ * A part is a piece of the diagram data with a separate time. The parts are the count of each record (count()) and
+ * each enabled check (AuditReport). The data is never cached, so each request gets fresh counts and states. Only the
+ * last time of each part is cached, in a cache item for each part. The work of a part runs in measure(), which
+ * measures and stores the time.
  *
  * A part that takes longer than THRESHOLD gets a separate request. The other parts with a time are packed into
  * requests, slowest first. Each request gets parts until the times add up to THRESHOLD. The parts without a time are
@@ -30,14 +31,14 @@ use Symfony\Component\Stopwatch\Stopwatch;
 final readonly class DiagramRequests {
 
   /**
-   * The part of the record counts.
-   */
-  public const COUNTS = 'counts';
-
-  /**
    * The cache tag of the pages that list the requests.
    */
   public const CACHE_TAG = 'auditfiles_diagram_requests';
+
+  /**
+   * The prefix of the count parts. For example, `count:disk` is the part of the count of files on disk.
+   */
+  private const COUNT = 'count:';
 
   /**
    * The time of a slow part, and the time of the fast parts in one request, in seconds.
@@ -68,13 +69,30 @@ final readonly class DiagramRequests {
   /**
    * Gets the parts of the diagram data.
    *
-   * For example, `['counts', 'orphaned-files', 'files-not-on-disk']` when two checks are enabled.
+   * For example, `['count:disk', …, 'count:media', 'orphaned-files', 'files-not-on-disk']` when two checks are
+   * enabled.
    *
    * @return list<string>
-   *   COUNTS, then the value of each enabled check (AuditReport).
+   *   The count part of each record (count()), then the value of each enabled check (AuditReport).
    */
   public function parts(): array {
-    return [self::COUNTS, ...\array_map(static fn(AuditReport $check): string => $check->value, $this->enabledReports->checks())];
+    return [
+      ...\array_map(self::count(...), Reports\FileReports::RECORDS),
+      ...\array_map(static fn(AuditReport $check): string => $check->value, $this->enabledReports->checks()),
+    ];
+  }
+
+  /**
+   * Gets the part of the count of a record.
+   *
+   * @param string $record
+   *   A record from FileReports::RECORDS, such as `disk`.
+   *
+   * @return string
+   *   The part, such as `count:disk`.
+   */
+  public static function count(string $record): string {
+    return self::COUNT . $record;
   }
 
   /**

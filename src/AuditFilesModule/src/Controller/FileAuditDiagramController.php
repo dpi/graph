@@ -43,13 +43,16 @@ final class FileAuditDiagramController implements ContainerInjectionInterface {
       $parts = \array_intersect($parts, \explode(',', $asked)) |> \array_values(...);
     }
 
-    $data = ['reports' => []];
-    $counts = NULL;
-    if (\in_array(DiagramRequests::COUNTS, $parts, TRUE)) {
-      $counts = $this->diagramRequests->measure(DiagramRequests::COUNTS, $this->reports->counts(...));
-      $data['counts'] = $counts;
+    // The counts of the records whose count part is in the request.
+    $counts = [];
+    foreach (Reports\FileReports::RECORDS as $record) {
+      $part = DiagramRequests::count($record);
+      if (\in_array($part, $parts, TRUE)) {
+        $counts[$record] = $this->diagramRequests->measure($part, fn(): ?int => $this->reports->count($record));
+      }
     }
 
+    $data = ['reports' => []];
     foreach ($this->enabledReports->checks() as $check) {
       if (!\in_array($check->value, $parts, TRUE)) {
         continue;
@@ -57,10 +60,16 @@ final class FileAuditDiagramController implements ContainerInjectionInterface {
       // The entries are counted even when the checked record is empty, so the time of the check is the time of a full
       // count.
       [$state, $findings] = $this->diagramRequests->measure($check->value, fn(): array => $this->reports->findings($check));
-      if ($counts !== NULL && \in_array($counts[$check->record()] ?? NULL, [NULL, 0], TRUE)) {
+      // A check is empty when the request has the count of the checked record, and the count is 0 or NULL. Otherwise the
+      // diagram script applies the count when the count arrives.
+      if (\array_key_exists($check->record(), $counts) && \in_array($counts[$check->record()], [NULL, 0], TRUE)) {
         [$state, $findings] = [ReportState::Empty, 0];
       }
       $data['reports'][$check->value] = ['state' => $state->value, 'findings' => $findings, 'record' => $check->record()];
+    }
+
+    if ($counts !== []) {
+      $data['counts'] = $counts;
     }
 
     return new JsonResponse($data);
