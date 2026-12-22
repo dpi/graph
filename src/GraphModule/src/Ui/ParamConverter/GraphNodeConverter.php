@@ -11,6 +11,7 @@ use Drupal\Core\Form\EnforcedResponseException;
 use Drupal\Core\ParamConverter\ParamConverterInterface;
 use Drupal\Core\Routing\LocalRedirectResponse;
 use Drupal\graph\Ui\Redirect\GraphNodeRedirectInterface;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
@@ -24,7 +25,9 @@ use Symfony\Component\Routing\Route;
  * `drupal:entity:node:12`. The node is loaded from the graph in the default connection and built from the stored props,
  * so a file on disk has a uri.
  *
- * An id is not found when the graph has no such node, or when no node can be built from the stored props.
+ * An id is not found when the graph has no such node, when no node can be built from the stored props, or when the
+ * graph cannot be read. For example, a graph that was never built has no schema. An error of reading the graph is
+ * logged.
  *
  * A node redirects to the URL nominated by the first graph.node_redirect service (GraphNodeRedirectInterface). For
  * example, the node of an entity redirects to the Graph tab of the entity. The redirect keeps the request query. The
@@ -46,6 +49,8 @@ final readonly class GraphNodeConverter implements ParamConverterInterface {
    *   redirect URL.
    * @param string|null $defaultConnection
    *   The default connection, or NULL when there is none.
+   * @param \Psr\Log\LoggerInterface|null $logger
+   *   Logs a graph that cannot be read.
    */
   public function __construct(
     #[AutowireServiceClosure(GraphStoreInterface::class)]
@@ -55,6 +60,8 @@ final readonly class GraphNodeConverter implements ParamConverterInterface {
     private ?RequestStack $requestStack = NULL,
     #[Autowire('%graph.default_connection%')]
     private ?string $defaultConnection = NULL,
+    #[Autowire(service: 'logger.channel.graph')]
+    private ?LoggerInterface $logger = NULL,
   ) {
   }
 
@@ -74,6 +81,14 @@ final readonly class GraphNodeConverter implements ParamConverterInterface {
       $node = ($this->graph)()->loadNode(Id\NodeId::of($value))?->node;
     }
     catch (\InvalidArgumentException) {
+      return NULL;
+    }
+    catch (\Exception $e) {
+      $this->logger?->warning('The node @node could not be read from the graph: @message', [
+        '@node' => $value,
+        '@message' => $e->getMessage(),
+      ]);
+
       return NULL;
     }
     if ($node === NULL) {

@@ -29,6 +29,7 @@ use Drupal\reachability\Routing\EntityNodeConverter;
 use Drupal\reachability\Routing\HistoryRoutes;
 use Drupal\reachability\Settings\ReachabilitySettings;
 use Drupal\reachability\Settings\ReachabilityTabStatus;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -73,6 +74,8 @@ final class ReachabilityLocalTask extends LocalTaskDefault implements ContainerF
     protected readonly ReachabilitySettings $settings,
     protected readonly Reports\EntityUrls $entityUrls,
     protected readonly GraphPresets $presets,
+    #[Autowire(service: 'logger.channel.reachability')]
+    protected readonly LoggerInterface $logger,
   ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
   }
@@ -165,7 +168,8 @@ final class ReachabilityLocalTask extends LocalTaskDefault implements ContainerF
   }
 
   /**
-   * Gets the worst status of the last fetches of the URLs an entity uses, or NULL when no URL is tracked.
+   * Gets the worst status of the last fetches of the URLs an entity uses, or NULL when no URL is tracked or the graph
+   * cannot be read.
    *
    * @return array{int|null}|null
    *   The status, or NULL for no status.
@@ -177,8 +181,20 @@ final class ReachabilityLocalTask extends LocalTaskDefault implements ContainerF
     }
 
     $node = EntityNodeConverter::node($entity);
+    try {
+      $urls = $this->entityUrls->for($node, $this->presets->for($node), $reports);
+    }
+    catch (\Exception $e) {
+      // The graph cannot be read. For example, a graph that was never built has no schema.
+      $this->logger->warning('The status of the Reachability tab of @node could not be read: @message', [
+        '@node' => (string) $node->id(),
+        '@message' => $e->getMessage(),
+      ]);
+
+      return NULL;
+    }
     $worst = NULL;
-    foreach ($this->entityUrls->for($node, $this->presets->for($node), $reports) as $url) {
+    foreach ($urls as $url) {
       $status = $url->entry->status;
       if ($url->tracked && ($worst === NULL || Reports\FetchStatus::of($status)->severity() > Reports\FetchStatus::of($worst[0])->severity())) {
         $worst = [$status];

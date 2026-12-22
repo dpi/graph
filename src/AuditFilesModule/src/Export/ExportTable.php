@@ -45,6 +45,21 @@ final readonly class ExportTable {
   }
 
   /**
+   * Reads the entries from the graph before a format writes the rows.
+   *
+   * A collection of entries (EntryCollection) keeps the entries once read, so the rows are built from the same entries.
+   * Reading first means that a graph that cannot be read fails before the download starts.
+   *
+   * @throws \Exception
+   *   When the graph cannot be read, such as a graph never built, which has no schema.
+   */
+  public function read(): void {
+    if ($this->entries instanceof Reports\EntryCollection) {
+      $this->entries->entries();
+    }
+  }
+
+  /**
    * Gets the column labels in order, which are the table header.
    *
    * @return list<string>

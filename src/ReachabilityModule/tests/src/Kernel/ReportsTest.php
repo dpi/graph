@@ -54,6 +54,7 @@ use Drupal\reachability\Url\TrackedUrl;
 use Drupal\reachability\Url\TrackedUrls;
 use Drupal\Tests\graph\Traits\GraphStoreTrait;
 use Drupal\Tests\media\Traits\MediaTypeCreationTrait;
+use Drupal\Tests\reachability\Log\RecordingLogger;
 use Drupal\Tests\SchemaCheckTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -892,6 +893,53 @@ final class ReportsTest extends KernelTestBase {
   }
 
   /**
+   * Tests that the pages work when the graph cannot be read.
+   *
+   * The URL table is synced, and then the graph is dropped, so the graph has no schema. The reports read the URL table,
+   * and the count of the Media report is the count of the media items. The Used by page and the Reachability tab of an
+   * entity show a message. The page of a node of the graph is not found. The label of the tab of an entity has no
+   * status. Each failed read of the graph is logged.
+   */
+  public function testUnreadableGraph(): void {
+    $page = $this->page('Talks', [self::VIDEO]);
+    $this->video('Keynote', self::VIDEO);
+    $this->sync();
+    $hash = TrackedUrl::hash(self::VIDEO);
+    $remote = $this->container->get(GraphUrls::class)->resolve(self::VIDEO)[1] ?? NULL;
+    self::assertInstanceOf(NodeId::class, $remote);
+    $this->default->drop();
+
+    $this->setUpCurrentUser([], ['access content', 'view media', 'access reachability links report', 'access reachability media report']);
+    $log = new RecordingLogger();
+    $this->container->get('logger.channel.reachability')->addLogger($log);
+    $unreadable = 'The graph cannot be read. The error is in the log. If the graph was never built, build the graph with <code>dr graph:seed</code>.';
+    $links = $this->request('/admin/reports/reachability/links');
+    self::assertSame(200, $links->getStatusCode());
+    self::assertStringContainsString('href="' . self::VIDEO . '"', (string) $links->getContent());
+    $media = $this->request('/admin/reports/reachability/media');
+    self::assertSame(200, $media->getStatusCode());
+    self::assertStringContainsString('aria-label="Used by: 1"', (string) $media->getContent());
+    foreach (['links', 'media'] as $report) {
+      $usedBy = $this->request('/admin/reports/reachability/' . $report . '/used-by/' . $hash);
+      self::assertSame(200, $usedBy->getStatusCode(), $report);
+      self::assertStringContainsString($unreadable, (string) $usedBy->getContent(), $report);
+    }
+    $tab = $this->request('/node/' . $page->id() . '/reachability');
+    self::assertSame(200, $tab->getStatusCode());
+    self::assertStringContainsString($unreadable, (string) $tab->getContent());
+    self::assertSame(404, $this->request('/admin/graph/' . $remote->value . '/reachability')->getStatusCode());
+    self::assertSame('Reachability', (string) $this->tab('entity.node.canonical', ['node' => $page], EntityTabs::ID_PREFIX . 'node')->getTitle());
+
+    self::assertSame([
+      'The Media report could not read the graph: @message',
+      'The Used by page of @url could not read the graph: @message',
+      'The Used by page of @url could not read the graph: @message',
+      'The Reachability tab of @node could not read the graph: @message',
+      'The status of the Reachability tab of @node could not be read: @message',
+    ], \array_column($log->records, 1));
+  }
+
+  /**
    * Tests reading the enabled reports from the settings.
    */
   public function testEnabledBySettings(): void {
@@ -991,6 +1039,7 @@ final class ReportsTest extends KernelTestBase {
       $this->container->get(ReachabilitySettings::class),
       $this->container->get(Reports\EntityUrls::class),
       $this->container->get(GraphPresets::class),
+      $this->container->get('logger.channel.reachability'),
     );
   }
 

@@ -4,6 +4,10 @@ services:
     # Tags a GraphSourceInterface graph.source (GraphServiceProvider).
     autoconfigure: true
 
+  logger.channel.auditfiles:
+    parent: logger.channel_base
+    arguments: [ 'auditfiles' ]
+
   Drupal\auditfiles\Source\FileUsageSource: ~
   Drupal\auditfiles\Sync\FileUsageSync:
     decorates: file.usage
