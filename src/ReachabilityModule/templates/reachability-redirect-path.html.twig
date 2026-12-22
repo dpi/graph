@@ -1,0 +1,20 @@
+{#
+/**
+ * @file
+ * The path of a redirected fetch: the URL that was fetched, then each redirect, one URL per line.
+ *
+ * Available variables:
+ * - lines: the URLs in the order that the fetch followed them. Each line has the label, such as Original, Then or
+ *   Finally, and the URL.
+ *
+ * @see \Drupal\reachability\Report\Pinto\RedirectPath
+ */
+#}
+{% types {
+  lines: 'list<array{label: \\Drupal\\Core\\StringTranslation\\TranslatableMarkup, url: string}>',
+} %}
+<ul class="reachability-history__path">
+  {% for line in lines %}
+    <li><span class="reachability-history__redirect-label">{{ line.label }}</span> <a href="{{ line.url }}" rel="noreferrer" target="_blank">{{ line.url }}</a></li>
+  {% endfor %}
+</ul>

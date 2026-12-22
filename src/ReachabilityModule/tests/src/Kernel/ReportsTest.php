@@ -34,6 +34,7 @@ use Drupal\reachability\Export;
 use Drupal\reachability\Fetch\Fetches;
 use Drupal\reachability\Fetch\FetchHosts;
 use Drupal\reachability\Fetch\FetchKind;
+use Drupal\reachability\Fetch\FetchRedirects;
 use Drupal\reachability\Fetch\FetchResult;
 use Drupal\reachability\Form\ReachabilitySettingsForm;
 use Drupal\reachability\Form\ReportFilterForm;
@@ -103,6 +104,7 @@ use function Safe\unlink;
 #[Attributes\CoversClass(Reports\UrlHistories::class)]
 #[Attributes\CoversClass(Reports\UrlHistoryView::class)]
 #[Attributes\CoversClass(Reports\Pinto\UrlHistoryBlock::class)]
+#[Attributes\CoversClass(Reports\Pinto\RedirectPath::class)]
 #[Attributes\CoversClass(Reports\Controller\UrlHistoryController::class)]
 #[Attributes\CoversClass(Reports\Controller\MediaHistoryController::class)]
 #[Attributes\CoversClass(Reports\Controller\GraphNodeHistoryController::class)]
@@ -342,6 +344,33 @@ final class ReportsTest extends KernelTestBase {
     $fetches->record(TrackedUrl::hash(self::VIDEO), FetchKind::Link, FetchResult::response(200), \DateTimeImmutable::createFromTimestamp(1767225600), 10);
     self::assertSame([self::VIDEO, self::PAGE], $sorted(Reports\ReachabilityReport::Links, 'fetched', \SortDirection::Descending));
     self::assertSame([200, 404], \array_column(\array_filter([...$report->entries(Reports\ReachabilityReport::Links, new Reports\UrlFilter())->entries, ...$report->entries(Reports\ReachabilityReport::Media, new Reports\UrlFilter())->entries], static fn(Reports\UrlEntry $entry): bool => $entry->url === self::VIDEO), 'status'));
+
+    // The redirected filter. The last fetch of the video's page followed no redirect. The page was never fetched, so
+    // the page matches neither value, and the export has no number of redirects for the page.
+    $redirected = static fn(string $redirected, ?string $status = NULL): array => \array_column($report->entries(Reports\ReachabilityReport::Links, new Reports\UrlFilter(status: $status, redirected: $redirected))->entries, 'url');
+    self::assertSame([], $redirected('yes'));
+    self::assertSame([self::VIDEO], $redirected('no'));
+    $row = \iterator_to_array($report->export(Reports\ReachabilityReport::Links, new Reports\UrlFilter(search: 'example'))->rows(), FALSE)[0];
+    self::assertSame([self::PAGE, NULL, NULL], [$row[0], $row[2], $row[3]]);
+    // A fetch of the page that was redirected twice. The final URL is the last redirect.
+    $fetches->record(TrackedUrl::hash(self::PAGE), FetchKind::Link, FetchResult::response(200, FetchRedirects::of(['https://example.com/b', 'https://example.com/c'])), \DateTimeImmutable::createFromTimestamp(1767225600), 10);
+    self::assertSame([self::PAGE], $redirected('yes'));
+    self::assertSame([self::VIDEO], $redirected('no'));
+    // The filter combines with the status filter.
+    self::assertSame([self::PAGE], $redirected('yes', '2xx'));
+    self::assertSame([], $redirected('yes', '4xx'));
+    self::assertSame([], $redirected('no', 'not-fetched'));
+    $links = $report->entries(Reports\ReachabilityReport::Links, new Reports\UrlFilter())->entries;
+    self::assertSame(['https://example.com/c', NULL], \array_map(static fn(Reports\UrlEntry $entry): ?string => $entry->finalUrl(), $links));
+    // The hash of the final URL is the hash of a tracked URL of the final URL.
+    self::assertSame([TrackedUrl::hash('https://example.com/c'), NULL], \array_column($links, 'finalUrlHash'));
+    self::assertSame([2, 0], \array_map(static fn(Reports\UrlEntry $entry): int => \count($entry->redirects ?? FetchRedirects::none()), $links));
+    // The value of the filter ignores case. Any other value selects every URL.
+    self::assertSame(['redirected' => 'yes'], Reports\UrlFilter::fromQuery(['redirected' => ' Yes '])->query());
+    self::assertSame(['redirected' => 'no'], Reports\UrlFilter::fromQuery(['redirected' => 'no'])->query());
+    self::assertFalse(Reports\UrlFilter::fromQuery(['redirected' => 'no'])->isEmpty());
+    self::assertNull((new Reports\UrlFilter(redirected: 'maybe'))->redirected);
+    self::assertTrue((new Reports\UrlFilter(redirected: 'maybe'))->isEmpty());
     self::assertSame([self::VIDEO, self::VIMEO], $sorted(Reports\ReachabilityReport::Media, 'host', \SortDirection::Descending));
     self::assertSame([self::VIMEO, self::VIDEO], $sorted(Reports\ReachabilityReport::Media, 'provider'));
     // Another column sorts by URL.
@@ -359,7 +388,10 @@ final class ReportsTest extends KernelTestBase {
     self::assertCount(1, $rows);
     self::assertSame([self::VIDEO, 404, 'www.youtube.com', 'youtube', \date(\DATE_ATOM, 1767225600), 'Current', 'Keynote'], \array_slice($rows[0], 0, 7));
     self::assertSame('No response', \iterator_to_array($report->export(Reports\ReachabilityReport::Media, new Reports\UrlFilter(host: 'vimeo.com'))->rows(), FALSE)[0][1]);
-    self::assertSame(['URL', 'Status', 'Redirects', 'Final URL', 'Host', 'Provider', 'Last fetched', 'Revisions', 'Linked from'], $report->export(Reports\ReachabilityReport::Links, new Reports\UrlFilter())->header());
+    // The Links export has the number of redirects of the last fetch, and the final URL.
+    $table = $report->export(Reports\ReachabilityReport::Links, new Reports\UrlFilter());
+    self::assertSame(['URL', 'Status', 'Redirects', 'Final URL', 'Host', 'Provider', 'Last fetched', 'Revisions', 'Linked from'], $table->header());
+    self::assertSame([[self::PAGE, 200, 2, 'https://example.com/c'], [self::VIDEO, 200, 0, NULL]], \array_map(static fn(array $row): array => \array_slice($row, 0, 4), \iterator_to_array($table->rows(), FALSE)));
 
     // The XLSX export fills the status cell with the colour of the status. CSV writes the status only.
     $file = tempnam(\sys_get_temp_dir(), 'xlsx');
@@ -395,6 +427,8 @@ final class ReportsTest extends KernelTestBase {
     self::assertStringContainsString('reachability-status reachability-status--neutral', $content);
     self::assertStringContainsString('name="status"', $content);
     self::assertStringContainsString('4xx Client error', $content);
+    // Only the Links report has the redirected filter.
+    self::assertStringContainsString('name="redirected"', $content);
     // Each sortable column links to the page sorted by the column. The Links report has no Host or Provider column.
     foreach (['Status', 'Last fetched'] as $column) {
       self::assertStringContainsString('order=' . \rawurlencode($column), \str_replace('+', '%20', $content));
@@ -429,6 +463,7 @@ final class ReportsTest extends KernelTestBase {
     // The Media report filters by the providers of its URLs.
     $media = (string) $this->request('/admin/reports/reachability/media?provider=youtube')->getContent();
     self::assertStringContainsString('name="provider"', $media);
+    self::assertStringNotContainsString('name="redirected"', $media);
     self::assertStringContainsString('<option value="youtube" selected="selected">youtube</option>', $media);
     self::assertStringNotContainsString('No URL matches the filter.', $media);
     self::assertStringContainsString('No URL matches the filter.', (string) $this->request('/admin/reports/reachability/media?provider=vimeo')->getContent());
@@ -616,9 +651,11 @@ final class ReportsTest extends KernelTestBase {
     $this->sync();
     $hash = TrackedUrl::hash(self::VIDEO);
     $fetches = $this->container->get(Fetches::class);
-    $fetches->record($hash, FetchKind::Link, FetchResult::response(200), \DateTimeImmutable::createFromTimestamp(1767225600), 10);
+    // The link fetches: one without a redirect, one with a redirect, and the last with two redirects.
+    $fetches->record($hash, FetchKind::Link, FetchResult::response(200), \DateTimeImmutable::createFromTimestamp(1767222000), 10);
+    $fetches->record($hash, FetchKind::Link, FetchResult::response(200, FetchRedirects::of(['https://www.youtube.com/one'])), \DateTimeImmutable::createFromTimestamp(1767225600), 10);
     $fetches->record($hash, FetchKind::Media, FetchResult::response(404), \DateTimeImmutable::createFromTimestamp(1767225600), 10);
-    $fetches->record($hash, FetchKind::Link, FetchResult::response(500), \DateTimeImmutable::createFromTimestamp(1767229200), 10);
+    $fetches->record($hash, FetchKind::Link, FetchResult::response(500, FetchRedirects::of(['https://www.youtube.com/a', 'https://www.youtube.com/b'])), \DateTimeImmutable::createFromTimestamp(1767229200), 10);
 
     $this->setUpCurrentUser([], ['access reachability links report']);
     $id = 'reachability-history-links-' . $hash;
@@ -633,8 +670,8 @@ final class ReportsTest extends KernelTestBase {
     self::assertStringNotContainsString('data-dialog-type="modal"', $report);
     self::assertStringNotContainsString('<span class="visually-hidden">History</span>', $report);
     // The panel opens with the skeleton of a compact history: the times of the summary, and one row of the table,
-    // which the script repeats for each of the two fetches kept. Only the template has an id.
-    self::assertMatchesRegularExpression('#<div data-hx-get="[^"]+/history/' . $hash . '\?compact=1"[^>]* ' . self::morphAttributes() . ' data-reachability-panel-template="reachability-panel-template-history" data-reachability-panel-rows="2" id=#', $report);
+    // which the script repeats for each of the three fetches kept. Only the template has an id.
+    self::assertMatchesRegularExpression('#<div data-hx-get="[^"]+/history/' . $hash . '\?compact=1"[^>]* ' . self::morphAttributes() . ' data-reachability-panel-template="reachability-panel-template-history" data-reachability-panel-rows="3" id=#', $report);
     self::assertSame(1, \preg_match('#<template id="reachability-panel-template-history">.*?</template>#s', $report, $template));
     self::assertStringContainsString('reachability-history--compact', $template[0]);
     self::assertStringContainsString('Next fetch (est.)', $template[0]);
@@ -642,6 +679,9 @@ final class ReportsTest extends KernelTestBase {
     self::assertSame(1, \substr_count($template[0], 'reachability-skeleton--status'));
     self::assertSame(1, \substr_count($template[0], ' id="'));
     self::assertStringNotContainsString('data-hx-', $template[0]);
+    // The last fetch of the video's page was redirected, so the final URL is under the URL.
+    self::assertMatchesRegularExpression('#<span class="reachability-final-url">\s*<span class="visually-hidden">Redirected to </span>\s*<a href="https://www\.youtube\.com/b"[^>]* title="https://www\.youtube\.com/b"#', $report);
+    self::assertSame(1, \substr_count($report, 'reachability-final-url'));
 
     $response = $this->request('/admin/reports/reachability/links/history/' . $hash);
     self::assertSame(200, $response->getStatusCode());
@@ -655,6 +695,14 @@ final class ReportsTest extends KernelTestBase {
     self::assertStringNotContainsString('Summary', $content);
     self::assertStringContainsString('reachability-status--success', $content);
     self::assertStringNotContainsString('reachability-status--warning', $content);
+    // The Redirects cell of a redirected fetch lists the path of the fetch, one URL per line: the URL fetched, each
+    // redirect before the last, and the final URL. A fetch without a redirect has an empty cell.
+    self::assertStringContainsString('<th class="reachability-history__redirects">Redirects</th>', $content);
+    $line = static fn(string $label, string $url): string => '<li><span class="reachability-history__redirect-label">' . $label . '</span>\s*<a href="' . \preg_quote($url, '#') . '"[^>]*>' . \preg_quote($url, '#') . '</a></li>';
+    $cell = static fn(int $fetched): string => '#<tr id="' . $id . '-' . $fetched . '"[^>]*>(?:(?!</tr>).)*<td class="reachability-history__redirects">\s*';
+    self::assertMatchesRegularExpression($cell(1767229200) . '<ul class="reachability-history__path">\s*' . $line('Original', self::VIDEO) . '\s*' . $line('Then', 'https://www.youtube.com/a') . '\s*' . $line('Finally', 'https://www.youtube.com/b') . '\s*</ul>#s', $content);
+    self::assertMatchesRegularExpression($cell(1767225600) . '<ul class="reachability-history__path">\s*' . $line('Original', self::VIDEO) . '\s*' . $line('Finally', 'https://www.youtube.com/one') . '\s*</ul>#s', $content);
+    self::assertMatchesRegularExpression($cell(1767222000) . '</td>#s', $content);
     // A recorded fetch does not start a fetch: the URL is still due.
     self::assertStringContainsString('Due now', $content);
     self::assertStringContainsString('data-hx-preserve', $content);
@@ -678,6 +726,8 @@ final class ReportsTest extends KernelTestBase {
     $panel = (string) $this->request('/admin/reports/reachability/links/history/' . $hash . '?compact=1')->getContent();
     self::assertStringContainsString('reachability-history--compact', $panel);
     self::assertStringContainsString($id . '-1767229200', $panel);
+    // The compact history has the same table, with the path of each redirected fetch.
+    self::assertSame(2, \substr_count($panel, '<ul class="reachability-history__path">'));
     self::assertStringNotContainsString('id="' . $id . '-0"', $panel);
     self::assertStringNotContainsString('id="' . $id . '-1"', $panel);
     self::assertStringContainsString('id="' . $id . '-2"', $panel);
@@ -694,6 +744,8 @@ final class ReportsTest extends KernelTestBase {
     $content = (string) $this->request('/admin/reports/reachability/media/history/' . $hash)->getContent();
     self::assertStringContainsString('reachability-status--warning', $content);
     self::assertStringNotContainsString('reachability-status--success', $content);
+    // A media fetch records no redirects, so the history of the Media report has no Redirects column.
+    self::assertStringNotContainsString('reachability-history__redirects', $content);
     self::assertSame(404, $this->request('/admin/reports/reachability/media/history/' . TrackedUrl::hash(self::PAGE))->getStatusCode());
 
     // The media tab shows the oEmbed fetches.
@@ -826,7 +878,7 @@ final class ReportsTest extends KernelTestBase {
     $this->sync();
     $hash = TrackedUrl::hash(self::VIDEO);
     $fetches = $this->container->get(Fetches::class);
-    $fetches->record($hash, FetchKind::Link, FetchResult::response(200), \DateTimeImmutable::createFromTimestamp(1767225600), 10);
+    $fetches->record($hash, FetchKind::Link, FetchResult::response(200, FetchRedirects::of(['https://www.youtube.com/final'])), \DateTimeImmutable::createFromTimestamp(1767225600), 10);
     $fetches->record($hash, FetchKind::Media, FetchResult::response(404), \DateTimeImmutable::createFromTimestamp(1767225600), 10);
 
     $this->setUpCurrentUser([], ['access content', 'access reachability links report']);
@@ -837,8 +889,10 @@ final class ReportsTest extends KernelTestBase {
     self::assertStringNotContainsString('<th>Report</th>', $content);
     self::assertStringContainsString('href="' . self::VIDEO . '"', $content);
     self::assertStringContainsString('href="' . self::PAGE . '"', $content);
-    // The page links to the video, so the status is of the link fetch, not of the oEmbed fetch.
+    // The page links to the video, so the status is of the link fetch, not of the oEmbed fetch. The link fetch was
+    // redirected, so the final URL is under the URL.
     self::assertStringContainsString('reachability-status--success', $content);
+    self::assertMatchesRegularExpression('#class="reachability-final-url">\s*<span class="visually-hidden">Redirected to </span>\s*<a href="https://www\.youtube\.com/final"#', $content);
     self::assertStringNotContainsString('reachability-status--warning', $content);
     self::assertStringContainsString('reachability-status--neutral', $content);
     self::assertStringContainsString('/admin/reports/reachability/links/history/' . $hash, $content);

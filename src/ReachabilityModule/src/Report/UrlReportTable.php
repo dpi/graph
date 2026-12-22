@@ -179,10 +179,25 @@ final readonly class UrlReportTable {
    *
    * The cell has no graph link when $graph is FALSE. A report has the graph link in the cell of the count (count()).
    *
+   * When the last fetch was redirected, the final URL is under the URL, after an arrow, linked to the final URL.
+   *
    * @phpstan-return array{data: list<array<string, mixed>>, class: list<string>}
    */
   public static function url(UrlEntry $entry, bool $graph = TRUE): array {
-    return self::cell($graph ? $entry->graph : NULL, $entry->url, Url::fromUri($entry->url, ['attributes' => ['rel' => 'noreferrer', 'target' => '_blank']]));
+    $attributes = ['rel' => 'noreferrer', 'target' => '_blank'];
+    $cell = self::cell($graph ? $entry->graph : NULL, $entry->url, Url::fromUri($entry->url, ['attributes' => $attributes]));
+    $final = $entry->finalUrl();
+    if ($final !== NULL) {
+      $cell['data'][] = [
+        '#type' => 'html_tag',
+        '#tag' => 'span',
+        '#attributes' => ['class' => ['reachability-final-url']],
+        'label' => ['#markup' => Markup::create('<span class="visually-hidden">' . Html::escape((string) new TranslatableMarkup('Redirected to')) . ' </span>')],
+        'link' => Link::fromTextAndUrl($final, Url::fromUri($final, ['attributes' => $attributes + ['title' => $final]]))->toRenderable(),
+      ];
+    }
+
+    return $cell;
   }
 
   /**

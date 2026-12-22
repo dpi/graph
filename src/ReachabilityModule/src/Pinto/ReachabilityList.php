@@ -14,8 +14,8 @@ use Pinto\List\ObjectListTrait;
 /**
  * The theme objects of the report pages.
  *
- * The controller of each report builds the object, such as LinksController. The template of each case is the case
- * value with hyphens, in templates/.
+ * The controller of each report builds the object, such as LinksController. UrlHistoryBlock builds the path of each
+ * redirected fetch (RedirectPath). The template of each case is the case value with hyphens, in templates/.
  *
  * @internal
  */
@@ -39,6 +39,9 @@ enum ReachabilityList: string implements ObjectListInterface {
 
   #[Definition(ReportPinto\EntityReachability::class)]
   case Entity = 'reachability_entity';
+
+  #[Definition(ReportPinto\RedirectPath::class)]
+  case RedirectPath = 'reachability_redirect_path';
 
   public function templateDirectory(): string {
     return '@reachability/templates';
