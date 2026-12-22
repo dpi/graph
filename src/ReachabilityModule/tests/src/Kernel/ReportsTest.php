@@ -531,6 +531,17 @@ final class ReportsTest extends KernelTestBase {
   }
 
   /**
+   * Gets the attributes of a panel that make htmx morph the skeleton into the response, as a regular expression.
+   *
+   * Drupal 12 has htmx 4, which has the morph swap. Drupal 11 has htmx 2, which morphs with the idiomorph extension.
+   */
+  private static function morphAttributes(): string {
+    return \version_compare(\Drupal::VERSION, '12', '<')
+      ? 'data-hx-swap="morph:innerHTML ignoreTitle:true" data-hx-ext="morph"'
+      : 'data-hx-swap="innerMorph ignoreTitle:true"';
+  }
+
+  /**
    * Tests the count of the origins of each URL, and the Used by page its panel loads.
    */
   public function testUsedByPanel(): void {
@@ -554,7 +565,7 @@ final class ReportsTest extends KernelTestBase {
     self::assertStringContainsString('reachability-panel-row', $report);
     // The panel opens with a skeleton, from the template of the page, with a row for each of the count. htmx morphs
     // the skeleton into the Used by page.
-    self::assertMatchesRegularExpression('#<div data-hx-get="[^"]+/used-by/' . $hash . '"[^>]* data-hx-swap="morph:innerHTML ignoreTitle:true" data-hx-ext="morph" data-reachability-panel-template="reachability-panel-template-used-by" data-reachability-panel-rows="1"#', $report);
+    self::assertMatchesRegularExpression('#<div data-hx-get="[^"]+/used-by/' . $hash . '"[^>]* ' . self::morphAttributes() . ' data-reachability-panel-template="reachability-panel-template-used-by" data-reachability-panel-rows="1"#', $report);
     self::assertSame(1, \substr_count($report, '<template id="reachability-panel-template-used-by">'));
     // The skeleton has the columns of the Used by table, and a placeholder in place of each value.
     self::assertMatchesRegularExpression('#<template id="reachability-panel-template-used-by">.*class="reachability-used-by reachability-loading" inert aria-hidden="true".*<th>Used by</th>.*<th>Operations</th>.*reachability-skeleton--short.*</template>#s', $report);
@@ -618,7 +629,7 @@ final class ReportsTest extends KernelTestBase {
     self::assertStringNotContainsString('<span class="visually-hidden">History</span>', $report);
     // The panel opens with the skeleton of a compact history: the times of the summary, and one row of the table,
     // which the script repeats for each of the two fetches kept. Only the template has an id.
-    self::assertMatchesRegularExpression('#<div data-hx-get="[^"]+/history/' . $hash . '\?compact=1"[^>]* data-hx-swap="morph:innerHTML ignoreTitle:true" data-hx-ext="morph" data-reachability-panel-template="reachability-panel-template-history" data-reachability-panel-rows="2" id=#', $report);
+    self::assertMatchesRegularExpression('#<div data-hx-get="[^"]+/history/' . $hash . '\?compact=1"[^>]* ' . self::morphAttributes() . ' data-reachability-panel-template="reachability-panel-template-history" data-reachability-panel-rows="2" id=#', $report);
     self::assertSame(1, \preg_match('#<template id="reachability-panel-template-history">.*?</template>#s', $report, $template));
     self::assertStringContainsString('reachability-history--compact', $template[0]);
     self::assertStringContainsString('Next fetch (est.)', $template[0]);
