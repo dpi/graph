@@ -15,3 +15,22 @@ settings:
     name: GPL-2.0-or-later
     url: https://www.drupal.org/licensing/faq
     gpl-compatible: true
+
+# The htmx 2 extension that morphs a response into the page. The panels of a report table morph the skeleton into the
+# panel that loads. Drupal 12 has htmx 4, which morphs without the extension, so only Drupal 11 loads the library.
+idiomorph:
+  remote: https://github.com/bigskysoftware/idiomorph
+  version: 0.8.0
+  license:
+    name: 0BSD
+    url: https://github.com/bigskysoftware/idiomorph/blob/v0.8.0/LICENSE
+    gpl-compatible: true
+  js:
+    https://cdn.jsdelivr.net/npm/idiomorph@0.8.0/dist/idiomorph-ext.min.js:
+      type: external
+      minified: true
+      attributes:
+        integrity: sha384-+iBk70O0UWQdSjXQSQ7amSxXCrsWq/6UOtvC9rDo0p7telbTSOyttExq6QCFBzNk
+        crossorigin: anonymous
+  dependencies:
+    - core/htmx

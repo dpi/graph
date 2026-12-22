@@ -36,6 +36,8 @@ final readonly class UrlEntry {
    *   The hash of the URL, the key of the URL table, or NULL when not read.
    * @param \Dpi\Graph\Bridge\Drupal\Revision\RevisionStates|null $revisions
    *   The revision states the site uses the URL in, or NULL when not read.
+   * @param int<0, max> $fetches
+   *   How many fetches of the URL are kept, of the kind of the report.
    */
   public function __construct(
     public string $url,
@@ -48,6 +50,7 @@ final readonly class UrlEntry {
     public ?int $status = NULL,
     public ?string $hash = NULL,
     public ?Bridge\Revision\RevisionStates $revisions = NULL,
+    public int $fetches = 0,
   ) {
   }
 

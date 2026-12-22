@@ -11,6 +11,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
 use Drupal\graph\Display\GraphEntities;
 use Drupal\graph\Settings\GraphFacets;
+use Drupal\graph\Settings\GraphProfiling;
 use Drupal\graph\Settings\GraphSettings;
 use Drupal\graph\Ui\Pinto as UiPinto;
 
@@ -77,7 +78,7 @@ final class UsageTable {
       title: $this->t('@title (@count)', ['@title' => $title, '@count' => $count]),
       table: [
         '#type' => 'table',
-        '#header' => $this->header($title, $perRow),
+        '#header' => self::header($title, $perRow),
         '#rows' => $rows,
         '#empty' => $empty,
       ],
@@ -95,14 +96,23 @@ final class UsageTable {
    *
    * @phpstan-return list<\Drupal\Core\StringTranslation\TranslatableMarkup>
    */
-  private function header(TranslatableMarkup $title, bool $perRow): array {
+  private static function header(TranslatableMarkup $title, bool $perRow): array {
     return [
       $title,
-      $this->t('Type'),
-      $this->t('Path'),
-      ...($perRow ? [$this->t('Timing')] : []),
-      $this->t('Operations'),
+      new TranslatableMarkup('Type'),
+      new TranslatableMarkup('Path'),
+      ...($perRow ? [new TranslatableMarkup('Timing')] : []),
+      new TranslatableMarkup('Operations'),
     ];
+  }
+
+  /**
+   * Gets the column headers of the Used by table for a profiling setting.
+   *
+   * @phpstan-return list<\Drupal\Core\StringTranslation\TranslatableMarkup>
+   */
+  public static function usedByHeader(GraphProfiling $profiling): array {
+    return self::header(new TranslatableMarkup('Used by'), $profiling->perRow());
   }
 
   /**

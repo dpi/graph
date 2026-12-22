@@ -552,12 +552,18 @@ final class ReportsTest extends KernelTestBase {
     self::assertStringContainsString('data-hx-get="/admin/reports/reachability/links/used-by/' . $hash . '"', $report);
     self::assertStringContainsString('data-hx-select="#reachability-used-by-' . $hash . '"', $report);
     self::assertStringContainsString('reachability-panel-row', $report);
+    // The panel opens with a skeleton, from the template of the page, with a row for each of the count. htmx morphs
+    // the skeleton into the Used by page.
+    self::assertMatchesRegularExpression('#<div data-hx-get="[^"]+/used-by/' . $hash . '"[^>]* data-hx-swap="morph:innerHTML ignoreTitle:true" data-hx-ext="morph" data-reachability-panel-template="reachability-panel-template-used-by" data-reachability-panel-rows="1"#', $report);
+    self::assertSame(1, \substr_count($report, '<template id="reachability-panel-template-used-by">'));
+    // The skeleton has the columns of the Used by table, and a placeholder in place of each value.
+    self::assertMatchesRegularExpression('#<template id="reachability-panel-template-used-by">.*class="reachability-used-by reachability-loading" inert aria-hidden="true".*<th>Used by</th>.*<th>Operations</th>.*reachability-skeleton--short.*</template>#s', $report);
 
     // The Used by page is the Used by table of the Graph tab of the remote node.
     $response = $this->request('/admin/reports/reachability/links/used-by/' . $hash);
     self::assertSame(200, $response->getStatusCode());
     $content = (string) $response->getContent();
-    self::assertStringContainsString('id="reachability-used-by-' . $hash . '"', $content);
+    self::assertStringContainsString('id="reachability-used-by-' . $hash . '" class="reachability-used-by"', $content);
     self::assertStringContainsString('Talks', $content);
     self::assertStringNotContainsString('Nothing uses it.', $content);
     self::assertStringNotContainsString('Embeds', $content);
@@ -610,6 +616,16 @@ final class ReportsTest extends KernelTestBase {
     self::assertStringContainsString('data-hx-select="#' . $id . '"', $report);
     self::assertStringNotContainsString('data-dialog-type="modal"', $report);
     self::assertStringNotContainsString('<span class="visually-hidden">History</span>', $report);
+    // The panel opens with the skeleton of a compact history: the times of the summary, and one row of the table,
+    // which the script repeats for each of the two fetches kept. Only the template has an id.
+    self::assertMatchesRegularExpression('#<div data-hx-get="[^"]+/history/' . $hash . '\?compact=1"[^>]* data-hx-swap="morph:innerHTML ignoreTitle:true" data-hx-ext="morph" data-reachability-panel-template="reachability-panel-template-history" data-reachability-panel-rows="2" id=#', $report);
+    self::assertSame(1, \preg_match('#<template id="reachability-panel-template-history">.*?</template>#s', $report, $template));
+    self::assertStringContainsString('reachability-history--compact', $template[0]);
+    self::assertStringContainsString('Next fetch (est.)', $template[0]);
+    self::assertStringNotContainsString('<dt>Status</dt>', $template[0]);
+    self::assertSame(1, \substr_count($template[0], 'reachability-skeleton--status'));
+    self::assertSame(1, \substr_count($template[0], ' id="'));
+    self::assertStringNotContainsString('data-hx-', $template[0]);
 
     $response = $this->request('/admin/reports/reachability/links/history/' . $hash);
     self::assertSame(200, $response->getStatusCode());

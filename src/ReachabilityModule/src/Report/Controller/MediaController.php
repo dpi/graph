@@ -45,6 +45,7 @@ final class MediaController extends ReportControllerBase {
       filtered: !$filter->isEmpty(),
       revisions: $this->table->showsRevisions(self::REPORT, $filter),
       uses: $uses === NULL ? NULL : static fn(Reports\UrlEntry $entry): ?int => $uses[$entry] ?? NULL,
+      templates: $this->table->panelTemplates(),
     );
   }
 

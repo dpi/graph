@@ -25,6 +25,13 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final readonly class UsedByController implements ContainerInjectionInterface {
 
+  /**
+   * The class of the element of the page that a panel shows, and of the skeleton of the panel.
+   *
+   * The tables in the element have columns of a fixed width (reachability-report.css).
+   */
+  public const USED_BY_CLASS = 'reachability-used-by';
+
   public function __construct(
     private Reports\UrlHistories $histories,
     private GraphUrls $graphUrls,
@@ -88,7 +95,7 @@ final readonly class UsedByController implements ContainerInjectionInterface {
 
     return [
       '#type' => 'container',
-      '#attributes' => ['id' => self::id($hash)],
+      '#attributes' => ['id' => self::id($hash), 'class' => [self::USED_BY_CLASS]],
       'content' => $sections === [] ? ['#markup' => $empty] : $sections,
       // The graph changes without invalidating any cache tag.
       '#cache' => ['max-age' => 0],

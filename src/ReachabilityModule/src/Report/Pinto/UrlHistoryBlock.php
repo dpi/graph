@@ -94,49 +94,16 @@ final class UrlHistoryBlock {
     $state = $history->state;
     $lastFetched = $state?->lastFetched;
 
-    $summary = [
-      ['label' => new TranslatableMarkup('URL'), 'value' => ['#type' => 'link', '#title' => $history->url, '#url' => Url::fromUri($history->url, ['attributes' => ['rel' => 'noreferrer', 'target' => '_blank', 'title' => $history->url]])]],
-      ['label' => new TranslatableMarkup('Status'), 'value' => Reports\UrlReportTable::statusBadge($state?->lastStatus)],
-      ['label' => new TranslatableMarkup('Last fetched'), 'value' => $lastFetched === NULL ? ['#plain_text' => new TranslatableMarkup('Never')] : $time($lastFetched)],
-      ['label' => new TranslatableMarkup('Next fetch (est.)'), 'value' => self::next($history, $dateFormatter, $now, $interval)],
-      ['label' => new TranslatableMarkup('Tracked since'), 'value' => $time($history->created)],
+    $values = [
+      ['#type' => 'link', '#title' => $history->url, '#url' => Url::fromUri($history->url, ['attributes' => ['rel' => 'noreferrer', 'target' => '_blank', 'title' => $history->url]])],
+      Reports\UrlReportTable::statusBadge($state?->lastStatus),
+      $lastFetched === NULL ? ['#plain_text' => new TranslatableMarkup('Never')] : $time($lastFetched),
+      self::next($history, $dateFormatter, $now, $interval),
+      $time($history->created),
     ];
 
     $id = self::id($history->report, $history->hash);
-
-    $items = [];
-    // The keys of the items stay the same in a compact history, so each item keeps its id.
-    foreach ($compact ? \array_slice($summary, 2, preserve_keys: TRUE) : $summary as $key => $item) {
-      $items[] = [
-        '#type' => 'html_tag',
-        '#tag' => 'div',
-        '#attributes' => ['id' => $id . '-' . $key, 'class' => $key === 0 ? ['reachability-history__wide'] : []],
-        'label' => ['#type' => 'html_tag', '#tag' => 'dt', '#value' => Html::escape((string) $item['label'])],
-        'value' => ['#type' => 'html_tag', '#tag' => 'dd', 'value' => $item['value']],
-      ];
-    }
-    $summaryFieldset = [
-      '#type' => 'fieldset',
-      // Without a heading, the fieldset has no legend. The summary names the URL, so the page title does not.
-      '#title' => $heading,
-      'grid' => [
-        '#type' => 'html_tag',
-        '#tag' => 'div',
-        '#attributes' => ['class' => ['reachability-history__grid']],
-        'items' => ['#type' => 'html_tag', '#tag' => 'dl', '#attributes' => ['class' => ['reachability-history__summary']]] + $items,
-        'spinner' => [
-          '#type' => 'html_tag',
-          '#tag' => 'span',
-          '#value' => '',
-          '#attributes' => [
-            'id' => $id . '-spinner',
-            'class' => ['reachability-spinner'],
-            'data-hx-preserve' => TRUE,
-            'aria-hidden' => 'true',
-          ],
-        ],
-      ],
-    ];
+    $summaryFieldset = self::summary($values, $compact, $heading, $id);
 
     $rows = [];
     foreach ($order->sort($history->fetches, $direction) as $fetch) {
@@ -151,19 +118,14 @@ final class UrlHistoryBlock {
         'id' => $id . '-' . $fetch['fetched']->getTimestamp(),
       ];
     }
-    $table = [
-      '#type' => 'table',
-      '#attributes' => ['class' => ['reachability-history__table']],
-      // Each column has a fixed width (reachability-report.css), so refreshes don't cause layout shift.
-      '#header' => [
+    $table = self::table(
+      header: [
         self::sortHeader(Reports\HistoryOrder::Status, $order, $direction, $page, $id),
         self::sortHeader(Reports\HistoryOrder::Fetched, $order, $direction, $page, $id),
-        ['data' => new TranslatableMarkup('Error'), 'class' => ['reachability-history__error']],
       ],
-      '#attached' => ['library' => ['core/drupal.tablesort']],
-      '#rows' => $rows,
-      '#empty' => $lastFetched === NULL ? new TranslatableMarkup('The URL was not fetched yet.') : new TranslatableMarkup('No fetch of the URL is kept.'),
-    ];
+      rows: $rows,
+      empty: $lastFetched === NULL ? new TranslatableMarkup('The URL was not fetched yet.') : new TranslatableMarkup('No fetch of the URL is kept.'),
+    );
 
     $htmx = (new Htmx())
       // The refresh keeps the order of the table.
@@ -192,6 +154,112 @@ final class UrlHistoryBlock {
       summary: $summaryFieldset,
       table: $table,
     );
+  }
+
+  /**
+   * Creates the skeleton of a compact history.
+   *
+   * The skeleton has the layout of a compact history, with a placeholder in place of each value. A panel of a report
+   * table shows the skeleton while the history of the URL loads. The skeleton has no ids and no htmx attributes, so
+   * one skeleton serves every URL of a page. Nothing in the skeleton takes the focus (inert). The table has one row.
+   */
+  public static function skeleton(): self {
+    $value = Reports\UrlReportTable::skeleton();
+    $row = [
+      ['data' => Reports\UrlReportTable::skeleton('status'), 'class' => ['reachability-history__nowrap']],
+      ['data' => Reports\UrlReportTable::skeleton('long'), 'class' => ['reachability-history__nowrap']],
+      ['data' => []],
+    ];
+
+    return new self(
+      attributes: new Attribute(Reports\UrlReportTable::SKELETON_ATTRIBUTES)->addClass('reachability-history', 'reachability-history--compact'),
+      summary: self::summary([$value, $value, $value, $value, $value], TRUE),
+      table: self::table(
+        header: [
+          self::sortHeader(Reports\HistoryOrder::Status, Reports\HistoryOrder::Fetched, \SortDirection::Descending),
+          self::sortHeader(Reports\HistoryOrder::Fetched, Reports\HistoryOrder::Fetched, \SortDirection::Descending),
+        ],
+        rows: [$row],
+      ),
+    );
+  }
+
+  /**
+   * Builds the summary of a URL: a fieldset of labels over values, beside the spinner.
+   *
+   * The values are the URL, the status, the time of the last fetch, the estimate of the next fetch, and the time the
+   * URL was first tracked. A compact summary skips the URL and the status. The legend of the fieldset is $heading.
+   * Each item and the spinner have an id that starts with $id, or no id when $id is NULL.
+   *
+   * @phpstan-param array{array<string, mixed>, array<string, mixed>, array<string, mixed>, array<string, mixed>, array<string, mixed>} $values
+   * @phpstan-return array<string, mixed>
+   */
+  private static function summary(array $values, bool $compact, ?TranslatableMarkup $heading = NULL, ?string $id = NULL): array {
+    $labels = [
+      new TranslatableMarkup('URL'),
+      new TranslatableMarkup('Status'),
+      new TranslatableMarkup('Last fetched'),
+      new TranslatableMarkup('Next fetch (est.)'),
+      new TranslatableMarkup('Tracked since'),
+    ];
+
+    $items = [];
+    // The keys of the items stay the same in a compact history, so each item keeps its id.
+    foreach ($compact ? \array_slice($values, 2, preserve_keys: TRUE) : $values as $key => $value) {
+      $items[] = [
+        '#type' => 'html_tag',
+        '#tag' => 'div',
+        '#attributes' => ($id === NULL ? [] : ['id' => $id . '-' . $key]) + ['class' => $key === 0 ? ['reachability-history__wide'] : []],
+        'label' => ['#type' => 'html_tag', '#tag' => 'dt', '#value' => Html::escape((string) $labels[$key])],
+        'value' => ['#type' => 'html_tag', '#tag' => 'dd', 'value' => $value],
+      ];
+    }
+
+    return [
+      '#type' => 'fieldset',
+      // Without a heading, the fieldset has no legend. The summary names the URL, so the page title does not.
+      '#title' => $heading,
+      'grid' => [
+        '#type' => 'html_tag',
+        '#tag' => 'div',
+        '#attributes' => ['class' => ['reachability-history__grid']],
+        'items' => ['#type' => 'html_tag', '#tag' => 'dl', '#attributes' => ['class' => ['reachability-history__summary']]] + $items,
+        'spinner' => [
+          '#type' => 'html_tag',
+          '#tag' => 'span',
+          '#value' => '',
+          '#attributes' => ($id === NULL ? [] : ['id' => $id . '-spinner', 'data-hx-preserve' => TRUE]) + [
+            'class' => ['reachability-spinner'],
+            'aria-hidden' => 'true',
+          ],
+        ],
+      ],
+    ];
+  }
+
+  /**
+   * Builds the table of the fetches.
+   *
+   * The header is the Status and Fetched columns. The Error column is added. The text of a table without rows is
+   * $empty.
+   *
+   * @phpstan-param list<array<string, mixed>> $header
+   * @phpstan-param list<array<array-key, mixed>> $rows
+   * @phpstan-return array<string, mixed>
+   */
+  private static function table(array $header, array $rows, ?TranslatableMarkup $empty = NULL): array {
+    return [
+      '#type' => 'table',
+      '#attributes' => ['class' => ['reachability-history__table']],
+      // Each column has a fixed width (reachability-report.css), so refreshes don't cause layout shift.
+      '#header' => [
+        ...$header,
+        ['data' => new TranslatableMarkup('Error'), 'class' => ['reachability-history__error']],
+      ],
+      '#attached' => ['library' => ['core/drupal.tablesort']],
+      '#rows' => $rows,
+      '#empty' => $empty,
+    ];
   }
 
   /**
@@ -238,33 +306,42 @@ final class UrlHistoryBlock {
    * sorts in place, also in a dialog. The link of the column sorted by sorts the other way. The link keeps an id across
    * refreshes, so htmx keeps the focus on the link.
    *
+   * When $page is NULL, such as in the skeleton, the link has no address, no id and no htmx attributes.
+   *
    * @phpstan-return array<string, mixed>
    */
-  private static function sortHeader(Reports\HistoryOrder $column, Reports\HistoryOrder $order, \SortDirection $direction, Url $page, string $id): array {
+  private static function sortHeader(Reports\HistoryOrder $column, Reports\HistoryOrder $order, \SortDirection $direction, ?Url $page = NULL, ?string $id = NULL): array {
     $active = $column === $order;
-    $next = match (TRUE) {
-      !$active => $column->firstDirection(),
-      $direction === \SortDirection::Ascending => \SortDirection::Descending,
-      default => \SortDirection::Ascending,
-    };
-    $url = self::withQuery($page, $column->query($next));
-    $htmx = (new Htmx())
-      ->get($url)
-      ->onlyMainContent()
-      ->select('#' . $id)
-      ->target('#' . $id)
-      ->swap('outerHTML');
-
-    return [
-      'data' => [
+    $title = [
+      'label' => ['#plain_text' => $column->label()],
+      'indicator' => $active ? ['#theme' => 'tablesort_indicator', '#style' => $direction === \SortDirection::Ascending ? 'asc' : 'desc'] : [],
+    ];
+    if ($page === NULL) {
+      $link = ['#type' => 'html_tag', '#tag' => 'a'] + $title;
+    }
+    else {
+      $next = match (TRUE) {
+        !$active => $column->firstDirection(),
+        $direction === \SortDirection::Ascending => \SortDirection::Descending,
+        default => \SortDirection::Ascending,
+      };
+      $url = self::withQuery($page, $column->query($next));
+      $htmx = (new Htmx())
+        ->get($url)
+        ->onlyMainContent()
+        ->select('#' . $id)
+        ->target('#' . $id)
+        ->swap('outerHTML');
+      $link = [
         '#type' => 'link',
-        '#title' => [
-          'label' => ['#plain_text' => $column->label()],
-          'indicator' => $active ? ['#theme' => 'tablesort_indicator', '#style' => $direction === \SortDirection::Ascending ? 'asc' : 'desc'] : [],
-        ],
+        '#title' => $title,
         '#url' => $url,
         '#attributes' => $htmx->getAttributes()->setAttribute('id', $id . '-sort-' . $column->value)->toArray(),
-      ],
+      ];
+    }
+
+    return [
+      'data' => $link,
       'class' => \array_values(\array_filter(['sortable-heading', 'reachability-history__' . $column->value, $active ? 'is-active' : NULL])),
       'aria-sort' => $active ? ($direction === \SortDirection::Ascending ? 'ascending' : 'descending') : 'none',
     ];

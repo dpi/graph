@@ -188,6 +188,9 @@
   padding: .5rem 1rem;
   overflow-x: auto;
   background: var(--admin-color-bg-surface, var(--color-white, Canvas));
+  /* What is in a panel is stacked in the panel only. The admin theme raises some elements, such as the operations
+     (z-index), which would otherwise show through a panel on hover that is over a pinned panel. */
+  isolation: isolate;
 }
 .reachability-panel.is-preview:not(.is-pinned) {
   position: absolute;
@@ -195,9 +198,60 @@
   inset-inline: 0;
   z-index: 2;
   border-radius: 0 0 .25rem .25rem;
-  box-shadow: 0 4px 12px rgb(0 0 0 / .2);
+  /* A thin line is inside the sides and the bottom edge of the panel, so the panel is as wide as the row of the URL.
+     A soft shadow is under the panel. The shadow is narrower than the panel, and the panel clips what is outside its
+     top edge and its sides, so nothing darkens the row of the URL. Two panels that overlap for a moment, when the
+     pointer moves from one row to the next, show two lines and not a darker shadow. */
+  --reachability-panel-line: var(--admin-color-border, light-dark(#d3d4d9, #43454a));
+  box-shadow:
+    inset 1px 0 var(--reachability-panel-line),
+    inset -1px 0 var(--reachability-panel-line),
+    inset 0 -1px var(--reachability-panel-line),
+    0 .5rem .625rem -.5rem rgb(0 0 0 / .18);
+  clip-path: inset(0 0 -1rem);
 }
 .reachability-panel table { margin-block: 0; }
+/* Each column of the Used by table has a fixed width, so the columns of the skeleton do not move when the panel loads.
+   The first column is what uses the URL, then the type, and the last column is the operations. The path, and the
+   timing when there is one, share the width left over. A narrow screen scrolls the table sideways. */
+.reachability-used-by table { width: 100%; min-width: 44rem; table-layout: fixed; }
+.reachability-used-by th:first-child { width: 30%; }
+.reachability-used-by th:nth-child(2) { width: 22%; }
+.reachability-used-by th:last-child { width: 11rem; }
+.reachability-used-by td { overflow-wrap: anywhere; }
+
+/**
+ * A panel shows a skeleton while the panel loads: the layout of the panel, with a grey bar in place of each value.
+ *
+ * A placeholder is as high as a line of text of the cell, so a row of placeholders is as high as a row of values. The
+ * bar is drawn over the middle of the placeholder. The placeholder of a status has the shape of the status of a fetch.
+ * The whole skeleton fades in and out, which is one animation, not one for each bar.
+ */
+.reachability-skeleton {
+  position: relative;
+  display: inline-block;
+  inline-size: 8rem;
+  max-inline-size: 100%;
+  user-select: none;
+}
+.reachability-skeleton::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: calc(50% - .5em);
+  block-size: 1em;
+  border-radius: .25rem;
+  background: rgb(128 128 128 / .25);
+}
+.reachability-skeleton--short { inline-size: 4rem; }
+.reachability-skeleton--long { inline-size: 14rem; }
+.reachability-skeleton--status { inline-size: 3rem; padding: .0625rem .5rem; line-height: 1.5; }
+.reachability-skeleton--status::before { inset-block: 0; block-size: auto; border-radius: 999px; }
+.reachability-loading { animation: reachability-pulse 1.6s ease-in-out infinite; }
+@keyframes reachability-pulse { 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) {
+  .reachability-loading { animation: none; }
+}
 /* The admin theme wraps a table in an element that scrolls the table sideways, which clips what is below the table,
    such as a panel on hover of one of the last rows. While a panel shows on hover, the wrapper does not clip. A pinned
    panel is in the table, so the wrapper scrolls it. */
