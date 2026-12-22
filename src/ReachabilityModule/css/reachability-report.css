@@ -128,8 +128,8 @@
 }
 
 /**
- * The time of the last fetch and the count of a URL are each a button with an arrow that points down while the panel of
- * the button is pinned (aria-expanded).
+ * The status, the time of the last fetch and the count of a URL are each a button with an arrow that points down while
+ * the panel of the button is pinned (aria-expanded).
  */
 .reachability-panel-toggle {
   display: inline-flex;
@@ -145,9 +145,11 @@
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-/* The whole cell clicks the button. */
+/* The whole cell clicks the button. The graph link in the cell of the count is over the button, so a click on the link
+   opens the graph page. */
 .reachability-report > tbody > tr > td.reachability-toggle-cell { position: relative; }
 .reachability-panel-toggle::after { content: ""; position: absolute; inset: 0; }
+.reachability-toggle-cell .graph-node-link { position: relative; z-index: 1; }
 .reachability-report td.reachability-toggle-cell:hover .reachability-panel-toggle,
 .reachability-panel-toggle.is-preview,
 .reachability-panel-toggle[aria-expanded="true"] { background: rgb(128 128 128 / .15); }
