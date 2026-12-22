@@ -30,6 +30,17 @@ use Psr\Container\ContainerInterface;
 final readonly class FileReports {
 
   /**
+   * The records that the checks check (AuditReport::record()).
+   */
+  public const RECORDS = [
+    'disk',
+    'file-entity',
+    'usage',
+    'references',
+    'media',
+  ];
+
+  /**
    * The number of nodes whose edges are read in one query.
    */
   private const CHUNK = 500;
@@ -103,6 +114,16 @@ final readonly class FileReports {
   /**
    * Counts the items of each record in the graph.
    *
+   * @return array<string, int|null>
+   *   The counts, keyed by record, in the order of RECORDS. Each count is the same as from count().
+   */
+  public function counts(): array {
+    return \array_combine(self::RECORDS, \array_map($this->count(...), self::RECORDS));
+  }
+
+  /**
+   * Counts the items of one record in the graph.
+   *
    * The records are:
    * - `disk`: the files in the site file systems.
    * - `file-entity`: the file entities.
@@ -112,62 +133,81 @@ final readonly class FileReports {
    *   counted (AuditedRevisions).
    * - `media`: the media of a file entity (FileNodes::media()).
    *
-   * @return array<string, int|null>
-   *   The counts, keyed by record. `usage` is NULL when the audited graph does not have the file usage source. Every
-   *   count is NULL when the graph cannot be read.
+   * Each record is counted separately, so the File audit diagram can fetch each count in a separate request. The
+   * references count reads the files and the file entities again.
+   *
+   * @phpstan-param value-of<self::RECORDS> $record
+   *
+   * @return int|null
+   *   The count. `usage` is NULL when the audited graph does not have the file usage source. The count is NULL when the
+   *   graph cannot be read.
    */
-  public function counts(): array {
+  public function count(string $record): ?int {
     try {
-      return $this->read();
+      return match ($record) {
+        'disk' => $this->disk(),
+        'file-entity' => \iterator_count($this->files->entities()),
+        'usage' => $this->usage(),
+        'references' => $this->references(),
+        'media' => \iterator_count($this->files->media()),
+      };
     }
     catch (\Exception) {
       // The graph cannot be read. For example, a graph that was never built has no schema.
-      return ['disk' => NULL, 'file-entity' => NULL, 'usage' => NULL, 'references' => NULL, 'media' => NULL];
+      return NULL;
     }
   }
 
   /**
-   * Reads the record counts (counts()) from the graph.
-   *
-   * @return array<string, int|null>
-   *   Keyed by record.
+   * Counts the files that are present on disk.
    *
    * @throws \Exception
    *   When the graph cannot be read.
    */
-  private function read(): array {
+  private function disk(): int {
     $disk = 0;
-    $files = [];
-    foreach ($this->files->files() as $node => $props) {
-      $files[] = $node->id();
+    foreach ($this->files->files() as $props) {
       if ($props->bool(Source\FileSystem\FileNodeInterface::PRESENT) === TRUE) {
         $disk++;
       }
     }
 
+    return $disk;
+  }
+
+  /**
+   * Counts the usage edges, or gets NULL when the audited graph does not have the file usage source.
+   *
+   * @throws \Exception
+   *   When the graph cannot be read.
+   */
+  private function usage(): ?int {
+    if (!$this->graphs->audited()) {
+      return NULL;
+    }
+
+    return \iterator_count($this->graph->edges(new Filter\Criteria\EdgeCriteria(conditions: [FileNodes::usage()])));
+  }
+
+  /**
+   * Counts the references to files in content.
+   *
+   * @throws \Exception
+   *   When the graph cannot be read.
+   */
+  private function references(): int {
+    $files = [];
+    foreach ($this->files->files() as $node => $props) {
+      $files[] = $node->id();
+    }
     $entities = [];
     foreach ($this->files->entities() as $node => $props) {
       $entities[] = $node->id();
     }
 
-    $media = 0;
-    foreach ($this->files->media() as $node => $props) {
-      $media++;
-    }
-
-    $usage = NULL;
-    if ($this->graphs->audited()) {
-      $usage = 0;
-      foreach ($this->graph->edges(new Filter\Criteria\EdgeCriteria(conditions: [FileNodes::usage()])) as $edge => $props) {
-        $usage++;
-      }
-    }
-
     // The edge from a file entity to the file, and the edge from a usage node to the file entity, are not references in
     // content.
-    $references = $this->edgesTo($entities, FileUsageSource::RELATION) + $this->edgesTo($files, Bridge\Source\Edge\Relation::FILE);
-
-    return ['disk' => $disk, 'file-entity' => \count($entities), 'usage' => $usage, 'references' => $references, 'media' => $media];
+    return $this->edgesTo($entities, FileUsageSource::RELATION) + $this->edgesTo($files, Bridge\Source\Edge\Relation::FILE);
   }
 
   /**

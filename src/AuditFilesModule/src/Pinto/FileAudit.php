@@ -43,7 +43,7 @@ final class FileAudit implements RefinableCacheableDependencyInterface {
    *   and the count of each record. The diagram script fetches the data, so the page can be cached.
    * @param string $requests
    *   The parts of the diagram data in each request (DiagramRequests), as JSON. For example,
-   *   `[["counts","orphaned-files"],["broken-file-links"]]`. The diagram script sends a request to the diagram data
+   *   `[["count:disk","orphaned-files"],["broken-file-links"]]`. The diagram script sends a request to the diagram data
    *   URL for each list of parts.
    */
   public function __construct(
