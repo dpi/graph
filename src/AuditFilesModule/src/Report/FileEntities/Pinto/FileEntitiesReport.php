@@ -52,7 +52,7 @@ final class FileEntitiesReport implements Reports\FileReportPageInterface, Refin
   ) {
     $rows = [];
     foreach ($entries() as $file) {
-      $rows[] = [Reports\FileReportTable::cell($file->graph, $file->label), Reports\FileReportTable::text($file->uri)];
+      $rows[] = [Reports\FileReportTable::cell($file->graph, $file->label, $file->url), Reports\FileReportTable::text($file->uri)];
     }
     $this->table = [
       '#type' => 'table',

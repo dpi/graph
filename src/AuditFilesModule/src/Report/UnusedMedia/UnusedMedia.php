@@ -9,6 +9,7 @@ use Drupal\auditfiles\Export;
 use Drupal\auditfiles\FileNodes;
 use Drupal\auditfiles\Report as Reports;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\graph\Settings\GraphFacets;
 
 /**
  * The Unused media report.
@@ -31,6 +32,8 @@ final readonly class UnusedMedia implements Reports\FileReportInterface {
 
   public function __construct(
     private FileNodes $files,
+    private Reports\EntityPages $pages,
+    private GraphFacets $facets,
   ) {
   }
 
@@ -51,15 +54,19 @@ final readonly class UnusedMedia implements Reports\FileReportInterface {
       columns: [
         'media-id' => new TranslatableMarkup('Media ID'),
         'label' => new TranslatableMarkup('Media'),
-        'bundle' => new TranslatableMarkup('Media type'),
+        'bundle-label' => new TranslatableMarkup('Media type'),
+        'bundle' => new TranslatableMarkup('Media type ID'),
+        'edit' => new TranslatableMarkup('Edit link'),
       ],
       entries: $this->entries($query),
       row: static fn(UnusedMediaItem $media): array => [
         'media-id' => $media->mediaId,
-        'label' => Export\ExportLink::of($media->label, $media->graph),
+        'label' => Export\ExportLink::of($media->label, $media->url, $media->graph),
+        'bundle-label' => $media->bundleLabel,
         'bundle' => $media->bundle,
+        'edit' => Export\ExportLink::address($media->edit),
       ],
-      categorical: ['bundle'],
+      categorical: ['bundle-label', 'bundle'],
     );
   }
 
@@ -77,12 +84,16 @@ final readonly class UnusedMedia implements Reports\FileReportInterface {
     \ksort($media, \SORT_STRING);
 
     $entries = [];
-    foreach ($query->slice($media) as $item) {
+    foreach ($this->pages->loaded($query->slice($media), static fn(Node\NodeWithProps $item): array => [$item->node]) as $item) {
+      $bundle = $item->props->string('bundle') ?? '';
       $mediaId = $item->node->drupalEntity->id;
       $entries[] = new UnusedMediaItem(
         mediaId: $mediaId,
         label: $item->props->string('label') ?? $mediaId,
-        bundle: $item->props->string('bundle') ?? '',
+        bundle: $bundle,
+        bundleLabel: $this->facets->bundleLabel('media', $bundle),
+        url: $this->pages->view($item->node, $item->props),
+        edit: $this->pages->edit($item->node),
         graph: $this->files->graph($item->node->id()),
       );
     }

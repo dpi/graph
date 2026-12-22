@@ -15,8 +15,8 @@ use Pinto\Slots\Slot;
 /**
  * The Media files page (auditfiles_media_files).
  *
- * The page lists every media item whose source is a file entity. The table has each media item and the media type, then
- * the pager.
+ * The page lists every media item whose source is a file entity. The table has each media item, the media type and the
+ * Edit link, then the pager.
  *
  * @internal
  */
@@ -47,18 +47,21 @@ final class MediaFilesReport implements Reports\FileReportPageInterface, Refinab
   /**
    * @param \Closure(): iterable<Reports\MediaFiles\MediaFile> $entries
    *   The page of entries, in report order (FileReportTable::entries()).
+   * @param Reports\FileReportTable $table
+   *   Builds the operations cell of each row.
    */
   public function __construct(
     \Closure $entries,
+    Reports\FileReportTable $table,
   ) {
     $rows = [];
     foreach ($entries() as $media) {
-      $rows[] = [Reports\FileReportTable::cell($media->graph, $media->label), $media->bundle];
+      $rows[] = [Reports\FileReportTable::cell($media->graph, $media->label, $media->url), $media->bundleLabel, $table->operations($media->edit)];
     }
     $this->table = [
       '#type' => 'table',
       '#attributes' => ['class' => ['auditfiles-report']],
-      '#header' => [$this->t('Media'), $this->t('Media type')],
+      '#header' => [$this->t('Media'), $this->t('Media type'), $this->t('Operations')],
       '#rows' => $rows,
       '#empty' => $this->t('The graph has no media of a file.'),
     ];

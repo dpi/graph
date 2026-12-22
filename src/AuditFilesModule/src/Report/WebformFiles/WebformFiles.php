@@ -45,6 +45,7 @@ final readonly class WebformFiles implements Reports\FileReportInterface {
     private GraphStoreInterface $graph,
     private EntityTypeManagerInterface $entityTypeManager,
     private ModuleHandlerInterface $moduleHandler,
+    private Reports\EntityPages $pages,
   ) {
   }
 
@@ -74,11 +75,11 @@ final readonly class WebformFiles implements Reports\FileReportInterface {
       entries: $this->entries($query),
       row: static fn(WebformFile $file): array => [
         'file-id' => $file->fileId,
-        'label' => Export\ExportLink::of($file->label, $file->graph),
+        'label' => Export\ExportLink::of($file->label, $file->url, $file->graph),
         'uri' => $file->uri,
         'webform' => Export\ExportLink::of($file->webform, $file->webformUrl),
         'submission' => Export\ExportLink::of($file->submission, $file->submissionUrl),
-        'owner' => $file->owner,
+        'owner' => Export\ExportLink::of($file->owner, $file->ownerUrl),
         'element' => $file->element,
       ],
       categorical: ['webform'],
@@ -99,7 +100,7 @@ final readonly class WebformFiles implements Reports\FileReportInterface {
     $submissions = $ids === [] ? [] : $this->entityTypeManager->getStorage('webform_submission')->loadMultiple($ids);
 
     $entries = [];
-    foreach ($page as $upload) {
+    foreach ($this->pages->loaded($page, static fn(array $upload): array => [$upload['file']]) as $upload) {
       $fileId = $upload['file']->drupalEntity->id;
       $submissionId = Bridge\Node\DrupalEntityNode::parse($upload['submission'])->id;
       $submission = $submissions[$submissionId] ?? NULL;
@@ -112,6 +113,7 @@ final readonly class WebformFiles implements Reports\FileReportInterface {
         fileId: $fileId,
         label: $upload['props']->string('label') ?? $fileId,
         uri: $upload['props']->string('uri') ?? '',
+        url: $this->pages->view($upload['file'], $upload['props']),
         graph: $this->files->graph($upload['file']->id()),
         webform: (string) ($webform?->label() ?? ''),
         webformUrl: $webform?->toUrl(),

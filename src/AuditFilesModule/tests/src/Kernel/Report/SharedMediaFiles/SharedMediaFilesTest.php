@@ -75,7 +75,7 @@ final class SharedMediaFilesTest extends MediaReportTestBase {
   }
 
   private function sharedMediaFiles(): Reports\SharedMediaFiles\SharedMediaFiles {
-    return new Reports\SharedMediaFiles\SharedMediaFiles($this->files(), $this->map(), $this->container->get(GraphEntities::class));
+    return new Reports\SharedMediaFiles\SharedMediaFiles($this->files(), $this->map(), $this->container->get(GraphEntities::class), $this->container->get(Reports\EntityPages::class));
   }
 
 }

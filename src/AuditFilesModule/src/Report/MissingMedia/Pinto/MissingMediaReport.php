@@ -16,7 +16,7 @@ use Pinto\Slots\Slot;
  * The Missing media page (auditfiles_missing_media).
  *
  * The page lists the references and embeds in content of media items that do not exist. The table has the missing media
- * item, the referrer, and the field and kind of reference, then the pager.
+ * item, the referrer, the field and kind of reference, and the Edit link of the referrer, then the pager.
  *
  * @internal
  */
@@ -47,9 +47,12 @@ final class MissingMediaReport implements Reports\FileReportPageInterface, Refin
   /**
    * @param \Closure(): iterable<\Drupal\graph\Report\BrokenReference> $entries
    *   The page of entries, in report order (FileReportTable::entries()).
+   * @param Reports\FileReportTable $table
+   *   Builds the operations cell of each row.
    */
   public function __construct(
     \Closure $entries,
+    Reports\FileReportTable $table,
   ) {
     $rows = [];
     foreach ($entries() as $reference) {
@@ -62,12 +65,13 @@ final class MissingMediaReport implements Reports\FileReportPageInterface, Refin
         Reports\FileReportTable::cell($reference->referrerGraph, $referrer, $reference->referrerUrl),
         $reference->field ?? '',
         $reference->relation,
+        $table->operations($reference->referrerEdit),
       ];
     }
     $this->table = [
       '#type' => 'table',
       '#attributes' => ['class' => ['auditfiles-report']],
-      '#header' => [$this->t('Missing media'), $this->t('Referenced by'), $this->t('Field'), $this->t('Relation')],
+      '#header' => [$this->t('Missing media'), $this->t('Referenced by'), $this->t('Field'), $this->t('Relation'), $this->t('Operations')],
       '#rows' => $rows,
       '#empty' => $this->t('Every media item content references or embeds exists.'),
     ];

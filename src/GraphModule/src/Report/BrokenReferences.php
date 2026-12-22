@@ -103,6 +103,7 @@ final readonly class BrokenReferences {
         byUuid: $byUuid,
         referrer: $this->entities->text($referrer, $referrerProps),
         referrerUrl: $this->entities->url($referrer, $referrerProps),
+        referrerEdit: $this->entities->editUrl($referrer),
         referrerGraph: $this->routes->getRoutesByNames(['graph.node']) !== [] ? Url::fromRoute('graph.node', ['subject' => $referrer->id()->value]) : NULL,
         relation: (string) $props->string('relation'),
         field: $props->string('field'),

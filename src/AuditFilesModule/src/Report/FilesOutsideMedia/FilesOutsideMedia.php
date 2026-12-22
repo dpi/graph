@@ -30,6 +30,7 @@ final readonly class FilesOutsideMedia implements Reports\FileReportInterface {
     private MediaFileMap $map,
     private Reports\FileReferrers $referrers,
     private ModuleHandlerInterface $moduleHandler,
+    private Reports\EntityPages $pages,
   ) {
   }
 
@@ -56,7 +57,7 @@ final readonly class FilesOutsideMedia implements Reports\FileReportInterface {
       entries: $this->entries($query),
       row: static fn(FileOutsideMedia $file): array => [
         'file-id' => $file->fileId,
-        'label' => Export\ExportLink::of($file->label, $file->graph),
+        'label' => Export\ExportLink::of($file->label, $file->url, $file->graph),
         'uri' => $file->uri,
         'used-by' => Export\ExportTable::referrers($file->usedBy),
       ],
@@ -73,12 +74,13 @@ final readonly class FilesOutsideMedia implements Reports\FileReportInterface {
     $files = $this->nodes($query);
 
     $entries = [];
-    foreach ($query->slice($files) as $file) {
+    foreach ($this->pages->loaded($query->slice($files), static fn(Node\NodeWithProps $file): array => [$file->node]) as $file) {
       $fileId = $file->node->drupalEntity->id;
       $entries[] = new FileOutsideMedia(
         fileId: $fileId,
         label: $file->props->string('label') ?? $fileId,
         uri: $file->props->string('uri') ?? '',
+        url: $this->pages->view($file->node, $file->props),
         graph: $this->files->graph($file->node->id()),
         usedBy: $this->referrers->of($file->node),
       );

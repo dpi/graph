@@ -28,6 +28,7 @@ final class MediaFilesController extends Reports\Controller\FileReportController
   public function report(Reports\PropsFilter $propsFilter = new Reports\PropsFilter()): MediaFilesPinto\MediaFilesReport {
     return new MediaFilesPinto\MediaFilesReport(
       entries: fn(): iterable => $this->table->entries($this->media, $propsFilter),
+      table: $this->table,
     );
   }
 

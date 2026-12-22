@@ -84,7 +84,7 @@ final class FilesOutsideMediaTest extends MediaReportTestBase {
   }
 
   private function filesOutsideMedia(): Reports\FilesOutsideMedia\FilesOutsideMedia {
-    return new Reports\FilesOutsideMedia\FilesOutsideMedia($this->files(), $this->map(), $this->fileReferrers(), $this->container->get('module_handler'));
+    return new Reports\FilesOutsideMedia\FilesOutsideMedia($this->files(), $this->map(), $this->fileReferrers(), $this->container->get('module_handler'), $this->container->get(Reports\EntityPages::class));
   }
 
 }

@@ -96,8 +96,8 @@ abstract class MediaReportTestBase extends KernelTestBase {
     // Graph administrators can view the referrers of a file.
     $this->setUpCurrentUser(permissions: ['access file audit reports', 'access content']);
 
-    $this->createMediaType('file', ['id' => 'document']);
-    $this->createMediaType('image', ['id' => 'image']);
+    $this->createMediaType('file', ['id' => 'document', 'label' => 'Document']);
+    $this->createMediaType('image', ['id' => 'image', 'label' => 'Image']);
     $this->createMediaType('oembed:video', ['id' => 'remote_video', 'queue_thumbnail_downloads' => TRUE]);
     NodeType::create(['type' => 'page', 'name' => 'Page'])->save();
     $this->createEntityReferenceField('node', 'page', 'field_media', 'Media', 'media', cardinality: -1);

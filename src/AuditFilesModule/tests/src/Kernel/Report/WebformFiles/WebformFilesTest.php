@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\auditfiles\Kernel\Report\WebformFiles;
 
+use Drupal\auditfiles\Export;
 use Drupal\auditfiles\Report as Reports;
 use Drupal\auditfiles\Report\WebformFiles\Pinto as WebformFilesPinto;
 use Drupal\auditfiles\Source\FileUsageSource;
@@ -78,6 +79,12 @@ final class WebformFilesTest extends FileUsageReportTestBase {
       ['3', 'letter.pdf', 'public://webform/apply/2/letter.pdf', 'Apply', 'Apply: Submission #2', 'Anonymous', 'Referees'],
     ], self::exported($controller->filtered()->export()));
 
+    // The export links the owner to the account page, and a visitor has no link.
+    $owners = \array_column(\iterator_to_array($controller->filtered()->export()->cells(), FALSE), 5);
+    self::assertInstanceOf(Export\ExportLink::class, $owners[0]);
+    self::assertStringContainsString('/user/', $owners[0]->href());
+    self::assertSame('Anonymous', $owners[2]);
+
     // The filter matches the `uri`.
     self::assertSame(1, $controller->filtered()->entries(new Reports\ReportQuery(search: 'letter'))->total());
 
@@ -120,7 +127,7 @@ final class WebformFilesTest extends FileUsageReportTestBase {
   }
 
   private function controller(): Reports\WebformFiles\Controller\WebformFilesController {
-    $report = new Reports\WebformFiles\WebformFiles($this->fileNodes(), $this->graph, $this->container->get('entity_type.manager'), $this->container->get('module_handler'));
+    $report = new Reports\WebformFiles\WebformFiles($this->fileNodes(), $this->graph, $this->container->get('entity_type.manager'), $this->container->get('module_handler'), $this->container->get(Reports\EntityPages::class));
 
     return new Reports\WebformFiles\Controller\WebformFilesController($report, $this->reportTable());
   }

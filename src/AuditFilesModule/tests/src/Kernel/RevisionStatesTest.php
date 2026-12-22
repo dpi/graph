@@ -19,6 +19,7 @@ use Drupal\filter\Entity\FilterFormat;
 use Drupal\graph\Display\GraphEntities;
 use Drupal\graph\Entity\Graph;
 use Drupal\graph\Report\BrokenReferences;
+use Drupal\graph\Settings\GraphFacets;
 use Drupal\graph\Settings\GraphSources;
 use Drupal\media\MediaInterface;
 use Drupal\node\Entity\Node;
@@ -190,7 +191,7 @@ final class RevisionStatesTest extends MediaReportTestBase {
 
     $unused = function (): array {
       $labels = [];
-      foreach ((new Reports\UnusedMedia\UnusedMedia($this->files()))->entries() as $media) {
+      foreach ((new Reports\UnusedMedia\UnusedMedia($this->files(), $this->container->get(Reports\EntityPages::class), $this->container->get(GraphFacets::class)))->entries() as $media) {
         $labels[] = $media->label;
       }
 
@@ -222,7 +223,7 @@ final class RevisionStatesTest extends MediaReportTestBase {
 
     // The files of the file field are outside media in every state. Each file has the referrers of the counted states.
     $outside = function (): array {
-      $report = new Reports\FilesOutsideMedia\FilesOutsideMedia($this->files(), $this->map(), $this->fileReferrers(), $this->container->get('module_handler'));
+      $report = new Reports\FilesOutsideMedia\FilesOutsideMedia($this->files(), $this->map(), $this->fileReferrers(), $this->container->get('module_handler'), $this->container->get(Reports\EntityPages::class));
       $rows = [];
       foreach ($report->entries() as $file) {
         $rows[$file->uri] = \array_map(static fn (Reports\Referrer $referrer): string => $referrer->label, $file->usedBy);
@@ -374,11 +375,11 @@ final class RevisionStatesTest extends MediaReportTestBase {
   }
 
   private function staleUsage(): Reports\UsedNotReferenced\UsedNotReferenced {
-    return new Reports\UsedNotReferenced\UsedNotReferenced($this->files(), $this->usageGraphs());
+    return new Reports\UsedNotReferenced\UsedNotReferenced($this->files(), $this->usageGraphs(), $this->container->get(Reports\EntityPages::class));
   }
 
   private function untracked(): Reports\ReferencedNotUsed\ReferencedNotUsed {
-    return new Reports\ReferencedNotUsed\ReferencedNotUsed($this->files(), $this->usageGraphs(), $this->fileReferrers());
+    return new Reports\ReferencedNotUsed\ReferencedNotUsed($this->files(), $this->usageGraphs(), $this->fileReferrers(), $this->container->get(Reports\EntityPages::class));
   }
 
   private function fileReports(): Reports\FileReports {

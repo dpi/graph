@@ -58,7 +58,7 @@ final class UsedNotReferencedReport implements Reports\FileReportPageInterface, 
   ) {
     $rows = [];
     foreach ($entries() as $file) {
-      $rows[] = [Reports\FileReportTable::cell($file->graph, $file->label), Reports\FileReportTable::text($file->uri), Reports\FileReportTable::usage($file->usage)];
+      $rows[] = [Reports\FileReportTable::cell($file->graph, $file->label, $file->url), Reports\FileReportTable::text($file->uri), Reports\FileReportTable::usage($file->usage)];
     }
     $this->table = [
       '#type' => 'table',

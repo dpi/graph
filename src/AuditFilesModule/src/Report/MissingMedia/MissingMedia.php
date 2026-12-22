@@ -59,6 +59,7 @@ final readonly class MissingMedia implements Reports\FileReportInterface {
         'referrer' => new TranslatableMarkup('Referenced by'),
         'field' => new TranslatableMarkup('Field'),
         'relation' => new TranslatableMarkup('Relation'),
+        'edit' => new TranslatableMarkup('Edit link'),
       ],
       entries: $this->entries($query),
       row: static fn(BrokenReference $reference): array => [
@@ -66,6 +67,7 @@ final readonly class MissingMedia implements Reports\FileReportInterface {
         'referrer' => $reference->referrer !== '' ? Export\ExportLink::of($reference->referrer, $reference->referrerUrl, $reference->referrerGraph) : (string) new TranslatableMarkup('Not viewable'),
         'field' => $reference->field,
         'relation' => $reference->relation,
+        'edit' => Export\ExportLink::address($reference->referrerEdit),
       ],
       categorical: ['field', 'relation'],
     );

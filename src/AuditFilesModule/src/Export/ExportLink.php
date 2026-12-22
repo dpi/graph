@@ -53,10 +53,30 @@ final readonly class ExportLink {
   }
 
   /**
+   * Links the absolute URL of a page to the page.
+   *
+   * The value is the URL, so a format without links, such as CSV, has the page too. For example, the edit form of a
+   * media item is exported as the URL of the edit form.
+   *
+   * @param \Drupal\Core\Url|null $url
+   *   The page, or NULL for none.
+   */
+  public static function address(?Url $url): ?self {
+    return $url === NULL ? NULL : new self(
+      text: self::absolute($url),
+      url: $url,
+    );
+  }
+
+  /**
    * Gets the absolute URL of the link, for an exported file opened outside the site.
    */
   public function href(): string {
-    return (clone $this->url)->setAbsolute()->toString(TRUE)->getGeneratedUrl();
+    return self::absolute($this->url);
+  }
+
+  private static function absolute(Url $url): string {
+    return (clone $url)->setAbsolute()->toString(TRUE)->getGeneratedUrl();
   }
 
 }

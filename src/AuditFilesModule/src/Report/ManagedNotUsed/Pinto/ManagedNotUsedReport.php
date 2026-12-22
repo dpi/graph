@@ -58,7 +58,7 @@ final class ManagedNotUsedReport implements Reports\FileReportPageInterface, Ref
   ) {
     $rows = [];
     foreach ($entries() as $file) {
-      $rows[] = [Reports\FileReportTable::cell($file->graph, $file->label), Reports\FileReportTable::text($file->uri)];
+      $rows[] = [Reports\FileReportTable::cell($file->graph, $file->label, $file->url), Reports\FileReportTable::text($file->uri)];
     }
     $this->table = [
       '#type' => 'table',

@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Drupal\auditfiles\Report\SharedMediaFiles;
 
+use Dpi\Graph\Bridge\Drupal as Bridge;
 use Dpi\Graph\Id;
 use Drupal\auditfiles\Export;
 use Drupal\auditfiles\FileNodes;
+use Drupal\auditfiles\MediaFileLink;
 use Drupal\auditfiles\MediaFileMap;
 use Drupal\auditfiles\Report as Reports;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -31,6 +33,7 @@ final readonly class SharedMediaFiles implements Reports\FileReportInterface {
     private FileNodes $files,
     private MediaFileMap $map,
     private GraphEntities $entities,
+    private Reports\EntityPages $pages,
   ) {
   }
 
@@ -57,7 +60,7 @@ final readonly class SharedMediaFiles implements Reports\FileReportInterface {
       entries: $this->entries($query),
       row: static fn(SharedMediaFile $file): array => [
         'file-id' => $file->fileId,
-        'label' => Export\ExportLink::of($file->label, $file->graph),
+        'label' => Export\ExportLink::of($file->label, $file->url, $file->graph),
         'uri' => $file->uri,
         'media' => Export\ExportTable::referrers($file->media),
       ],
@@ -74,9 +77,10 @@ final readonly class SharedMediaFiles implements Reports\FileReportInterface {
     $shared = $this->shared($query);
 
     $entries = [];
-    foreach ($query->slice($shared) as $links) {
+    foreach ($this->pages->loaded($query->slice($shared), self::entityNodes(...)) as $links) {
       $file = $links[0]->file;
       \assert($file !== NULL);
+      $fileProps = $links[0]->fileProps;
       $fileId = $links[0]->fileProps?->string('entityId') ?? $file->value;
       $media = [];
       foreach ($links as $link) {
@@ -90,12 +94,30 @@ final readonly class SharedMediaFiles implements Reports\FileReportInterface {
         fileId: $fileId,
         label: $links[0]->fileProps?->string('label') ?? $fileId,
         uri: $links[0]->fileProps?->string('uri') ?? '',
+        url: $fileProps === NULL ? NULL : $this->pages->view(Bridge\Node\DrupalEntityNode::fromStored($file, $fileProps), $fileProps),
         graph: $this->files->graph($file),
         media: $media,
       );
     }
 
     return [\count($shared), $entries];
+  }
+
+  /**
+   * Gets the entity nodes of the media of a file entity, then the node of the file entity.
+   *
+   * @param non-empty-list<\Drupal\auditfiles\MediaFileLink> $links
+   *   The media of the file entity.
+   *
+   * @return list<\Dpi\Graph\Bridge\Drupal\Node\DrupalEntityNode>
+   *   The nodes.
+   */
+  private static function entityNodes(array $links): array {
+    $nodes = \array_map(static fn (MediaFileLink $link): Bridge\Node\DrupalEntityNode => $link->media, $links);
+    $file = $links[0]->file;
+    $fileProps = $links[0]->fileProps;
+
+    return $file === NULL || $fileProps === NULL ? $nodes : [...$nodes, Bridge\Node\DrupalEntityNode::fromStored($file, $fileProps)];
   }
 
   /**

@@ -59,7 +59,7 @@ final class WebformFilesReport implements Reports\FileReportPageInterface, Refin
     $rows = [];
     foreach ($available ? $entries() : [] as $file) {
       $rows[] = [
-        Reports\FileReportTable::cell($file->graph, $file->label),
+        Reports\FileReportTable::cell($file->graph, $file->label, $file->url),
         Reports\FileReportTable::text($file->uri),
         $file->webformUrl === NULL ? $file->webform : Link::fromTextAndUrl($file->webform, $file->webformUrl),
         Reports\FileReportTable::cell($file->submissionGraph, $file->submission, $file->submissionUrl),

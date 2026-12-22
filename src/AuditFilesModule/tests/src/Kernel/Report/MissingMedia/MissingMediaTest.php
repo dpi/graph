@@ -13,6 +13,7 @@ use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\graph\Display\GraphEntities;
 use Drupal\graph\Report\BrokenReferences;
 use Drupal\node\Entity\Node;
+use Drupal\node\NodeInterface;
 use Drupal\Tests\auditfiles\Kernel\Report\MediaReportTestBase;
 use PHPUnit\Framework\Attributes;
 
@@ -38,9 +39,27 @@ final class MissingMediaTest extends MediaReportTestBase {
 
     $table = (new Reports\MissingMedia\Controller\MissingMediaController($this->missingMedia(), $this->reportTable()))->report()->table;
     self::assertSame([['Media ' . $retired, 'Programme', 'field_media', 'reference']], $this->rows($table, [0, 1, 2, 3]));
-    self::assertSame([['Missing media', 'Referenced by', 'Field', 'Relation'], [(string) $retired, 'Programme', 'field_media', 'reference']], self::exported($this->missingMedia()->export()));
+    self::assertSame([['Missing media', 'Referenced by', 'Field', 'Relation', 'Edit link'], [(string) $retired, 'Programme', 'field_media', 'reference', NULL]], self::exported($this->missingMedia()->export()));
     self::assertSame(1, $this->missingMedia()->entries(new Reports\ReportQuery('programme'))->total());
     self::assertSame(0, $this->missingMedia()->entries(new Reports\ReportQuery('brochure'))->total());
+  }
+
+  /**
+   * Tests that the referrer links to the edit form, on the page and in the export.
+   *
+   * The user can update the page that references the missing media item.
+   */
+  public function testEditReferrer(): void {
+    $this->createSite();
+    $this->build(['file', 'media', 'node']);
+    $this->setUpCurrentUser(permissions: ['access file audit reports', 'access content', 'edit any page content']);
+    $page = $this->container->get('entity_type.manager')->getStorage('node')->loadByProperties(['title' => 'Programme']) |> \array_first(...);
+    self::assertInstanceOf(NodeInterface::class, $page);
+
+    $table = (new Reports\MissingMedia\Controller\MissingMediaController($this->missingMedia(), $this->reportTable()))->report()->table;
+    self::assertSame([['Programme', 'Edit']], $this->rows($table, [1, 4]));
+    self::assertStringContainsString('href="' . $page->toUrl('edit-form')->toString() . '?destination=', $this->cellHtml($table, 0, 4));
+    self::assertSame($page->toUrl('edit-form')->setAbsolute()->toString(), self::exported($this->missingMedia()->export(), [4])[1][0]);
   }
 
   /**

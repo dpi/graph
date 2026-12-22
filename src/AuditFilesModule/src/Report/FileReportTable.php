@@ -9,6 +9,7 @@ use Drupal\Component\Utility\Html;
 use Drupal\Core\Link;
 use Drupal\Core\Pager\PagerManagerInterface;
 use Drupal\Core\Render\Markup;
+use Drupal\Core\Routing\RedirectDestinationInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
 use Drupal\graph\Ui\Pinto\GraphTabNodeLink;
@@ -17,7 +18,8 @@ use Drupal\graph\Ui\Pinto\GraphTabNodeLink;
  * Builds the entries, pager and shared table cells of a report page.
  *
  * The shared cells are the cell of a file, the cell of file usage, and the cell of the referrers of a file. Each cell
- * starts with a link to the graph page of the node, as the Graph tab has before each node.
+ * starts with a link to the graph page of the node, as the Graph tab has before each node. The cell of the operations
+ * has the Edit link of an entry.
  *
  * @internal
  */
@@ -26,6 +28,7 @@ final readonly class FileReportTable {
   public function __construct(
     private PagerManagerInterface $pagerManager,
     private AuditfilesSettings $settings,
+    private RedirectDestinationInterface $destination,
   ) {
   }
 
@@ -83,6 +86,30 @@ final readonly class FileReportTable {
    */
   public static function cell(?Url $graph, string $text, ?Url $url = NULL): array {
     return self::clip([self::nodeLink($graph), self::value($url === NULL ? ['#markup' => Html::escape($text)] : Link::fromTextAndUrl($text, $url)->toRenderable())]);
+  }
+
+  /**
+   * Builds the cell of the operations of an entry.
+   *
+   * The cell has the Edit link when the entry has an edit form. The Edit link returns to the report page after the
+   * edit form is saved.
+   *
+   * @param \Drupal\Core\Url|null $edit
+   *   The edit form of the entity of the entry (EntityPages::edit()), or NULL for none.
+   *
+   * @return array{data: array<string, mixed>}
+   *   A table cell (operations).
+   */
+  public function operations(?Url $edit): array {
+    $links = [];
+    if ($edit !== NULL) {
+      $links['edit'] = [
+        'title' => new TranslatableMarkup('Edit'),
+        'url' => (clone $edit)->mergeOptions(['query' => $this->destination->getAsArray()]),
+      ];
+    }
+
+    return ['data' => ['#type' => 'operations', '#links' => $links]];
   }
 
   /**

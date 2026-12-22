@@ -26,6 +26,7 @@ final readonly class FileEntities implements Reports\FileReportInterface {
 
   public function __construct(
     private FileNodes $files,
+    private Reports\EntityPages $pages,
   ) {
   }
 
@@ -51,7 +52,7 @@ final readonly class FileEntities implements Reports\FileReportInterface {
       entries: $this->entries($query),
       row: static fn(FileEntity $file): array => [
         'file-id' => $file->fileId,
-        'label' => Export\ExportLink::of($file->label, $file->graph),
+        'label' => Export\ExportLink::of($file->label, $file->url, $file->graph),
         'uri' => $file->uri,
       ],
     );
@@ -71,12 +72,13 @@ final readonly class FileEntities implements Reports\FileReportInterface {
     \ksort($files, \SORT_STRING);
 
     $entries = [];
-    foreach ($query->slice($files) as $file) {
+    foreach ($this->pages->loaded($query->slice($files), static fn(Node\NodeWithProps $file): array => [$file->node]) as $file) {
       $fileId = $file->node->drupalEntity->id;
       $entries[] = new FileEntity(
         fileId: $fileId,
         label: $file->props->string('label') ?? $fileId,
         uri: $file->props->string('uri') ?? '',
+        url: $this->pages->view($file->node, $file->props),
         graph: $this->files->graph($file->node->id()),
       );
     }

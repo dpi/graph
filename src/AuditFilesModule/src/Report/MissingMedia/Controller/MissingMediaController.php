@@ -33,6 +33,7 @@ final class MissingMediaController extends Reports\Controller\FileReportControll
   public function report(Reports\PropsFilter $propsFilter = new Reports\PropsFilter()): MissingMediaPinto\MissingMediaReport {
     return new MissingMediaPinto\MissingMediaReport(
       entries: fn(): iterable => $this->table->entries($this->media, $propsFilter),
+      table: $this->table,
     );
   }
 

@@ -171,6 +171,22 @@ final class GraphEntities implements Bridge\Map\NodeVisibility {
   }
 
   /**
+   * Gets the URL of the edit form of the entity of a node.
+   *
+   * @return \Drupal\Core\Url|null
+   *   The edit form. NULL when the node is not an entity, the entity has no edit form, or the user cannot view and
+   *   update the entity. A section has no edit form.
+   */
+  public function editUrl(Node\NodeInterface $node): ?Url {
+    if (!$node instanceof Bridge\Node\EntityNodeInterface || $node instanceof Bridge\Node\LayoutSectionNode) {
+      return NULL;
+    }
+    $entity = $this->viewableEntity($node);
+
+    return $entity !== NULL && $entity->hasLinkTemplate('edit-form') && $entity->access('update') ? $entity->toUrl('edit-form') : NULL;
+  }
+
+  /**
    * Gets the URL of a file node, when the user can download the file.
    *
    * A public file always has a URL, as the web server serves public files. Any other file needs a file entity with the

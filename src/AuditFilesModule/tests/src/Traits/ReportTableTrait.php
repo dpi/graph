@@ -19,7 +19,14 @@ trait ReportTableTrait {
    * Gets the table and cells service of the reports.
    */
   protected function reportTable(): Reports\FileReportTable {
-    return new Reports\FileReportTable($this->container->get('pager.manager'), $this->container->get(AuditfilesSettings::class));
+    return new Reports\FileReportTable($this->container->get('pager.manager'), $this->container->get(AuditfilesSettings::class), $this->container->get('redirect.destination'));
+  }
+
+  /**
+   * Gets the service that finds the pages of the listed entities.
+   */
+  protected function entityPages(): Reports\EntityPages {
+    return $this->container->get(Reports\EntityPages::class);
   }
 
   /**
@@ -27,6 +34,21 @@ trait ReportTableTrait {
    */
   protected function auditedRevisions(): AuditedRevisions {
     return new AuditedRevisions($this->container->get(AuditfilesSettings::class));
+  }
+
+  /**
+   * Renders one cell of a table.
+   *
+   * @phpstan-param array<string, mixed> $table
+   */
+  protected function cellHtml(array $table, int $row, int $column): string {
+    self::assertIsArray($table['#rows'] ?? NULL);
+    self::assertIsArray($table['#rows'][$row] ?? NULL);
+    $cell = $table['#rows'][$row][$column] ?? NULL;
+    self::assertIsArray($cell);
+    self::assertIsArray($cell['data'] ?? NULL);
+
+    return (string) $this->container->get('renderer')->renderInIsolation($cell['data']);
   }
 
   /**

@@ -147,6 +147,25 @@ final class GraphEntitiesTest extends KernelTestBase {
   }
 
   /**
+   * Tests that the edit form is only for a user who can view and update the entity.
+   *
+   * A file entity has no edit form.
+   */
+  public function testEditUrl(): void {
+    $entity = EntityTest::create(['name' => 'Manual']);
+    $entity->save();
+    $node = Bridge\Node\DrupalEntityNode::fromEntity($entity);
+    $entities = $this->container->get(GraphEntities::class);
+
+    $this->setUpCurrentUser([], ['view test entity', 'administer entity_test content']);
+    self::assertSame($entity->toUrl('edit-form')->toString(), $entities->editUrl($node)?->toString());
+    self::assertNull($entities->editUrl(Bridge\Node\DrupalEntityNode::fromEntity($this->file('public://brochure.pdf'))));
+
+    $this->setUpCurrentUser([], ['view test entity']);
+    self::assertNull($entities->editUrl($node));
+  }
+
+  /**
    * Creates a permanent file entity, with the file on disk.
    */
   private function file(string $uri): FileInterface {

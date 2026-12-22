@@ -29,6 +29,7 @@ use Drupal\Core\Extension\Requirement\RequirementSeverity;
 use Drupal\graph\Display\GraphEntities;
 use Drupal\graph\Entity\Graph;
 use Drupal\graph\Report\BrokenReferences;
+use Drupal\graph\Settings\GraphFacets;
 use Drupal\graph\Settings\GraphPresets;
 use Drupal\graph\Settings\GraphSources;
 use Drupal\graph\Sync\GraphUpdates;
@@ -339,6 +340,8 @@ final class FileUsageTest extends KernelTestBase {
     $files = new FileNodes($this->graph, $this->container->get('router.route_provider'), new AuditedRevisions($this->container->get(AuditfilesSettings::class)));
     $entities = $this->container->get(GraphEntities::class);
     $referrers = new Reports\FileReferrers(new Bridge\Usage\UsageResolver($this->graph), $entities, $this->container->get(GraphPresets::class), $files);
+    $pages = $this->container->get(Reports\EntityPages::class);
+    $facets = $this->container->get(GraphFacets::class);
     $map = new MediaFileMap($this->graph, $files);
 
     return new AuditfilesRequirements($this->container->get(AuditfilesSettings::class), new Reports\FileReports(
@@ -349,14 +352,14 @@ final class FileUsageTest extends KernelTestBase {
         AuditReport::OrphanedFiles->value => static fn(): Reports\OrphanedFiles\OrphanedFiles => new Reports\OrphanedFiles\OrphanedFiles($files, $entities),
         AuditReport::FilesNotOnDisk->value => static fn(): Reports\FilesNotOnDisk\FilesNotOnDisk => new Reports\FilesNotOnDisk\FilesNotOnDisk($files),
         AuditReport::BrokenFileLinks->value => static fn(): Reports\MissingFiles\MissingFiles => new Reports\MissingFiles\MissingFiles($files, $referrers),
-        AuditReport::UnusedFiles->value => static fn(): Reports\ManagedNotUsed\ManagedNotUsed => new Reports\ManagedNotUsed\ManagedNotUsed($files, $graphs),
+        AuditReport::UnusedFiles->value => static fn(): Reports\ManagedNotUsed\ManagedNotUsed => new Reports\ManagedNotUsed\ManagedNotUsed($files, $graphs, $pages),
         AuditReport::DanglingUsage->value => static fn(): Reports\UsedNotManaged\UsedNotManaged => new Reports\UsedNotManaged\UsedNotManaged($files, $graphs),
-        AuditReport::StaleUsage->value => static fn(): Reports\UsedNotReferenced\UsedNotReferenced => new Reports\UsedNotReferenced\UsedNotReferenced($files, $graphs),
-        AuditReport::UntrackedFiles->value => static fn(): Reports\ReferencedNotUsed\ReferencedNotUsed => new Reports\ReferencedNotUsed\ReferencedNotUsed($files, $graphs, $referrers),
-        AuditReport::BrokenMedia->value => static fn(): Reports\BrokenMedia\BrokenMedia => new Reports\BrokenMedia\BrokenMedia($files, $map),
-        AuditReport::UnusedMedia->value => static fn(): Reports\UnusedMedia\UnusedMedia => new Reports\UnusedMedia\UnusedMedia($files),
-        AuditReport::FilesOutsideMedia->value => fn(): Reports\FilesOutsideMedia\FilesOutsideMedia => new Reports\FilesOutsideMedia\FilesOutsideMedia($files, $map, $referrers, $this->container->get('module_handler')),
-        AuditReport::SharedMediaFiles->value => static fn(): Reports\SharedMediaFiles\SharedMediaFiles => new Reports\SharedMediaFiles\SharedMediaFiles($files, $map, $entities),
+        AuditReport::StaleUsage->value => static fn(): Reports\UsedNotReferenced\UsedNotReferenced => new Reports\UsedNotReferenced\UsedNotReferenced($files, $graphs, $pages),
+        AuditReport::UntrackedFiles->value => static fn(): Reports\ReferencedNotUsed\ReferencedNotUsed => new Reports\ReferencedNotUsed\ReferencedNotUsed($files, $graphs, $referrers, $pages),
+        AuditReport::BrokenMedia->value => static fn(): Reports\BrokenMedia\BrokenMedia => new Reports\BrokenMedia\BrokenMedia($files, $map, $pages, $facets),
+        AuditReport::UnusedMedia->value => static fn(): Reports\UnusedMedia\UnusedMedia => new Reports\UnusedMedia\UnusedMedia($files, $pages, $facets),
+        AuditReport::FilesOutsideMedia->value => fn(): Reports\FilesOutsideMedia\FilesOutsideMedia => new Reports\FilesOutsideMedia\FilesOutsideMedia($files, $map, $referrers, $this->container->get('module_handler'), $pages),
+        AuditReport::SharedMediaFiles->value => static fn(): Reports\SharedMediaFiles\SharedMediaFiles => new Reports\SharedMediaFiles\SharedMediaFiles($files, $map, $entities, $pages),
         AuditReport::MissingMedia->value => fn(): Reports\MissingMedia\MissingMedia => new Reports\MissingMedia\MissingMedia(new BrokenReferences($this->graph, $entities, $this->container->get('router.route_provider')), new AuditedRevisions($this->container->get(AuditfilesSettings::class))),
       ]),
     ), $this->container->get(EnabledReports::class));

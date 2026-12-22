@@ -170,6 +170,8 @@ final class MissingEntitiesTest extends KernelTestBase {
       ['media', self::GONE, TRUE, 'Programme', Bridge\Source\Edge\Relation::EMBED, 'body'],
     ], \array_map(static fn (BrokenReference $reference): array => [$reference->entityTypeId, $reference->missing, $reference->byUuid, $reference->referrer, $reference->relation, $reference->field], $references));
     self::assertSame($this->page->toUrl()->toString(), $references[0]->referrerUrl?->toString());
+    // The user cannot update the page, so the referrer has no edit form.
+    self::assertNull($references[0]->referrerEdit);
     self::assertCount(2, $this->brokenReferences()->of('media'));
     self::assertSame([], $this->brokenReferences()->of('node'));
 

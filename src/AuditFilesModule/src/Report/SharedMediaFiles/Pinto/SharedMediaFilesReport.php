@@ -53,7 +53,7 @@ final class SharedMediaFilesReport implements Reports\FileReportPageInterface, R
   ) {
     $rows = [];
     foreach ($entries() as $file) {
-      $rows[] = [Reports\FileReportTable::cell($file->graph, $file->label), Reports\FileReportTable::text($file->uri), Reports\FileReportTable::usedBy($file->media)];
+      $rows[] = [Reports\FileReportTable::cell($file->graph, $file->label, $file->url), Reports\FileReportTable::text($file->uri), Reports\FileReportTable::usedBy($file->media)];
     }
     $this->table = [
       '#type' => 'table',
