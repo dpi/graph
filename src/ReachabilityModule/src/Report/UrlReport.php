@@ -230,7 +230,8 @@ final readonly class UrlReport {
    *
    * $rows have `url_hash`, `url`, `host`, `provider`, `created` and `revisions`, and `last_fetched` and `last_status` of
    * the fetch state, NULL for a URL never fetched. The entries are in the order of the rows. The revision states of an
-   * entry come from the origins, or from the URL when no origin has the use of the report.
+   * entry come from the origins, or from the URL when no origin has the use of the report. Each entry has the number
+   * of fetches kept of the kind of the report.
    *
    * @phpstan-param list<array<string, mixed>> $rows
    * @phpstan-return list<\Drupal\reachability\Report\UrlEntry>
@@ -252,6 +253,10 @@ final readonly class UrlReport {
     }
     $resolved = $this->origins(\array_merge(...\array_values($origins)));
 
+    $query = $this->database->select(Fetches::TABLE, 'f')->fields('f', ['url_hash'])->condition('f.url_hash', $hashes, 'IN')->condition('f.kind', $report->kind()->value)->groupBy('f.url_hash');
+    $query->addExpression('COUNT(*)', 'fetches');
+    $fetches = $query->execute()?->fetchAllKeyed() ?? [];
+
     $entries = [];
     foreach ($rows as $row) {
       $hash = self::text($row['url_hash'] ?? NULL);
@@ -270,6 +275,7 @@ final readonly class UrlReport {
         status: \is_numeric($status) ? (int) $status : NULL,
         hash: $hash,
         revisions: Bridge\Revision\RevisionStates::fromBits($states[$hash] ?? (\is_numeric($row['revisions'] ?? NULL) ? (int) $row['revisions'] : 0)),
+        fetches: \is_numeric($fetches[$hash] ?? NULL) ? \max(0, (int) $fetches[$hash]) : 0,
       );
     }
 

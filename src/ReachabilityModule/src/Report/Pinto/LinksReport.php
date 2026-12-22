@@ -22,6 +22,7 @@ use Pinto\Slots\Slot;
 #[Slots(slots: [
   new Slot(name: 'table', fillValueFromThemeObjectClassPropertyWhenEmpty: 'table'),
   new Slot(name: 'pager', fillValueFromThemeObjectClassPropertyWhenEmpty: 'pager'),
+  new Slot(name: 'templates', fillValueFromThemeObjectClassPropertyWhenEmpty: 'templates'),
 ])]
 final class LinksReport implements Reports\ReportPageInterface, RefinableCacheableDependencyInterface {
 
@@ -43,6 +44,13 @@ final class LinksReport implements Reports\ReportPageInterface, RefinableCacheab
   public readonly array $pager;
 
   /**
+   * The templates of the panels that load (UrlReportTable::panelTemplates()).
+   *
+   * @var array<string, mixed>
+   */
+  public readonly array $templates;
+
+  /**
    * @param \Closure(): iterable<\Drupal\reachability\Report\UrlEntry> $entries
    *   The page of URLs, in URL order.
    * @param \Drupal\Core\Datetime\DateFormatterInterface $dateFormatter
@@ -53,6 +61,8 @@ final class LinksReport implements Reports\ReportPageInterface, RefinableCacheab
    *   Whether a filter selects the URLs, for the text of an empty table.
    * @param bool $revisions
    *   Whether the table has the Revisions column (UrlReportTable::showsRevisions()).
+   * @param array<string, mixed> $templates
+   *   The templates of the panels that load (UrlReportTable::panelTemplates()).
    */
   public function __construct(
     \Closure $entries,
@@ -60,6 +70,7 @@ final class LinksReport implements Reports\ReportPageInterface, RefinableCacheab
     \DateTimeImmutable $now,
     bool $filtered = FALSE,
     bool $revisions = TRUE,
+    array $templates = [],
   ) {
     $rows = [];
     foreach ($entries() as $entry) {
@@ -80,6 +91,7 @@ final class LinksReport implements Reports\ReportPageInterface, RefinableCacheab
       '#empty' => $filtered ? $this->t('No URL matches the filter.') : $this->t('No content links to a URL of another site.'),
     ];
     $this->pager = ['#type' => 'pager'];
+    $this->templates = $templates;
     // A sync changes the URLs without invalidating a cache tag.
     $this->mergeCacheMaxAge(0);
   }

@@ -22,6 +22,7 @@ use Pinto\Slots\Slot;
 #[Slots(slots: [
   new Slot(name: 'table', fillValueFromThemeObjectClassPropertyWhenEmpty: 'table'),
   new Slot(name: 'pager', fillValueFromThemeObjectClassPropertyWhenEmpty: 'pager'),
+  new Slot(name: 'templates', fillValueFromThemeObjectClassPropertyWhenEmpty: 'templates'),
 ])]
 final class MediaReport implements Reports\ReportPageInterface, RefinableCacheableDependencyInterface {
 
@@ -43,6 +44,13 @@ final class MediaReport implements Reports\ReportPageInterface, RefinableCacheab
   public readonly array $pager;
 
   /**
+   * The templates of the panels that load (UrlReportTable::panelTemplates()).
+   *
+   * @var array<string, mixed>
+   */
+  public readonly array $templates;
+
+  /**
    * @param \Closure(): iterable<\Drupal\reachability\Report\UrlEntry> $entries
    *   The page of URLs, in URL order.
    * @param \Drupal\Core\Datetime\DateFormatterInterface $dateFormatter
@@ -55,6 +63,8 @@ final class MediaReport implements Reports\ReportPageInterface, RefinableCacheab
    *   Whether the table has the Revisions column (UrlReportTable::showsRevisions()).
    * @param \Closure(\Drupal\reachability\Report\UrlEntry): (int|null)|null $uses
    *   Counts what uses the media items of a URL, or NULL to count the media items.
+   * @param array<string, mixed> $templates
+   *   The templates of the panels that load (UrlReportTable::panelTemplates()).
    */
   public function __construct(
     \Closure $entries,
@@ -63,9 +73,11 @@ final class MediaReport implements Reports\ReportPageInterface, RefinableCacheab
     bool $filtered = FALSE,
     bool $revisions = TRUE,
     ?\Closure $uses = NULL,
+    array $templates = [],
   ) {
     $rows = [];
     foreach ($entries() as $entry) {
+      $count = $uses === NULL ? NULL : $uses($entry);
       $rows[] = [
         Reports\UrlReportTable::status($entry),
         Reports\UrlReportTable::url($entry),
@@ -73,9 +85,9 @@ final class MediaReport implements Reports\ReportPageInterface, RefinableCacheab
         Reports\UrlReportTable::text($entry->provider),
         ...($revisions ? [Reports\UrlReportTable::revisions($entry->revisions)] : []),
         Reports\UrlReportTable::lastFetched($entry, $dateFormatter, $now),
-        Reports\UrlReportTable::count(Reports\ReachabilityReport::Media, $entry, $uses === NULL ? NULL : $uses($entry)),
+        Reports\UrlReportTable::count(Reports\ReachabilityReport::Media, $entry, $count),
       ];
-      $rows[] = Reports\UrlReportTable::panels(Reports\ReachabilityReport::Media, $entry, $revisions);
+      $rows[] = Reports\UrlReportTable::panels(Reports\ReachabilityReport::Media, $entry, $revisions, $count);
     }
     $this->table = [
       '#type' => 'table',
@@ -85,6 +97,7 @@ final class MediaReport implements Reports\ReportPageInterface, RefinableCacheab
       '#empty' => $filtered ? $this->t('No URL matches the filter.') : $this->t('No remote media is of a URL of another site.'),
     ];
     $this->pager = ['#type' => 'pager'];
+    $this->templates = $templates;
     // A sync changes the URLs without invalidating a cache tag.
     $this->mergeCacheMaxAge(0);
   }

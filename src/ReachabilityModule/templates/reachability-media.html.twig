@@ -6,6 +6,7 @@
  * Available variables:
  * - table: the table of the URLs.
  * - pager: the pager of the URLs.
+ * - templates: the templates of the panels that load, each the skeleton that a panel shows while it loads.
  *
  * @see \Drupal\reachability\Report\Pinto\MediaReport
  */
@@ -13,7 +14,9 @@
 {% types {
   table: 'array<string, mixed>',
   pager: 'array<string, mixed>',
+  templates: 'array<string, mixed>',
 } %}
 <p>{% trans %}The URLs of other sites that remote media is of, such as a YouTube or Vimeo video or another oEmbed URL.{% endtrans %}</p>
 {{ table }}
 {{ pager }}
+{{ templates }}

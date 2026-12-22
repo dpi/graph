@@ -7,7 +7,11 @@
  * hides when the pointer leaves the cell and the panel. Clicking the button pins the panel: the panel is then part of
  * the table and pushes the rows below down, until the button is clicked again. Without a mouse, such as on a phone,
  * the button alone opens and closes the panel. One panel of a URL is pinned at a time, and a panel shown on hover is
- * over the pinned panel. The first time the panel opens, the panel is loaded by htmx.
+ * over the pinned panel.
+ *
+ * The first time a panel opens, the panel is filled with the skeleton of the panel, from a template of the page. The
+ * skeleton has the layout of the panel, with a placeholder in place of each value. htmx then loads the panel and morphs
+ * the skeleton into the response, so the panel keeps its size.
  */
 
 ((Drupal, once) => {
@@ -28,11 +32,26 @@
         }
 
         let timer;
+        const fill = () => {
+          const template = document.getElementById(panel.dataset.reachabilityPanelTemplate);
+          if (!template) {
+            return;
+          }
+          const skeleton = template.content.cloneNode(true);
+          // The skeleton table has one row. The panel has the number of rows that the report expects.
+          const rows = Number(panel.dataset.reachabilityPanelRows);
+          const row = skeleton.querySelector('tbody > tr');
+          if (row && rows > 1) {
+            row.parentNode.replaceChildren(...Array.from({ length: rows }, () => row.cloneNode(true)));
+          }
+          panel.replaceChildren(skeleton);
+        };
         const load = () => {
           if (panel.dataset.loaded) {
             return;
           }
           panel.dataset.loaded = 'true';
+          fill();
           panel.dispatchEvent(new CustomEvent('reachability-panel-load'));
         };
         const preview = (shown) => {

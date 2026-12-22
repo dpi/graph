@@ -15,8 +15,12 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Template\Attribute;
 use Drupal\Core\Url;
 use Drupal\Core\Utility\TableSort;
+use Drupal\graph\Settings\GraphProfiling;
 use Drupal\graph\Settings\GraphRevisions;
+use Drupal\graph\Settings\GraphSettings;
 use Drupal\graph\Ui\Pinto\GraphTabNodeLink;
+use Drupal\graph\Ui\Pinto\GraphTabSection;
+use Drupal\graph\Ui\Tab\UsageTable;
 use Drupal\reachability\Report\Controller\UsedByController;
 use Drupal\reachability\Report\Pinto\UrlHistoryBlock;
 use Drupal\reachability\Routing\HistoryRoutes;
@@ -36,6 +40,17 @@ final readonly class UrlReportTable {
    * The library that opens the History button of each row in a modal.
    */
   public const DIALOG_LIBRARY = 'core/drupal.dialog.ajax';
+
+  /**
+   * The attributes of the element around a skeleton.
+   *
+   * Nothing in the skeleton takes the focus, and screen readers skip the skeleton.
+   */
+  public const SKELETON_ATTRIBUTES = [
+    'class' => ['reachability-loading'],
+    'inert' => TRUE,
+    'aria-hidden' => 'true',
+  ];
 
   /**
    * How many URLs a report's page lists.
@@ -62,6 +77,7 @@ final readonly class UrlReportTable {
     private UrlReport $urls,
     private RequestStack $requestStack,
     private ReachabilitySettings $settings,
+    private GraphSettings $graphSettings,
   ) {
   }
 
@@ -255,15 +271,18 @@ final readonly class UrlReportTable {
    * The row has the history panel, opened by the time of the last fetch, then the Used by panel, opened by the count.
    * Both are in one cell, so a panel shown on hover is always over a pinned panel (reachability-report.js).
    *
+   * The count is the count that the count cell of the URL shows (count()). The skeleton of the Used by panel has one
+   * row for each of the count.
+   *
    * @phpstan-return array{data: list<array<string, mixed>>, class: list<string>, no_striping: true}
    */
-  public static function panels(ReachabilityReport $report, UrlEntry $entry, bool $revisions = TRUE): array {
+  public static function panels(ReachabilityReport $report, UrlEntry $entry, bool $revisions = TRUE, ?int $count = NULL): array {
     return [
       'data' => [
         [
           'data' => [
             'history' => self::historyPanel($report, $entry),
-            'used_by' => self::usedByPanel($report, $entry),
+            'used_by' => self::usedByPanel($report, $entry, $count ?? \count($entry->origins)),
           ],
           'colspan' => self::header($report, $revisions) |> \count(...),
           'class' => ['reachability-panel-cell'],
@@ -283,13 +302,20 @@ final readonly class UrlReportTable {
    *
    * @phpstan-return array<string, mixed>
    */
-  private static function usedByPanel(ReachabilityReport $report, UrlEntry $entry): array {
+  private static function usedByPanel(ReachabilityReport $report, UrlEntry $entry, int $count): array {
     $hash = (string) $entry->hash;
     if ($entry->graph === NULL || $hash === '') {
       return self::panel(self::panelId(self::USED_BY_PANEL, $entry), new Attribute(), ['#theme' => 'item_list', '#items' => self::originItems($entry->origins)]);
     }
 
-    return self::loadingPanel(self::panelId(self::USED_BY_PANEL, $entry), Url::fromRoute(HistoryRoutes::usedByRoute($report), ['hash' => $hash]), UsedByController::id($hash));
+    return self::loadingPanel(
+      panelId: self::panelId(self::USED_BY_PANEL, $entry),
+      page: Url::fromRoute(HistoryRoutes::usedByRoute($report), ['hash' => $hash]),
+      select: UsedByController::id($hash),
+      kind: self::USED_BY_PANEL,
+      // A URL that nothing uses has one row, the text of the empty table.
+      rows: \max(1, $count),
+    );
   }
 
   /**
@@ -307,32 +333,154 @@ final readonly class UrlReportTable {
     }
 
     return self::loadingPanel(
-      self::panelId(self::HISTORY_PANEL, $entry),
-      Url::fromRoute(HistoryRoutes::route($report), ['hash' => $hash], ['query' => [UrlHistoryBlock::COMPACT => '1']]),
-      UrlHistoryBlock::id($report, $hash),
+      panelId: self::panelId(self::HISTORY_PANEL, $entry),
+      page: Url::fromRoute(HistoryRoutes::route($report), ['hash' => $hash], ['query' => [UrlHistoryBlock::COMPACT => '1']]),
+      select: UrlHistoryBlock::id($report, $hash),
+      kind: self::HISTORY_PANEL,
+      // A URL without fetches has one row, the text of the empty table.
+      rows: \max(1, $entry->fetches),
     );
   }
 
   /**
    * Builds a panel that htmx loads from a page the first time the panel opens.
    *
-   * $select is the id of the element of the page that the panel shows.
+   * The panel is empty until it opens. The script then fills the panel with the skeleton of $kind (panelTemplates()),
+   * and htmx morphs the skeleton into the element of the page with the id $select. A morph changes only the elements
+   * that differ, so the layout that the skeleton and the page share stays in place.
    *
+   * The skeleton table gets $rows rows, the number of rows that the report expects of the page.
+   *
+   * @phpstan-param int<1, max> $rows
    * @phpstan-return array<string, mixed>
    */
-  private static function loadingPanel(string $panelId, Url $page, string $select): array {
-    $attributes = (new Htmx())
+  private static function loadingPanel(string $panelId, Url $page, string $select, string $kind, int $rows): array {
+    $htmx = (new Htmx())
       ->get($page)
       ->trigger(self::PANEL_LOAD_EVENT . ' once')
       ->onlyMainContent()
-      ->select('#' . $select)
-      ->swap('innerHTML')
-      ->getAttributes();
+      ->select('#' . $select);
+    $libraries = ['core/drupal.htmx'];
+    // Drupal 12 has htmx 4, which morphs. Drupal 11 has htmx 2, which morphs with the idiomorph extension.
+    $extension = \version_compare(\Drupal::VERSION, '12', '<');
+    $attributes = $htmx->swap($extension ? 'morph:innerHTML' : 'innerMorph')->getAttributes();
+    if ($extension) {
+      $attributes->setAttribute('data-hx-ext', 'morph');
+      $libraries[] = 'reachability/idiomorph';
+    }
+    $attributes
+      ->setAttribute('data-reachability-panel-template', self::templateId($kind))
+      ->setAttribute('data-reachability-panel-rows', (string) $rows);
 
-    return self::panel($panelId, $attributes, [
-      '#markup' => new TranslatableMarkup('Loading…'),
-      '#attached' => ['library' => ['core/drupal.htmx']],
-    ]);
+    return self::panel($panelId, $attributes, ['#attached' => ['library' => $libraries]]);
+  }
+
+  /**
+   * Builds the templates of the panels that load: the skeleton of the history panel, then of the Used by panel.
+   *
+   * A page has each template once, after the table. A skeleton has the layout of the panel, with a placeholder in
+   * place of each value, so the panel keeps its size when the values load. The table of a skeleton has one row, and
+   * the script repeats the row for each row that the panel expects.
+   *
+   * @phpstan-return array<string, array<string, mixed>>
+   */
+  public function panelTemplates(): array {
+    return [
+      'history' => self::template(self::HISTORY_PANEL, UrlHistoryBlock::skeleton()()),
+      'used_by' => self::template(self::USED_BY_PANEL, $this->usedBySkeleton()),
+    ];
+  }
+
+  /**
+   * Builds the skeleton of the Used by panel: the Used by section of the Graph tab, with one row of placeholders.
+   *
+   * The skeleton is a section of the Graph tab, so the page has the styles of the section before a panel loads. The
+   * skeleton has the Timing column and the line of the total time when the profiling setting of the graph shows them.
+   *
+   * @phpstan-return array<string, mixed>
+   */
+  private function usedBySkeleton(): array {
+    $profiling = $this->graphSettings->profiling;
+    // The operations are a real element, so the skeleton cell is as high as a cell of operations.
+    $operations = [
+      '#type' => 'operations',
+      '#links' => ['skeleton' => ['title' => self::skeleton('short'), 'url' => Url::fromRoute('<nolink>')]],
+    ];
+    // The graph link is the highest element of a row of the table, so the skeleton row has the link too.
+    $graphLink = (new GraphTabNodeLink(
+      url: '#',
+      label: new TranslatableMarkup('View its graph'),
+    ))();
+    $section = new GraphTabSection(
+      title: '',
+      table: [
+        '#type' => 'table',
+        '#header' => UsageTable::usedByHeader($profiling),
+        '#rows' => [
+          [
+            ['data' => [$graphLink, self::skeleton()]],
+            // The placeholder of the type is a badge, which is higher than a line of text.
+            ['data' => self::skeleton('short', 'graph-badge')],
+            // A path has the highest line of the row, so the placeholder of the path has the line height of a path.
+            ['data' => self::skeleton('medium', 'graph-path')],
+            ...($profiling->perRow() ? [['data' => self::skeleton('short')]] : []),
+            ['data' => $operations],
+          ],
+        ],
+      ],
+      // The line of the total time has an ellipsis in place of the time.
+      took: $profiling === GraphProfiling::Off ? NULL : '…',
+      connection: NULL,
+      search: NULL,
+      unlisted: 0,
+      missingListed: TRUE,
+    );
+
+    return [
+      '#type' => 'container',
+      '#attributes' => ['class' => [UsedByController::USED_BY_CLASS, ...self::SKELETON_ATTRIBUTES['class']]] + self::SKELETON_ATTRIBUTES,
+      'section' => $section(),
+    ];
+  }
+
+  /**
+   * Builds the template of the panels of a kind: the text that screen readers read, then the skeleton.
+   *
+   * @phpstan-param array<string, mixed> $skeleton
+   * @phpstan-return array<string, mixed>
+   */
+  private static function template(string $kind, array $skeleton): array {
+    return [
+      '#type' => 'html_tag',
+      '#tag' => 'template',
+      '#attributes' => ['id' => self::templateId($kind)],
+      'loading' => [
+        '#type' => 'html_tag',
+        '#tag' => 'span',
+        '#value' => Html::escape((string) new TranslatableMarkup('Loading…')),
+        '#attributes' => ['class' => ['visually-hidden']],
+      ],
+      'skeleton' => $skeleton,
+    ];
+  }
+
+  /**
+   * Builds a placeholder: a grey bar in place of a value that is not loaded yet.
+   *
+   * The width of the bar is $width: `short`, `medium` or `long`. The width `status` is the shape of the status of a
+   * fetch. The bar also has each class of $classes.
+   *
+   * @phpstan-param 'short'|'medium'|'long'|'status' $width
+   * @phpstan-return array<string, mixed>
+   */
+  public static function skeleton(string $width = 'medium', string ...$classes): array {
+    return [
+      '#type' => 'html_tag',
+      '#tag' => 'span',
+      // A no-break space, so the bar is on the text line, and the line is as high as a line of text.
+      '#value' => "\u{a0}",
+      '#attributes' => ['class' => ['reachability-skeleton', 'reachability-skeleton--' . $width, ...$classes]],
+    ];
   }
 
   /**
@@ -365,6 +513,13 @@ final readonly class UrlReportTable {
    */
   private static function panelId(string $kind, UrlEntry $entry): string {
     return 'reachability-panel-' . $kind . '-' . $entry->hash;
+  }
+
+  /**
+   * Gets the id of the template of the panels of a kind: $kind is USED_BY_PANEL or HISTORY_PANEL.
+   */
+  private static function templateId(string $kind): string {
+    return 'reachability-panel-template-' . $kind;
   }
 
   /**
