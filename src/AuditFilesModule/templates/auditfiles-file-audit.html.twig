@@ -13,6 +13,8 @@
  * - recordUrls: the URLs of the enabled listing pages, keyed by record, for the disk, file entity and media badges.
  * - diagramUrl: the URL of the diagram data, as JSON. The data has the state and findings of each report, and the
  *   count of each record.
+ * - requests: the parts of the diagram data in each request, as JSON. For example,
+ *   [["counts","orphaned-files"],["broken-file-links"]].
  *
  * @see \Drupal\auditfiles\Pinto\FileAudit
  */
@@ -23,6 +25,7 @@
   urls: 'array<string, string>',
   recordUrls: 'array<string, string>',
   diagramUrl: 'string',
+  requests: 'string',
 } %}
 {{ attach_library('system/admin') }}
 <div class="layout-row clearfix auditfiles-file-audit">
@@ -30,7 +33,7 @@
     <p>{% trans %}Reports, from the graph, of the files in the site file systems, the file entities, the usage Drupal records of files and the files content references, and of where they disagree.{% endtrans %}</p>
     {# The diagram frame does not tilt with the diagram, so the pointer position is measured against the frame. #}
     <div class="auditfiles-diagram-frame">
-      {{ include('@auditfiles/auditfiles-file-audit-diagram.html.twig', {urls: urls, recordUrls: recordUrls, diagramUrl: diagramUrl}, with_context: false) }}
+      {{ include('@auditfiles/auditfiles-file-audit-diagram.html.twig', {urls: urls, recordUrls: recordUrls, diagramUrl: diagramUrl, requests: requests}, with_context: false) }}
     </div>
   </div>
   <div class="layout-column layout-column--half">

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\auditfiles\Controller;
 
 use Drupal\auditfiles\AuditReport;
+use Drupal\auditfiles\DiagramRequests;
 use Drupal\auditfiles\EnabledReports;
 use Drupal\auditfiles\Pinto;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
@@ -16,11 +17,6 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 /**
  * Builds the File audit page.
  *
- * The page has a description of the file audit and a diagram of the reports. Beside the diagram, the File audit menu
- * links are in two panels. The menu has links to the enabled reports only (EnabledReports, AuditReportLinks).
- *
- * The diagram script fetches the diagram data (FileAuditDiagramController), so the page can be cached.
- *
  * @internal
  */
 final class FileAuditController implements ContainerInjectionInterface {
@@ -30,6 +26,7 @@ final class FileAuditController implements ContainerInjectionInterface {
   public function __construct(
     private readonly SystemManager $systemManager,
     private readonly EnabledReports $enabledReports,
+    private readonly DiagramRequests $diagramRequests,
   ) {
   }
 
@@ -57,9 +54,9 @@ final class FileAuditController implements ContainerInjectionInterface {
       urls: $urls,
       recordUrls: $recordUrls,
       diagramUrl: Url::fromRoute('auditfiles.file_audit_diagram')->toString(),
+      requests: \json_encode($this->diagramRequests->requests(), \JSON_THROW_ON_ERROR),
     );
-    // Enabling or disabling a report changes the arrows and links.
-    $audit->addCacheTags(['config:auditfiles.settings']);
+    $audit->addCacheTags(['config:auditfiles.settings', DiagramRequests::CACHE_TAG]);
 
     return $audit();
   }

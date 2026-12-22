@@ -2,12 +2,17 @@
  * @file
  * Applies the File audit diagram data, and tilts the diagram toward the pointer.
  *
- * The diagram is the same for every request (auditfiles-file-audit-diagram.html.twig), so the page can be cached. The
- * script fetches the diagram data from the `data-url` of the diagram, and applies the data. The data has the state and
- * findings of each report, and the count of each record. The state of a report is a class on the report arrow, the
- * arrow head and the report label. So the stylesheet (auditfiles-file-audit.css) blends each colour to the state
- * colour, and splits the arrow of a failing report. Each count rolls to the new count, like an odometer. A counter grows
- * with the count, and the gap in the arrow of a failing report grows with the findings counter.
+ * The diagram data is not in the page (auditfiles-file-audit-diagram.html.twig), so the page can be cached. The script
+ * fetches the diagram data from the `data-url` of the diagram, and applies the data. The data has the state and
+ * findings of each report, and the count of each record. The `data-requests` of the diagram splits the data into
+ * requests, by the parts of each request. The requests are sent at once, and the data of each request is applied as
+ * the data arrives. A report is empty when the count of the checked record is 0 or a dash. So a report stays pending
+ * until the counts arrive, even when the state of the report arrives first.
+ *
+ * The state of a report is a class on the report arrow, the arrow head and the report label. So the stylesheet
+ * (auditfiles-file-audit.css) blends each colour to the state colour, and splits the arrow of a failing report. Each
+ * count rolls to the new count, like an odometer. A counter grows with the count, and the gap in the arrow of a failing
+ * report grows with the findings counter.
  *
  * The diagram tilts toward the pointer. The side of the diagram under the pointer is pushed in, a few degrees about
  * each axis. The tilt grows as the pointer moves away from the centre of the diagram. When the pointer leaves, the
@@ -236,13 +241,27 @@ const measure = (report, counter) => {
   return true;
 };
 
+// The diagram data that arrived so far: the state, findings and checked record of each report, and the count of each
+// record. The counts are null until the counts arrive.
+const arrived = { reports: {}, counts: null };
+
 /**
- * Applies the diagram data.
+ * Applies the diagram data of one request.
  *
- * The data has the state of each report, the findings of a failing report, and the count of each record.
+ * The data has the state of each report, the findings of a failing report, and the count of each record. A request
+ * can have only some of the reports, and no counts.
+ *
+ * A report without counts could be empty, so the state of a report is applied only after the counts arrive. The state
+ * of a report is then applied once, and an arrow never changes from ok or failing to empty.
  */
-const apply = ({ reports, counts }) => {
-  for (const [key, { state, findings }] of Object.entries(reports)) {
+const apply = ({ reports = {}, counts = null }) => {
+  Object.assign(arrived.reports, reports);
+  arrived.counts ??= counts;
+  // The reports of this request. When the counts are in this request, the reports that arrived earlier too.
+  const ready = arrived.counts === null ? [] : Object.keys(counts ? arrived.reports : reports);
+  for (const key of ready) {
+    const empty = !arrived.counts[arrived.reports[key].record];
+    const { state, findings } = empty ? { state: 'empty', findings: 0 } : arrived.reports[key];
     // The report arrow, the arrow head and the report label. The label outline is skipped, because the outline is the
     // page colour.
     for (const stated of diagram.querySelectorAll(`.${key}:not(.halo)`)) {
@@ -261,7 +280,7 @@ const apply = ({ reports, counts }) => {
       }
     }
   }
-  for (const [key, count] of Object.entries(counts)) {
+  for (const [key, count] of Object.entries(counts ?? {})) {
     const badge = diagram.querySelector(`.record.${key} .badge`);
     if (badge) {
       roll(badge, count, BADGE);
@@ -270,18 +289,27 @@ const apply = ({ reports, counts }) => {
 };
 
 if (diagram?.dataset.url) {
-  fetch(diagram.dataset.url, { headers: { Accept: 'application/json' } })
-    .then((response) => {
-      if (!response.ok) {
-        throw new Error(`${response.status} ${response.statusText}`);
-      }
-      return response.json();
-    })
-    // The data is applied one frame after the diagram is drawn as pending, so the colours blend from pending even when
-    // the data arrives first.
-    .then((data) => window.requestAnimationFrame(() => window.requestAnimationFrame(() => apply(data))))
-    // The diagram stays pending and grey when the data cannot be fetched.
-    .catch((error) => console.error('The File audit diagram\'s data cannot be fetched:', error));
+  // A page without requests fetches every part in one request.
+  const requests = diagram.dataset.requests ? JSON.parse(diagram.dataset.requests) : [[]];
+  for (const parts of requests) {
+    const url = new URL(diagram.dataset.url, window.location.href);
+    if (parts.length) {
+      url.searchParams.set('parts', parts.join(','));
+    }
+    fetch(url, { headers: { Accept: 'application/json' } })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`${response.status} ${response.statusText}`);
+        }
+        return response.json();
+      })
+      // The data is applied one frame after the diagram is drawn as pending, so the colours blend from pending even
+      // when the data arrives first.
+      .then((data) => window.requestAnimationFrame(() => window.requestAnimationFrame(() => apply(data))))
+      // The reports of the request stay pending and grey when the data cannot be fetched. Every report stays pending
+      // when the counts cannot be fetched.
+      .catch((error) => console.error('The File audit diagram\'s data cannot be fetched:', error));
+  }
 }
 
 if (diagram && frame) {

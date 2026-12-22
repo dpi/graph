@@ -44,6 +44,7 @@ services:
   Drupal\auditfiles\Report\Controller\QueryFilterValueResolver:
     public: false
 
+  Drupal\auditfiles\DiagramRequests: ~
   Drupal\auditfiles\Controller\FileAuditController: ~
   Drupal\auditfiles\Controller\FileAuditDiagramController: ~
 

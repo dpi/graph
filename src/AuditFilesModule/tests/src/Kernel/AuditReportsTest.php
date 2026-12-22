@@ -22,6 +22,7 @@ use Drupal\Core\Menu\MenuLinkInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\SchemaCheckTestTrait;
 use PHPUnit\Framework\Attributes;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Tests enabling and disabling the reports.
@@ -126,7 +127,7 @@ final class AuditReportsTest extends KernelTestBase {
     self::assertArrayNotHasKey('auditfiles_orphaned_files', $requirements);
     self::assertArrayNotHasKey('auditfiles_missing_media', $requirements);
     self::assertArrayHasKey('auditfiles_unused_files', $requirements);
-    $diagram = \json_decode((string) $this->container->get('class_resolver')->getInstanceFromDefinition(FileAuditDiagramController::class)()->getContent(), TRUE, flags: \JSON_THROW_ON_ERROR);
+    $diagram = \json_decode((string) $this->container->get('class_resolver')->getInstanceFromDefinition(FileAuditDiagramController::class)(new Request())->getContent(), TRUE, flags: \JSON_THROW_ON_ERROR);
     self::assertIsArray($diagram);
     self::assertIsArray($diagram['reports']);
     self::assertSame(\array_column(\array_filter(AuditReport::cases(), static fn(AuditReport $report): bool => $report->isCheck() && !\in_array($report, $disabled, TRUE)), 'value'), \array_keys($diagram['reports']));

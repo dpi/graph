@@ -25,9 +25,9 @@
  * Each record has a badge under the record name, in the record colour. The badge shows the number of items of the
  * record in the graph.
  *
- * The diagram is the same for every request, so the page can be cached. The report states, the findings and the
- * record counts are the diagram data (diagramUrl), which auditfiles-file-audit.js fetches and applies. Until the data
- * arrives, every arrow is grey (pending) and every count is a dash. A pending arrow shimmers, with a gradient that
+ * The report states, the findings and the record counts are the diagram data (diagramUrl), so the page can be cached.
+ * auditfiles-file-audit.js fetches the data in several requests (requests), and applies the data of each request as the
+ * data arrives. Until the data arrives, an arrow is grey (pending) and a count is a dash. A pending arrow shimmers, with a gradient that
  * sweeps across the diagram (auditfiles-loading). The shimmer is a gradient, so the stylesheet can animate its stops.
  *
  * The diagram is generated. The corners are near the edge of the view, so the middle is left for the arrows. A single
@@ -44,14 +44,17 @@
  *   entity and media badges link to the listing page, and have a ring when hovered or focused. A badge is not a link
  *   when the listing is disabled.
  * - diagramUrl: the URL of the diagram data, as JSON (FileAuditDiagramController).
+ * - requests: the parts of the diagram data in each request (DiagramRequests), as JSON. For example,
+ *   [["counts","orphaned-files"],["broken-file-links"]].
  */
 #}
 {% types {
   urls: 'array<string, string>',
   recordUrls: 'array<string, string>',
   diagramUrl: 'string',
+  requests: 'string',
 } %}
-<svg class="auditfiles-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="62 62 516 516" role="img" aria-labelledby="auditfiles-diagram-title" data-url="{{ diagramUrl }}">
+<svg class="auditfiles-diagram" xmlns="http://www.w3.org/2000/svg" viewBox="62 62 516 516" role="img" aria-labelledby="auditfiles-diagram-title" data-url="{{ diagramUrl }}" data-requests="{{ requests }}">
   <title id="auditfiles-diagram-title">The File audit reports: each arrow is in one record, missing from another</title>
   <defs>
     <linearGradient id="auditfiles-loading" gradientUnits="userSpaceOnUse" x1="62" y1="62" x2="578" y2="578"><stop offset="0"/><stop offset="0.167"/><stop offset="0.333"/><stop offset="0.5"/><stop offset="0.667"/><stop offset="0.833"/><stop offset="1"/></linearGradient>

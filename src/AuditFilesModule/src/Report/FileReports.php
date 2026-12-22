@@ -69,7 +69,17 @@ final readonly class FileReports {
    *   The state, then the number of entries. The number is 0 unless the check is failing.
    */
   public function state(AuditReport $check, ?int $checked): array {
-    if ($checked === NULL || $checked === 0 || !$this->reports->has($check->value)) {
+    return $checked === NULL || $checked === 0 ? [ReportState::Empty, 0] : $this->findings($check);
+  }
+
+  /**
+   * Gets the state of a check without the count of the checked record.
+   *
+   * @return array{\Drupal\auditfiles\ReportState, int}
+   *   The state, then the number of entries. The number is 0 unless the check is failing.
+   */
+  public function findings(AuditReport $check): array {
+    if (!$this->reports->has($check->value)) {
       return [ReportState::Empty, 0];
     }
     $report = $this->reports->get($check->value);
