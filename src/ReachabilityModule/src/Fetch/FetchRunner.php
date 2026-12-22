@@ -22,7 +22,8 @@ use Drupal\reachability\Settings\ReachabilitySettings;
  *   exception is thrown again.
  * - Logs the outcome to the logger of the URL (UrlLoggers): a response at
  *   debug, no response or 429 at warning, and a fetch that throws at error.
- *   A media fetch's messages start with `oEmbed: `.
+ *   The message of a redirected response has the number of redirects and
+ *   the final URL. A media fetch's messages start with `oEmbed: `.
  *
  * @internal
  */
@@ -77,7 +78,8 @@ final readonly class FetchRunner {
     match (TRUE) {
       $result->error !== NULL => $logger->warning($prefix . 'No response, so the host waits until @free: @error', ['@error' => $result->detail === NULL ? $result->error : $result->error . ' ' . $result->detail, '@free' => $free->format(\DATE_ATOM)]),
       $result->holdsHost() => $logger->warning($prefix . 'HTTP @status: the host asks to slow down, and waits until @free.', ['@status' => $result->status, '@free' => $free->format(\DATE_ATOM)]),
-      default => $logger->debug($prefix . 'HTTP @status.', ['@status' => $result->status]),
+      $result->redirects->isEmpty() => $logger->debug($prefix . 'HTTP @status.', ['@status' => $result->status]),
+      default => $logger->debug($prefix . (\count($result->redirects) === 1 ? 'HTTP @status after 1 redirect: @final' : 'HTTP @status after @count redirects: @final'), ['@status' => $result->status, '@count' => \count($result->redirects), '@final' => $result->redirects->finalUrl()]),
     };
   }
 

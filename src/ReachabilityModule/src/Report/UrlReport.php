@@ -16,6 +16,7 @@ use Drupal\Core\Url;
 use Drupal\graph\Settings\GraphRevisions;
 use Drupal\reachability\Export;
 use Drupal\reachability\Fetch\Fetches;
+use Drupal\reachability\Fetch\FetchRedirects;
 use Drupal\reachability\Url\GraphUrls;
 use Drupal\reachability\Url\TrackedUrls;
 
@@ -73,7 +74,7 @@ final readonly class UrlReport {
    */
   public function entries(ReachabilityReport $report, UrlFilter $filter, int $offset = 0, ?int $limit = NULL, UrlSort $sort = new UrlSort()): UrlEntries {
     $count = $this->query($report, $filter)->countQuery()->execute()?->fetchField();
-    $query = $this->query($report, $filter)->fields('u', ['url_hash', 'url', 'host', 'provider', 'created', 'revisions'])->fields('s', ['last_fetched', 'last_status']);
+    $query = $this->query($report, $filter)->fields('u', ['url_hash', 'url', 'host', 'provider', 'created', 'revisions'])->fields('s', ['last_fetched', 'last_status', 'last_redirects', 'last_final_url_hash']);
     $direction = match ($sort->direction) {
       \SortDirection::Ascending => 'ASC',
       \SortDirection::Descending => 'DESC',
@@ -97,15 +98,24 @@ final readonly class UrlReport {
   /**
    * Builds the export table of every URL of a report that matches a filter (ReportExporter).
    *
-   * The URLs are read a chunk at a time while a format writes the rows.
+   * The URLs are read a chunk at a time while a format writes the rows. The Links report has the number of redirects of
+   * the last fetch, and the final URL. The number is empty for a URL never fetched. The final URL is empty when the last
+   * fetch followed no redirect.
    *
    * @phpstan-return \Drupal\reachability\Export\ExportTable<\Drupal\reachability\Report\UrlEntry>
    */
   public function export(ReachabilityReport $report, UrlFilter $filter): Export\ExportTable {
+    // Only the Links report has the columns of the redirects, because a media fetch records no redirects.
+    $redirects = $report === ReachabilityReport::Links ? [
+      'redirects' => new TranslatableMarkup('Redirects'),
+      'final-url' => new TranslatableMarkup('Final URL'),
+    ] : [];
+
     return new Export\ExportTable(
       columns: [
         'url' => new TranslatableMarkup('URL'),
         'status' => new TranslatableMarkup('Status'),
+        ...$redirects,
         'host' => new TranslatableMarkup('Host'),
         'provider' => new TranslatableMarkup('Provider'),
         'fetched' => new TranslatableMarkup('Last fetched'),
@@ -125,6 +135,8 @@ final readonly class UrlReport {
           value: $entry->status === NULL || $entry->status === 0 ? (string) $entry->statusText() : $entry->status,
           rgb: $entry->statusClass()->fill(),
         ),
+        'redirects' => $entry->fetched === NULL ? NULL : ($entry->redirects?->count() ?? 0),
+        'final-url' => $entry->finalUrl(),
         'fetched' => Export\ExportTable::time($entry->fetched),
         'revisions' => \implode(', ', \array_map(static fn(Bridge\Revision\RevisionState $state): string => (string) GraphRevisions::label($state), [...$entry->revisions ?? []])),
         'origins' => Export\ExportTable::origins($entry->origins),
@@ -197,6 +209,14 @@ final readonly class UrlReport {
     elseif ($filter->status !== NULL) {
       $query->condition('s.last_status', $filter->status->range(), 'BETWEEN');
     }
+    // The hash of the final URL is set exactly when the last fetch was redirected, and the column has an index. A URL
+    // never fetched matches neither value of the filter.
+    if ($filter->redirected === TRUE) {
+      $query->isNotNull('s.last_final_url_hash');
+    }
+    elseif ($filter->redirected === FALSE) {
+      $query->isNotNull('s.last_fetched')->isNull('s.last_final_url_hash');
+    }
     if ($filter->host !== NULL) {
       $query->condition('u.host', $filter->host);
     }
@@ -228,10 +248,10 @@ final readonly class UrlReport {
   /**
    * Builds the entries of rows of the URL table, with the origins of each row that have the use of the report.
    *
-   * $rows have `url_hash`, `url`, `host`, `provider`, `created` and `revisions`, and `last_fetched` and `last_status` of
-   * the fetch state, NULL for a URL never fetched. The entries are in the order of the rows. The revision states of an
-   * entry come from the origins, or from the URL when no origin has the use of the report. Each entry has the number
-   * of fetches kept of the kind of the report.
+   * $rows have `url_hash`, `url`, `host`, `provider`, `created` and `revisions`, and `last_fetched`, `last_status`,
+   * `last_redirects` and `last_final_url_hash` of the fetch state, NULL for a URL never fetched. The entries are in the
+   * order of the rows. The revision states of an entry come from the origins, or from the URL when no origin has the
+   * use of the report. Each entry has the number of fetches kept of the kind of the report.
    *
    * @phpstan-param list<array<string, mixed>> $rows
    * @phpstan-return list<\Drupal\reachability\Report\UrlEntry>
@@ -264,6 +284,8 @@ final readonly class UrlReport {
       $created = $row['created'] ?? NULL;
       $fetched = $row['last_fetched'] ?? NULL;
       $status = $row['last_status'] ?? NULL;
+      $redirects = $row['last_redirects'] ?? NULL;
+      $finalUrlHash = $row['last_final_url_hash'] ?? NULL;
       $entries[] = new UrlEntry(
         url: $url,
         host: self::text($row['host'] ?? NULL),
@@ -276,6 +298,8 @@ final readonly class UrlReport {
         hash: $hash,
         revisions: Bridge\Revision\RevisionStates::fromBits($states[$hash] ?? (\is_numeric($row['revisions'] ?? NULL) ? (int) $row['revisions'] : 0)),
         fetches: \is_numeric($fetches[$hash] ?? NULL) ? \max(0, (int) $fetches[$hash]) : 0,
+        redirects: FetchRedirects::fromStored(\is_string($redirects) ? $redirects : NULL),
+        finalUrlHash: \is_string($finalUrlHash) ? $finalUrlHash : NULL,
       );
     }
 

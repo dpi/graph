@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\reachability\Fetch;
 
 use Drupal\Core\Database\Connection;
+use Drupal\reachability\Url\GraphUrls;
 use Drupal\reachability\Url\TrackedUrls;
 
 /**
@@ -55,6 +56,7 @@ final readonly class Fetches {
   public function __construct(
     private Connection $database,
     private FetchHosts $hosts,
+    private GraphUrls $graphUrls,
   ) {
   }
 
@@ -254,7 +256,7 @@ final readonly class Fetches {
    */
   public function state(string $hash, FetchKind $kind): ?FetchState {
     $row = $this->database->select(self::STATE_TABLE, 's')
-      ->fields('s', ['host', 'started', 'claimed', 'last_fetched', 'last_status'])
+      ->fields('s', ['host', 'started', 'claimed', 'last_fetched', 'last_status', 'last_redirects', 'last_final_url_hash'])
       ->condition('url_hash', $hash)
       ->condition('kind', $kind->value)
       ->execute()
@@ -266,16 +268,29 @@ final readonly class Fetches {
   /**
    * Records a fetch of a URL, and removes the oldest fetches of the URL of the kind past a number.
    *
-   * The time and status of the fetch are also the last fetch of the fetch state, in STATE_TABLE, so a report reads one
-   * row of each URL, not the fetches. A fetch of a URL or use the sync removed while the fetch ran is not recorded.
+   * The time, status and redirects of the fetch are also the last fetch of the fetch state, in STATE_TABLE, so a report
+   * reads one row of each URL, not the fetches. A fetch of a URL or use the sync removed while the fetch ran is not
+   * recorded. The redirects are a JSON list of URLs (FetchRedirects::toStored()), or NULL when the fetch followed no
+   * redirect.
+   *
+   * The fetch state also has the hash of the final URL (GraphUrls::hash()). A tracked URL that is the final URL has
+   * the same hash in the URL table. So a query can match the URLs that redirect to the same URL, or to a tracked URL.
+   * The hash is NULL when the fetch followed no redirect.
    *
    * $keep is how many fetches of the URL of the kind are kept, or 0 to keep every fetch.
    *
    * @phpstan-param int<0, max> $keep
    */
   public function record(string $hash, FetchKind $kind, FetchResult $result, \DateTimeInterface $fetched, int $keep): void {
+    $redirects = $result->redirects->toStored();
+    $final = $result->redirects->finalUrl();
     $updated = $this->database->update(self::STATE_TABLE)
-      ->fields(['last_fetched' => $fetched->getTimestamp(), 'last_status' => $result->status])
+      ->fields([
+        'last_fetched' => $fetched->getTimestamp(),
+        'last_status' => $result->status,
+        'last_redirects' => $redirects,
+        'last_final_url_hash' => $final === NULL ? NULL : $this->graphUrls->hash($final),
+      ])
       ->condition('url_hash', $hash)
       ->condition('kind', $kind->value)
       ->execute();
@@ -288,6 +303,7 @@ final readonly class Fetches {
       'fetched' => $fetched->getTimestamp(),
       'status' => $result->status,
       'error' => $result->error,
+      'redirects' => $redirects,
     ])->execute();
     if ($keep === 0) {
       return;
@@ -319,11 +335,11 @@ final readonly class Fetches {
   /**
    * Reads the fetches of a URL of one kind, the latest first.
    *
-   * @phpstan-return list<array{fetched: \DateTimeImmutable, status: int, error: string|null}>
+   * @phpstan-return list<array{fetched: \DateTimeImmutable, status: int, error: string|null, redirects: \Drupal\reachability\Fetch\FetchRedirects}>
    */
   public function history(string $hash, FetchKind $kind): array {
     $rows = $this->database->select(self::TABLE, 'f')
-      ->fields('f', ['fetched', 'status', 'error'])
+      ->fields('f', ['fetched', 'status', 'error', 'redirects'])
       ->condition('url_hash', $hash)
       ->condition('kind', $kind->value)
       ->orderBy('fetched', 'DESC')
@@ -335,6 +351,7 @@ final readonly class Fetches {
         'fetched' => \DateTimeImmutable::createFromTimestamp((int) $row->fetched),
         'status' => (int) $row->status,
         'error' => $row->error === NULL ? NULL : (string) $row->error,
+        'redirects' => FetchRedirects::fromStored(\is_string($row->redirects) ? $row->redirects : NULL),
       ];
     }
 

@@ -6,6 +6,7 @@ namespace Drupal\reachability\Report;
 
 use Dpi\Graph\Bridge\Drupal as Bridge;
 use Drupal\Core\Url;
+use Drupal\reachability\Fetch\FetchRedirects;
 
 /**
  * A URL in a report (UrlReport).
@@ -38,6 +39,11 @@ final readonly class UrlEntry {
    *   The revision states the site uses the URL in, or NULL when not read.
    * @param int<0, max> $fetches
    *   How many fetches of the URL are kept, of the kind of the report.
+   * @param \Drupal\reachability\Fetch\FetchRedirects|null $redirects
+   *   The URLs that the last fetch was redirected to, in order, or NULL when not read.
+   * @param string|null $finalUrlHash
+   *   The hash of the final URL of the last fetch, the same hash that the URL table has for a tracked URL of the final
+   *   URL. NULL when the last fetch followed no redirect, or when not read.
    */
   public function __construct(
     public string $url,
@@ -51,6 +57,8 @@ final readonly class UrlEntry {
     public ?string $hash = NULL,
     public ?Bridge\Revision\RevisionStates $revisions = NULL,
     public int $fetches = 0,
+    public ?FetchRedirects $redirects = NULL,
+    public ?string $finalUrlHash = NULL,
   ) {
   }
 
@@ -59,6 +67,13 @@ final readonly class UrlEntry {
    */
   public function withRevisions(Bridge\Revision\RevisionStates $revisions): self {
     return clone($this, ['revisions' => $revisions]);
+  }
+
+  /**
+   * Gets the URL of the last response of the last fetch, or NULL when the last fetch followed no redirect.
+   */
+  public function finalUrl(): ?string {
+    return $this->redirects?->finalUrl();
   }
 
   /**

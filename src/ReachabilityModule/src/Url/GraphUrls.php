@@ -25,7 +25,8 @@ use Dpi\Graph\Sync;
  * - The revision states of each URL and origin come from the edges too
  *   (withUses()). A URL or origin in none of the recorded states is skipped.
  * - An origin longer than ORIGIN_LENGTH is skipped.
- * - resolve() gives the id of the remote node of a URL.
+ * - resolve() gives the id of the remote node of a URL. hash() gives the hash
+ *   that the URL table has for a link. Neither method reads the graph.
  *
  * @internal
  */
@@ -278,6 +279,17 @@ final readonly class GraphUrls {
     $url = $resource === NULL ? NULL : TrackedUrl::fromResource($resource);
 
     return $resource === NULL || $url === NULL ? NULL : [$url, Source\Remote\RemoteNode::of($resource)->id()];
+  }
+
+  /**
+   * Gets the hash that the URL table has for the URL of a link (TrackedUrl::$hash).
+   *
+   * The link is made canonical first, the same way that resolve() makes a link canonical. So the hash of
+   * `http://example.com/a/` is the hash of the tracked URL `https://example.com/a`. A link that is not a URL of another
+   * site, such as a link that is not http or https, gets the hash of the link as written.
+   */
+  public function hash(string $link): string {
+    return $this->resolve($link)[0]->hash ?? TrackedUrl::hash($link);
   }
 
   /**

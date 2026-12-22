@@ -22,6 +22,12 @@ final readonly class FetchState {
    *   When the last fetch ended, as a Unix timestamp, or NULL before the first fetch.
    * @param int|null $lastStatus
    *   The HTTP status of the last fetch, 0 for no response, or NULL before the first fetch.
+   * @param \Drupal\reachability\Fetch\FetchRedirects $lastRedirects
+   *   The URLs that the last fetch was redirected to, in order. There is no URL before the first fetch, or when the
+   *   last fetch followed no redirect.
+   * @param string|null $lastFinalUrlHash
+   *   The hash of the final URL of the last fetch, or NULL when the last fetch followed no redirect. A tracked URL that
+   *   is the final URL has the same hash in the URL table.
    */
   private function __construct(
     public string $host,
@@ -29,6 +35,8 @@ final readonly class FetchState {
     public int $claimed,
     public ?int $lastFetched,
     public ?int $lastStatus,
+    public FetchRedirects $lastRedirects,
+    public ?string $lastFinalUrlHash,
   ) {
   }
 
@@ -46,6 +54,8 @@ final readonly class FetchState {
       claimed: $number($row['claimed'] ?? NULL) ?? 0,
       lastFetched: $number($row['last_fetched'] ?? NULL),
       lastStatus: $number($row['last_status'] ?? NULL),
+      lastRedirects: FetchRedirects::fromStored(\is_string($row['last_redirects'] ?? NULL) ? $row['last_redirects'] : NULL),
+      lastFinalUrlHash: \is_string($row['last_final_url_hash'] ?? NULL) ? $row['last_final_url_hash'] : NULL,
     );
   }
 

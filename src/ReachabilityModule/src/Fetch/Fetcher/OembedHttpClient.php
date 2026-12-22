@@ -40,7 +40,7 @@ final class OembedHttpClient implements HttpClientInterface {
    *   When there is no response.
    */
   public function fetch($url, array $params = []): string {
-    $response = FetchRequest::send($this->httpClient, $url, headers: ['Accept' => 'application/json']);
+    $response = FetchRequest::send($this->httpClient, $url, headers: ['Accept' => 'application/json'])->response;
     $status = $response->getStatusCode();
     if ($status < 200 || $status >= 300) {
       throw OembedStatusException::of(\clamp($status, 0, 599));

@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Drupal\reachability\Fetch\Fetcher;
 
+use Drupal\reachability\Fetch\FetchRedirects;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\RequestOptions;
 use GuzzleHttp\TransferStats;
+use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\UriInterface;
 
 /**
  * The HTTP request of a fetch of either kind: the timeouts, how many redirects are followed, and why a request failed.
@@ -36,7 +39,7 @@ final class FetchRequest {
   }
 
   /**
-   * Sends the request of a fetch, and gets the last response, after redirects.
+   * Sends the request of a fetch, and gets the last response, after redirects, with the URL of each redirect.
    *
    * The $method is an HTTP method, such as GET or HEAD. With $headersOnly, the transfer ends once the headers of the
    * last response are read, and the body of the response is empty.
@@ -44,7 +47,7 @@ final class FetchRequest {
    * @phpstan-param array<string, string> $headers
    *
    * @throws \Drupal\reachability\Fetch\Fetcher\FetchFailedException
-   *   When there is no response.
+   *   When there is no response. The exception has the redirects that the request followed before the failure.
    */
   public static function send(
     ClientInterface $httpClient,
@@ -52,13 +55,22 @@ final class FetchRequest {
     string $method = 'GET',
     array $headers = [],
     bool $headersOnly = FALSE,
-  ): ResponseInterface {
+  ): FetchResponse {
     $curlError = NULL;
     $last = NULL;
+    $redirects = [];
     $options = [
       RequestOptions::TIMEOUT => self::TIMEOUT,
       RequestOptions::CONNECT_TIMEOUT => self::CONNECT_TIMEOUT,
-      RequestOptions::ALLOW_REDIRECTS => ['max' => self::MAX_REDIRECTS],
+      RequestOptions::ALLOW_REDIRECTS => [
+        'max' => self::MAX_REDIRECTS,
+        // The redirect middleware calls the callback before the middleware follows a redirect. $uri is the URL of the
+        // next request. The `track_redirects` option is not used, because the middleware adds the URLs to the last
+        // response, and a transfer that ends at the headers never gives the last response to the middleware.
+        'on_redirect' => static function (RequestInterface $request, ResponseInterface $response, UriInterface $uri) use (&$redirects): void {
+          $redirects[] = (string) $uri;
+        },
+      ],
       RequestOptions::HTTP_ERRORS => FALSE,
       RequestOptions::HEADERS => $headers,
       RequestOptions::ON_STATS => static function (TransferStats $stats) use (&$curlError): void {
@@ -81,15 +93,17 @@ final class FetchRequest {
     }
 
     try {
-      return $httpClient->request(method: $method, uri: $url, options: $options);
+      $response = $httpClient->request(method: $method, uri: $url, options: $options);
     }
     catch (GuzzleException | \InvalidArgumentException $e) {
       // The transfer ended once the headers were read.
       if ($last instanceof ResponseInterface) {
-        return $last;
+        return FetchResponse::of($last, FetchRedirects::of($redirects));
       }
-      throw FetchFailedException::of($e, FetchFailure::describe($e, $curlError));
+      throw FetchFailedException::of($e, FetchFailure::describe($e, $curlError), FetchRedirects::of($redirects));
     }
+
+    return FetchResponse::of($response, FetchRedirects::of($redirects));
   }
 
 }

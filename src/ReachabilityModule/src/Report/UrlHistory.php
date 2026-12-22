@@ -26,7 +26,7 @@ final readonly class UrlHistory {
    *   The report, whose use the fetches checked.
    * @param \Drupal\reachability\Fetch\FetchState|null $state
    *   The fetch state of the report use, or NULL when the URL has none yet.
-   * @param list<array{fetched: \DateTimeImmutable, status: int, error: string|null}> $fetches
+   * @param list<array{fetched: \DateTimeImmutable, status: int, error: string|null, redirects: \Drupal\reachability\Fetch\FetchRedirects}> $fetches
    *   The fetches kept, the latest first.
    * @param \DateTimeImmutable|null $hostFree
    *   When the next fetch from the host may start, or NULL when the host has no state.
