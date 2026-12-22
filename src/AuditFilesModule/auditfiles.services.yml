@@ -35,6 +35,7 @@ services:
     arguments:
       $graph: '@auditfiles.graph_store'
   Drupal\auditfiles\Report\FileReportTable: ~
+  Drupal\auditfiles\Report\EntityPages: ~
   # AuditfilesServiceProvider adds the resolver to the argument resolver of the site.
   Drupal\auditfiles\Report\Controller\QueryFilterValueResolver:
     public: false

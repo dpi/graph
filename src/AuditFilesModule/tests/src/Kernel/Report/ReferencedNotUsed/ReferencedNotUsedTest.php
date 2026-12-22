@@ -83,7 +83,7 @@ final class ReferencedNotUsedTest extends FileUsageReportTestBase {
   private function referencedNotUsed(): Reports\ReferencedNotUsed\Controller\ReferencedNotUsedController {
     $graphs = $this->graphs();
 
-    return new Reports\ReferencedNotUsed\Controller\ReferencedNotUsedController(new Reports\ReferencedNotUsed\ReferencedNotUsed($this->fileNodes(), $graphs, $this->fileReferrers()), $graphs, $this->reportTable());
+    return new Reports\ReferencedNotUsed\Controller\ReferencedNotUsedController(new Reports\ReferencedNotUsed\ReferencedNotUsed($this->fileNodes(), $graphs, $this->fileReferrers(), $this->container->get(Reports\EntityPages::class)), $graphs, $this->reportTable());
   }
 
 }

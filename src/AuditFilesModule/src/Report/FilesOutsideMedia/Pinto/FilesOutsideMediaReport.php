@@ -53,7 +53,7 @@ final class FilesOutsideMediaReport implements Reports\FileReportPageInterface, 
   ) {
     $rows = [];
     foreach ($entries() as $file) {
-      $rows[] = [Reports\FileReportTable::cell($file->graph, $file->label), Reports\FileReportTable::text($file->uri), Reports\FileReportTable::usedBy($file->usedBy)];
+      $rows[] = [Reports\FileReportTable::cell($file->graph, $file->label, $file->url), Reports\FileReportTable::text($file->uri), Reports\FileReportTable::usedBy($file->usedBy)];
     }
     $this->table = [
       '#type' => 'table',

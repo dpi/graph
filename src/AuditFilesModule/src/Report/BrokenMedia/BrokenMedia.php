@@ -10,6 +10,7 @@ use Drupal\auditfiles\MediaFileLink;
 use Drupal\auditfiles\MediaFileMap;
 use Drupal\auditfiles\Report as Reports;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\graph\Settings\GraphFacets;
 
 /**
  * The Broken media report.
@@ -30,6 +31,8 @@ final readonly class BrokenMedia implements Reports\FileReportInterface {
   public function __construct(
     private FileNodes $files,
     private MediaFileMap $map,
+    private Reports\EntityPages $pages,
+    private GraphFacets $facets,
   ) {
   }
 
@@ -50,19 +53,23 @@ final readonly class BrokenMedia implements Reports\FileReportInterface {
       columns: [
         'media-id' => new TranslatableMarkup('Media ID'),
         'label' => new TranslatableMarkup('Media'),
-        'bundle' => new TranslatableMarkup('Media type'),
+        'bundle-label' => new TranslatableMarkup('Media type'),
+        'bundle' => new TranslatableMarkup('Media type ID'),
         'uri' => new TranslatableMarkup('File'),
         'problem' => new TranslatableMarkup('Problem'),
+        'edit' => new TranslatableMarkup('Edit link'),
       ],
       entries: $this->entries($query),
       row: static fn(BrokenMediaItem $media): array => [
         'media-id' => $media->mediaId,
-        'label' => Export\ExportLink::of($media->label, $media->graph),
+        'label' => Export\ExportLink::of($media->label, $media->url, $media->graph),
+        'bundle-label' => $media->bundleLabel,
         'bundle' => $media->bundle,
         'uri' => $media->uri,
         'problem' => (string) $media->problem->label(),
+        'edit' => Export\ExportLink::address($media->edit),
       ],
-      categorical: ['bundle', 'problem'],
+      categorical: ['bundle-label', 'bundle', 'problem'],
     );
   }
 
@@ -76,14 +83,18 @@ final readonly class BrokenMedia implements Reports\FileReportInterface {
     $links = $this->links($query);
 
     $entries = [];
-    foreach ($query->slice($links) as $link) {
+    foreach ($this->pages->loaded($query->slice($links), static fn(MediaFileLink $link): array => [$link->media]) as $link) {
+      $bundle = $link->props->string('bundle') ?? '';
       $mediaId = $link->media->drupalEntity->id;
       $entries[] = new BrokenMediaItem(
         mediaId: $mediaId,
         label: $link->props->string('label') ?? $mediaId,
-        bundle: $link->props->string('bundle') ?? '',
+        bundle: $bundle,
+        bundleLabel: $this->facets->bundleLabel('media', $bundle),
         problem: $link->fileExists() ? MediaFileProblem::NotOnDisk : MediaFileProblem::NoFile,
         uri: $link->fileProps?->string('uri'),
+        url: $this->pages->view($link->media, $link->props),
+        edit: $this->pages->edit($link->media),
         graph: $this->files->graph($link->media->id()),
       );
     }

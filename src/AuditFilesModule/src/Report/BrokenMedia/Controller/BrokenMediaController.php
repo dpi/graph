@@ -28,6 +28,7 @@ final class BrokenMediaController extends Reports\Controller\FileReportControlle
   public function report(Reports\PropsFilter $propsFilter = new Reports\PropsFilter()): BrokenMediaPinto\BrokenMediaReport {
     return new BrokenMediaPinto\BrokenMediaReport(
       entries: fn(): iterable => $this->table->entries($this->media, $propsFilter),
+      table: $this->table,
     );
   }
 

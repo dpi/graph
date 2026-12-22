@@ -13,6 +13,7 @@ use Drupal\auditfiles\Report as Reports;
 use Drupal\auditfiles\Report\MediaFiles\Pinto as MediaFilesPinto;
 use Drupal\auditfiles\Settings\AuditfilesSettings;
 use Drupal\file\Entity\File;
+use Drupal\graph\Settings\GraphFacets;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\media\Entity\Media;
 use Drupal\media\MediaInterface;
@@ -85,8 +86,8 @@ final class MediaFilesTest extends KernelTestBase {
    * remote video. Only graph administrators can view the report.
    */
   public function testMediaFiles(): void {
-    $document = $this->createMediaType('file', ['id' => 'document']);
-    $image = $this->createMediaType('image', ['id' => 'image']);
+    $document = $this->createMediaType('file', ['id' => 'document', 'label' => 'Document']);
+    $image = $this->createMediaType('image', ['id' => 'image', 'label' => 'Image']);
     $remote = $this->createMediaType('oembed:video', ['id' => 'remote_video', 'queue_thumbnail_downloads' => TRUE]);
     $brochure = $this->createFileMedia($document, 'public://brochure.pdf', 'Brochure');
     $hero = $this->createFileMedia($image, 'public://hero.png', 'Hero');
@@ -104,7 +105,7 @@ final class MediaFilesTest extends KernelTestBase {
     }
     self::assertSame(['Brochure' => TRUE, 'Hero' => TRUE, 'Talk' => FALSE], $props);
 
-    $controller = new Reports\MediaFiles\Controller\MediaFilesController($this->mediaFiles(), new Reports\FileReportTable($this->container->get('pager.manager'), $this->container->get(AuditfilesSettings::class)));
+    $controller = new Reports\MediaFiles\Controller\MediaFilesController($this->mediaFiles(), new Reports\FileReportTable($this->container->get('pager.manager'), $this->container->get(AuditfilesSettings::class), $this->container->get('redirect.destination')));
     $table = $controller->report()->table;
     self::assertIsArray($table['#rows'] ?? NULL);
     $renderer = $this->container->get('renderer');
@@ -125,12 +126,15 @@ final class MediaFilesTest extends KernelTestBase {
       self::assertStringContainsString('class="graph-node-link"', $html, $bundle);
       $rows[] = [\trim(\strip_tags($html)), $bundle];
     }
-    self::assertSame([['Brochure', 'document'], ['Hero', 'image']], $rows);
-    // The export has the id, label and media type of each media item.
+    self::assertSame([['Brochure', 'Document'], ['Hero', 'Image']], $rows);
+    // The user cannot update media, so no row has the Edit link.
+    $rendered = $table;
+    self::assertStringNotContainsString('>Edit<', (string) $renderer->renderInIsolation($rendered));
+    // The export has the id and label of each media item, the label and id of the media type, and no edit form.
     self::assertSame([
-      ['Media ID', 'Media', 'Media type'],
-      [(string) $brochure->id(), 'Brochure', 'document'],
-      [(string) $hero->id(), 'Hero', 'image'],
+      ['Media ID', 'Media', 'Media type', 'Media type ID', 'Edit link'],
+      [(string) $brochure->id(), 'Brochure', 'Document', 'document', NULL],
+      [(string) $hero->id(), 'Hero', 'Image', 'image', NULL],
     ], self::exported($controller->filtered()->export()));
 
     // The filter matches the label.
@@ -149,8 +153,8 @@ final class MediaFilesTest extends KernelTestBase {
    * the exports.
    */
   public function testPage(): void {
-    $this->createFileMedia($this->createMediaType('file', ['id' => 'document']), 'public://brochure.pdf', 'Brochure');
-    $this->createFileMedia($this->createMediaType('image', ['id' => 'image']), 'public://hero.png', 'Hero');
+    $this->createFileMedia($this->createMediaType('file', ['id' => 'document', 'label' => 'Document']), 'public://brochure.pdf', 'Brochure');
+    $this->createFileMedia($this->createMediaType('image', ['id' => 'image', 'label' => 'Image']), 'public://hero.png', 'Hero');
     $this->build(['file', 'media']);
     $this->container->set(AuditedGraph::STORE, $this->graph);
     $this->container->set(GraphStoreInterface::class, $this->graph);
@@ -158,7 +162,7 @@ final class MediaFilesTest extends KernelTestBase {
     self::assertTrue($this->mediaFiles()->available());
 
     $path = '/admin/reports/file-audit/media-files';
-    $this->assertReportPage('auditfiles.media_files', $path, ['Every self-hosted media item', 'Brochure', 'Hero'], [], [1, 2], [['Media', 'Media type'], ['Brochure', 'document'], ['Hero', 'image']]);
+    $this->assertReportPage('auditfiles.media_files', $path, ['Every self-hosted media item', 'Brochure', 'Hero'], [], [1, 2, 3], [['Media', 'Media type', 'Media type ID'], ['Brochure', 'Document', 'document'], ['Hero', 'Image', 'image']]);
     $this->assertReportPage('auditfiles.media_files', self::filtered($path, 'bundle: image'), ['Hero'], ['Brochure'], [1], [['Media'], ['Hero']]);
     $this->assertReportPage('auditfiles.media_files', self::filtered($path, 'bundle: remote_video'), ['The graph has no media of a file.'], ['Hero'], [1], [['Media']]);
   }
@@ -189,7 +193,7 @@ final class MediaFilesTest extends KernelTestBase {
   }
 
   private function mediaFiles(): Reports\MediaFiles\MediaFiles {
-    return new Reports\MediaFiles\MediaFiles(new FileNodes($this->graph, $this->container->get('router.route_provider'), new AuditedRevisions($this->container->get(AuditfilesSettings::class))));
+    return new Reports\MediaFiles\MediaFiles(new FileNodes($this->graph, $this->container->get('router.route_provider'), new AuditedRevisions($this->container->get(AuditfilesSettings::class))), $this->container->get(Reports\EntityPages::class), $this->container->get(GraphFacets::class));
   }
 
 }

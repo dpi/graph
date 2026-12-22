@@ -68,6 +68,7 @@ final class EntryCollectionTest extends TestCase {
       fileId: $id,
       label: 'file-' . $id . '.pdf',
       uri: 'public://file-' . $id . '.pdf',
+      url: NULL,
       graph: NULL,
     );
   }

@@ -91,7 +91,7 @@ final class ManagedNotUsedTest extends FileUsageReportTestBase {
   private function managedNotUsed(): Reports\ManagedNotUsed\Controller\ManagedNotUsedController {
     $graphs = $this->graphs();
 
-    return new Reports\ManagedNotUsed\Controller\ManagedNotUsedController(new Reports\ManagedNotUsed\ManagedNotUsed($this->fileNodes(), $graphs), $graphs, $this->reportTable());
+    return new Reports\ManagedNotUsed\Controller\ManagedNotUsedController(new Reports\ManagedNotUsed\ManagedNotUsed($this->fileNodes(), $graphs, $this->container->get(Reports\EntityPages::class)), $graphs, $this->reportTable());
   }
 
 }

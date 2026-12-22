@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\auditfiles\Kernel\Report\FileEntities;
 
+use Drupal\auditfiles\Export;
 use Drupal\auditfiles\FileNodes;
 use Drupal\auditfiles\Report as Reports;
 use Drupal\auditfiles\Report\FileEntities\Pinto as FileEntitiesPinto;
@@ -20,6 +21,7 @@ use function Safe\file_put_contents;
 #[Attributes\CoversClass(FileEntitiesPinto\FileEntitiesReport::class)]
 #[Attributes\CoversClass(Reports\FileReportTable::class)]
 #[Attributes\CoversClass(FileNodes::class)]
+#[Attributes\CoversClass(Reports\EntityPages::class)]
 #[Attributes\Group('auditfiles')]
 #[Attributes\RunTestsInSeparateProcesses]
 final class FileEntitiesTest extends FileReportTestBase {
@@ -40,10 +42,11 @@ final class FileEntitiesTest extends FileReportTestBase {
     }
     $this->build(['file']);
 
-    $controller = new Reports\FileEntities\Controller\FileEntitiesController(new Reports\FileEntities\FileEntities($this->fileNodes()), $this->reportTable());
+    $controller = new Reports\FileEntities\Controller\FileEntitiesController(new Reports\FileEntities\FileEntities($this->fileNodes(), $this->container->get(Reports\EntityPages::class)), $this->reportTable());
     $table = $controller->report()->table;
     self::assertIsArray($table['#rows'] ?? NULL);
     $renderer = $this->container->get('renderer');
+    $generator = $this->container->get('file_url_generator');
     // The page has the intro, then the table, and is never cached.
     $page = $controller();
     $html = (string) $renderer->renderInIsolation($page);
@@ -61,6 +64,8 @@ final class FileEntitiesTest extends FileReportTestBase {
       $uri = \trim(\strip_tags((string) $renderer->renderInIsolation($uriCell['data'])));
       $html = (string) $renderer->renderInIsolation($cell['data']);
       self::assertStringContainsString('class="graph-node-link"', $html, $uri);
+      // The label links to the file, which anyone can download from the public scheme.
+      self::assertStringContainsString('<a href="' . $generator->generate($uri)->toString() . '">' . \basename($uri) . '</a>', $html, $uri);
       $rows[] = [\trim(\strip_tags($html)), $uri];
     }
 
@@ -72,6 +77,10 @@ final class FileEntitiesTest extends FileReportTestBase {
       ['1', 'brochure.pdf', 'public://brochure.pdf'],
       ['2', 'gone.pdf', 'public://gone.pdf'],
     ], self::exported($controller->filtered()->export()));
+    // The export links each label to the file.
+    [$cells] = \iterator_to_array($controller->filtered()->export()->cells(), FALSE);
+    self::assertInstanceOf(Export\ExportLink::class, $cells[1]);
+    self::assertSame($generator->generate('public://brochure.pdf')->setAbsolute()->toString(), $cells[1]->href());
     self::assertSame('access file audit reports', $this->container->get('router.route_provider')->getRouteByName('auditfiles.file_entities')->getRequirement('_permission'));
   }
 

@@ -28,6 +28,7 @@ final class UnusedMediaController extends Reports\Controller\FileReportControlle
   public function report(Reports\PropsFilter $propsFilter = new Reports\PropsFilter()): UnusedMediaPinto\UnusedMediaReport {
     return new UnusedMediaPinto\UnusedMediaReport(
       entries: fn(): iterable => $this->table->entries($this->media, $propsFilter),
+      table: $this->table,
     );
   }
 

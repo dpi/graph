@@ -35,6 +35,7 @@ final readonly class ReferencedNotUsed implements Reports\FileReportInterface {
     private FileNodes $files,
     private FileUsageGraphs $graphs,
     private Reports\FileReferrers $referrers,
+    private Reports\EntityPages $pages,
   ) {
   }
 
@@ -61,7 +62,7 @@ final readonly class ReferencedNotUsed implements Reports\FileReportInterface {
       entries: $this->entries($query),
       row: static fn(ReferencedNotUsedFile $file): array => [
         'file-id' => $file->fileId,
-        'label' => Export\ExportLink::of($file->label, $file->graph),
+        'label' => Export\ExportLink::of($file->label, $file->url, $file->graph),
         'uri' => $file->uri,
         'used-by' => Export\ExportTable::referrers($file->usedBy),
       ],
@@ -82,12 +83,13 @@ final readonly class ReferencedNotUsed implements Reports\FileReportInterface {
     \ksort($files, \SORT_STRING);
 
     $entries = [];
-    foreach ($query->slice($files) as $file) {
+    foreach ($this->pages->loaded($query->slice($files), static fn(Node\NodeWithProps $file): array => [$file->node]) as $file) {
       $fileId = $file->node->drupalEntity->id;
       $entries[] = new ReferencedNotUsedFile(
         fileId: $fileId,
         label: $file->props->string('label') ?? $fileId,
         uri: $file->props->string('uri') ?? '',
+        url: $this->pages->view($file->node, $file->props),
         graph: $this->files->graph($file->node->id()),
         usedBy: $this->referrers->of($file->node),
       );

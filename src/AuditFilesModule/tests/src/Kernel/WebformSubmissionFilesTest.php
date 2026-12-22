@@ -178,13 +178,13 @@ final class WebformSubmissionFilesTest extends FileUsageReportTestBase {
    *   The uris that Stale usage lists.
    */
   private function staleUsage(): array {
-    $report = new Reports\UsedNotReferenced\UsedNotReferenced($this->fileNodes(), $this->graphs());
+    $report = new Reports\UsedNotReferenced\UsedNotReferenced($this->fileNodes(), $this->graphs(), $this->container->get(Reports\EntityPages::class));
 
     return \array_map(static fn (Reports\UsedNotReferenced\UsedNotReferencedFile $file): string => $file->uri, $report->entries()->entries());
   }
 
   private function untrackedReport(): Reports\ReferencedNotUsed\ReferencedNotUsed {
-    return new Reports\ReferencedNotUsed\ReferencedNotUsed($this->fileNodes(), $this->graphs(), $this->fileReferrers());
+    return new Reports\ReferencedNotUsed\ReferencedNotUsed($this->fileNodes(), $this->graphs(), $this->fileReferrers(), $this->container->get(Reports\EntityPages::class));
   }
 
   /**
@@ -200,7 +200,7 @@ final class WebformSubmissionFilesTest extends FileUsageReportTestBase {
    *   The uris that Unused files lists.
    */
   private function unused(): array {
-    $report = new Reports\ManagedNotUsed\ManagedNotUsed($this->fileNodes(), $this->graphs());
+    $report = new Reports\ManagedNotUsed\ManagedNotUsed($this->fileNodes(), $this->graphs(), $this->container->get(Reports\EntityPages::class));
 
     return \array_map(static fn (Reports\ManagedNotUsed\ManagedNotUsedFile $file): string => $file->uri, $report->entries()->entries());
   }
