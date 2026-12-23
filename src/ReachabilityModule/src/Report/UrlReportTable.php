@@ -30,7 +30,8 @@ use Symfony\Component\HttpFoundation\RequestStack;
 /**
  * Builds the page of URLs, the pager and the table cells of a report page.
  *
- * Each cell of a node starts with a link to the graph page of the node, as the Graph tab has before each node.
+ * Each cell of a node starts with a link to the graph page of the node, as the Graph tab has before each node. In a
+ * report, the link to the graph page of the URL is in the cell of the count.
  *
  * @internal
  */
@@ -68,7 +69,7 @@ final readonly class UrlReportTable {
   private const USED_BY_PANEL = 'used-by';
 
   /**
-   * The panel of the history of a URL, opened by the time of the last fetch.
+   * The panel of the history of a URL, opened by the status and the time of the last fetch.
    */
   private const HISTORY_PANEL = 'history';
 
@@ -176,10 +177,12 @@ final readonly class UrlReportTable {
   /**
    * Builds the cell of a URL: the graph link of the remote node, then the URL, linked to the URL.
    *
+   * The cell has no graph link when $graph is FALSE. A report has the graph link in the cell of the count (count()).
+   *
    * @phpstan-return array{data: list<array<string, mixed>>, class: list<string>}
    */
-  public static function url(UrlEntry $entry): array {
-    return self::cell($entry->graph, $entry->url, Url::fromUri($entry->url, ['attributes' => ['rel' => 'noreferrer', 'target' => '_blank']]));
+  public static function url(UrlEntry $entry, bool $graph = TRUE): array {
+    return self::cell($graph ? $entry->graph : NULL, $entry->url, Url::fromUri($entry->url, ['attributes' => ['rel' => 'noreferrer', 'target' => '_blank']]));
   }
 
   /**
@@ -197,7 +200,8 @@ final readonly class UrlReportTable {
   /**
    * Builds the cell of the count of a URL, a button that opens the panel of the URL.
    *
-   * The count is $count, such as the uses of the media items of the URL, or else the count of the origins.
+   * The count is $count, such as the uses of the media items of the URL, or else the count of the origins. The cell
+   * starts with the graph link of the remote node.
    *
    * Hovering the cell shows the panel over the rows below, and the button pins the panel open, which pushes the rows
    * below down (reachability-report.js). The arrow points down while the panel is pinned.
@@ -211,6 +215,26 @@ final readonly class UrlReportTable {
       panelId: self::panelId(self::USED_BY_PANEL, $entry),
       content: ['#plain_text' => (string) $count],
       label: new TranslatableMarkup('@label: @count', ['@label' => $report->countLabel(), '@count' => $count]),
+      graph: $entry->graph,
+    );
+  }
+
+  /**
+   * Builds the cell of the status of the last fetch of a URL, a button that opens the panel of the history of the URL.
+   *
+   * The panel is the panel that the time of the last fetch opens (lastFetched()). A URL without a hash has the status
+   * alone, as status() builds it.
+   *
+   * @phpstan-return array{data: array<string, mixed>, class?: list<string>}
+   */
+  public static function lastStatus(UrlEntry $entry): array {
+    if ($entry->hash === NULL || $entry->hash === '') {
+      return self::status($entry);
+    }
+
+    return self::toggle(
+      panelId: self::panelId(self::HISTORY_PANEL, $entry),
+      content: self::statusBadge($entry->status),
     );
   }
 
@@ -236,12 +260,13 @@ final readonly class UrlReportTable {
   /**
    * Builds the cell of a button that opens a panel, with an arrow that points down while the panel is pinned.
    *
-   * $label is the accessible name of the button, when the content alone does not name it.
+   * $label is the accessible name of the button, when the content alone does not name it. The cell starts with the
+   * link to the graph page $graph, when there is one.
    *
    * @phpstan-param array<string, mixed> $content
    * @phpstan-return array{data: array<string, mixed>, class: list<string>}
    */
-  private static function toggle(string $panelId, array $content, ?TranslatableMarkup $label = NULL): array {
+  private static function toggle(string $panelId, array $content, ?TranslatableMarkup $label = NULL, ?Url $graph = NULL): array {
     $attributes = [
       'type' => 'button',
       'class' => ['reachability-panel-toggle'],
@@ -255,11 +280,14 @@ final readonly class UrlReportTable {
 
     return [
       'data' => [
-        '#type' => 'html_tag',
-        '#tag' => 'button',
-        '#attributes' => $attributes,
-        'content' => $content,
-        'arrow' => ['#markup' => Markup::create('<span class="reachability-panel-toggle__arrow" aria-hidden="true"></span>')],
+        'graph' => self::graphLink($graph),
+        'button' => [
+          '#type' => 'html_tag',
+          '#tag' => 'button',
+          '#attributes' => $attributes,
+          'content' => $content,
+          'arrow' => ['#markup' => Markup::create('<span class="reachability-panel-toggle__arrow" aria-hidden="true"></span>')],
+        ],
       ],
       'class' => ['reachability-toggle-cell'],
     ];
@@ -268,7 +296,8 @@ final readonly class UrlReportTable {
   /**
    * Builds the row of the panels of a URL, after the row of the URL, as wide as the table.
    *
-   * The row has the history panel, opened by the time of the last fetch, then the Used by panel, opened by the count.
+   * The row has the history panel, opened by the status and the time of the last fetch, then the Used by panel, opened
+   * by the count.
    * Both are in one cell, so a panel shown on hover is always over a pinned panel (reachability-report.js).
    *
    * The count is the count that the count cell of the URL shows (count()). The skeleton of the Used by panel has one
@@ -322,7 +351,8 @@ final readonly class UrlReportTable {
    * Builds the history panel of a URL.
    *
    * The panel loads the compact history of the URL in the report, without the URL and the status, the first time it
-   * opens (UrlHistoryController). A URL without a hash has no history panel, as no button opens it (lastFetched()).
+   * opens (UrlHistoryController). A URL without a hash has no history panel, as no button opens it (lastStatus(),
+   * lastFetched()).
    *
    * @phpstan-return array<string, mixed>
    */
@@ -666,12 +696,19 @@ final readonly class UrlReportTable {
    * @phpstan-return array{data: list<array<string, mixed>>, class: list<string>}
    */
   private static function cell(?Url $graph, string $text, ?Url $url): array {
-    $link = $graph === NULL ? [] : (new GraphTabNodeLink(
+    return self::clip([self::graphLink($graph), self::value($url === NULL ? ['#markup' => Html::escape($text)] : Link::fromTextAndUrl($text, $url)->toRenderable())]);
+  }
+
+  /**
+   * Builds the link to the graph page of a node, as an icon. The link is empty without a graph page.
+   *
+   * @phpstan-return array<string, mixed>
+   */
+  private static function graphLink(?Url $graph): array {
+    return $graph === NULL ? [] : (new GraphTabNodeLink(
       url: $graph->toString(),
       label: new TranslatableMarkup('View its graph'),
     ))();
-
-    return self::clip([$link, self::value($url === NULL ? ['#markup' => Html::escape($text)] : Link::fromTextAndUrl($text, $url)->toRenderable())]);
   }
 
   /**

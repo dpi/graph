@@ -75,8 +75,8 @@ final class LinksReport implements Reports\ReportPageInterface, RefinableCacheab
     $rows = [];
     foreach ($entries() as $entry) {
       $rows[] = [
-        Reports\UrlReportTable::status($entry),
-        Reports\UrlReportTable::url($entry),
+        Reports\UrlReportTable::lastStatus($entry),
+        Reports\UrlReportTable::url($entry, graph: FALSE),
         ...($revisions ? [Reports\UrlReportTable::revisions($entry->revisions)] : []),
         Reports\UrlReportTable::lastFetched($entry, $dateFormatter, $now),
         Reports\UrlReportTable::count(Reports\ReachabilityReport::Links, $entry),

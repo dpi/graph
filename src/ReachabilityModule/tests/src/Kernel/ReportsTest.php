@@ -569,6 +569,11 @@ final class ReportsTest extends KernelTestBase {
     self::assertSame(1, \substr_count($report, '<template id="reachability-panel-template-used-by">'));
     // The skeleton has the columns of the Used by table, and a placeholder in place of each value.
     self::assertMatchesRegularExpression('#<template id="reachability-panel-template-used-by">.*class="reachability-used-by reachability-loading" inert aria-hidden="true".*<th>Used by</th>.*<th>Operations</th>.*reachability-skeleton--short.*</template>#s', $report);
+    // The cell of the count starts with the graph link of the remote node, and the cell of the URL has no graph link.
+    self::assertMatchesRegularExpression('#class="graph-node-link"[^>]*>(?:(?!</a>).)*</a>\s*<button[^>]*aria-label="Linked from: 1"#s', $report);
+    self::assertDoesNotMatchRegularExpression('#<td class="reachability-clip">\s*<a href="[^"]*" class="graph-node-link"#', $report);
+    // The status and the time of the last fetch are each a button of the history panel.
+    self::assertSame(2, \substr_count($report, 'aria-controls="reachability-panel-history-' . $hash . '"'));
 
     // The Used by page is the Used by table of the Graph tab of the remote node.
     $response = $this->request('/admin/reports/reachability/links/used-by/' . $hash);

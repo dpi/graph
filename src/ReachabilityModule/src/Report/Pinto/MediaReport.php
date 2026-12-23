@@ -79,8 +79,8 @@ final class MediaReport implements Reports\ReportPageInterface, RefinableCacheab
     foreach ($entries() as $entry) {
       $count = $uses === NULL ? NULL : $uses($entry);
       $rows[] = [
-        Reports\UrlReportTable::status($entry),
-        Reports\UrlReportTable::url($entry),
+        Reports\UrlReportTable::lastStatus($entry),
+        Reports\UrlReportTable::url($entry, graph: FALSE),
         Reports\UrlReportTable::origins($entry->origins),
         Reports\UrlReportTable::text($entry->provider),
         ...($revisions ? [Reports\UrlReportTable::revisions($entry->revisions)] : []),

@@ -1,13 +1,15 @@
 /**
  * @file
  * The panels of each URL of a report table, in a row under the row of the URL: the history of the URL, opened by the
- * time of the last fetch, and what uses the URL, opened by the count (UrlReportTable::panels()).
+ * status and the time of the last fetch, and what uses the URL, opened by the count (UrlReportTable::panels()).
  *
  * With a mouse, hovering the cell of a button shows its panel over the rows below, so nothing moves, and the panel
  * hides when the pointer leaves the cell and the panel. Clicking the button pins the panel: the panel is then part of
- * the table and pushes the rows below down, until the button is clicked again. Without a mouse, such as on a phone,
- * the button alone opens and closes the panel. One panel of a URL is pinned at a time, and a panel shown on hover is
- * over the pinned panel.
+ * the table and pushes the rows below down, until a button of the panel is clicked again. Without a mouse, such as on
+ * a phone, the button alone opens and closes the panel. One panel of a URL is pinned at a time, and a panel shown on
+ * hover is over the pinned panel.
+ *
+ * A panel can have more than one button. Each button of a panel shows the same state (aria-expanded).
  *
  * The first time a panel opens, the panel is filled with the skeleton of the panel, from a template of the page. The
  * skeleton has the layout of the panel, with a placeholder in place of each value. htmx then loads the panel and morphs
@@ -23,11 +25,12 @@
 
   Drupal.behaviors.reachabilityPanel = {
     attach(context) {
-      once('reachability-panel', '[data-reachability-panel-toggle]', context).forEach((toggle) => {
-        const panel = document.getElementById(toggle.getAttribute('aria-controls'));
-        const row = panel?.closest('tr');
-        const cell = toggle.closest('td');
-        if (!panel || !row || !cell) {
+      once('reachability-panel', '.reachability-panel', context).forEach((panel) => {
+        const row = panel.closest('tr');
+        const urlRow = row?.previousElementSibling;
+        const toggles = [...(urlRow?.querySelectorAll('[data-reachability-panel-toggle]') ?? [])]
+          .filter((toggle) => toggle.getAttribute('aria-controls') === panel.id);
+        if (!row || !toggles.length) {
           return;
         }
 
@@ -54,42 +57,62 @@
           fill();
           panel.dispatchEvent(new CustomEvent('reachability-panel-load'));
         };
-        const preview = (shown) => {
+        // Shows the panel on hover of the cell of a button, or hides the panel when the button is null.
+        const preview = (button) => {
           clearTimeout(timer);
-          panel.classList.toggle('is-preview', shown);
-          toggle.classList.toggle('is-preview', shown);
-          if (shown) {
+          panel.classList.toggle('is-preview', button !== null);
+          toggles.forEach((toggle) => toggle.classList.toggle('is-preview', toggle === button));
+          if (button) {
             load();
           }
         };
-
-        [cell, panel].forEach((element) => {
-          element.addEventListener('pointerenter', (event) => {
-            if (event.pointerType === 'mouse') {
-              preview(true);
-            }
-          });
-          element.addEventListener('pointerleave', (event) => {
-            if (event.pointerType === 'mouse') {
-              clearTimeout(timer);
-              timer = setTimeout(() => preview(false), HIDE_DELAY);
-            }
-          });
-        });
-
-        toggle.addEventListener('click', () => {
-          const pinned = toggle.getAttribute('aria-expanded') !== 'true';
-          // One panel of a URL is pinned at a time: pinning a panel unpins the other. The other still shows on hover.
-          if (pinned) {
-            cell.closest('tr').querySelectorAll('[data-reachability-panel-toggle][aria-expanded="true"]').forEach((other) => other.click());
+        const hide = (event) => {
+          if (event.pointerType === 'mouse') {
+            clearTimeout(timer);
+            timer = setTimeout(() => preview(null), HIDE_DELAY);
           }
-          toggle.setAttribute('aria-expanded', String(pinned));
+        };
+        const pin = (pinned) => {
+          toggles.forEach((toggle) => toggle.setAttribute('aria-expanded', String(pinned)));
           panel.classList.toggle('is-pinned', pinned);
           row.classList.toggle('is-pinned', pinned);
           if (pinned) {
             load();
           }
+        };
+
+        toggles.forEach((toggle) => {
+          const cell = toggle.closest('td');
+          cell?.addEventListener('pointerenter', (event) => {
+            if (event.pointerType === 'mouse') {
+              preview(toggle);
+            }
+          });
+          cell?.addEventListener('pointerleave', hide);
+
+          toggle.addEventListener('click', () => {
+            const pinned = toggle.getAttribute('aria-expanded') !== 'true';
+            // One panel of a URL is pinned at a time: pinning a panel unpins the other. The other still shows on hover.
+            // A click on one button of the other panel unpins that panel, and updates its other buttons, so the
+            // state is read again for each button.
+            if (pinned) {
+              urlRow.querySelectorAll('[data-reachability-panel-toggle]').forEach((other) => {
+                if (other.getAttribute('aria-controls') !== panel.id && other.getAttribute('aria-expanded') === 'true') {
+                  other.click();
+                }
+              });
+            }
+            pin(pinned);
+          });
         });
+
+        // The pointer can cross from the cell to the panel, and the panel stays.
+        panel.addEventListener('pointerenter', (event) => {
+          if (event.pointerType === 'mouse') {
+            clearTimeout(timer);
+          }
+        });
+        panel.addEventListener('pointerleave', hide);
 
         panel.addEventListener('htmx:responseError', () => {
           panel.textContent = Drupal.t('The panel could not be loaded.');
