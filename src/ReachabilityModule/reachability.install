@@ -125,11 +125,22 @@ function reachability_schema(): array {
           'size' => 'small',
           'not null' => FALSE,
         ],
+        'last_redirects' => [
+          'type' => 'text',
+          'size' => 'medium',
+          'not null' => FALSE,
+        ],
+        'last_final_url_hash' => [
+          'type' => 'varchar_ascii',
+          'length' => 64,
+          'not null' => FALSE,
+        ],
       ],
       'primary key' => ['url_hash', 'kind'],
       'indexes' => [
         'host_started' => ['host', 'started'],
         'claimed' => ['claimed'],
+        'last_final_url_hash' => ['last_final_url_hash'],
       ],
     ],
     FetchHosts::TABLE => [
@@ -188,6 +199,11 @@ function reachability_schema(): array {
         'error' => [
           'type' => 'varchar',
           'length' => 255,
+          'not null' => FALSE,
+        ],
+        'redirects' => [
+          'type' => 'text',
+          'size' => 'medium',
           'not null' => FALSE,
         ],
       ],

@@ -87,8 +87,8 @@ enum HistoryOrder: string {
    *
    * Fetches with the same status are the latest first.
    *
-   * @phpstan-param list<array{fetched: \DateTimeImmutable, status: int, error: string|null}> $fetches
-   * @phpstan-return list<array{fetched: \DateTimeImmutable, status: int, error: string|null}>
+   * @phpstan-param list<array{fetched: \DateTimeImmutable, status: int, error: string|null, redirects: \Drupal\reachability\Fetch\FetchRedirects}> $fetches
+   * @phpstan-return list<array{fetched: \DateTimeImmutable, status: int, error: string|null, redirects: \Drupal\reachability\Fetch\FetchRedirects}>
    */
   public function sort(array $fetches, \SortDirection $direction): array {
     $sign = $direction === \SortDirection::Ascending ? 1 : -1;

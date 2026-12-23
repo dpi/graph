@@ -14,6 +14,7 @@ use Drupal\reachability\Fetch\ClaimedFetch;
 use Drupal\reachability\Fetch\Fetcher\FetchFailedException;
 use Drupal\reachability\Fetch\Fetcher\FetchFailure;
 use Drupal\reachability\Fetch\Fetcher\FetchRequest;
+use Drupal\reachability\Fetch\Fetcher\FetchResponse;
 use Drupal\reachability\Fetch\Fetcher\LinkFetcher;
 use Drupal\reachability\Fetch\Fetcher\MediaFetcher;
 use Drupal\reachability\Fetch\Fetcher\OembedHttpClient;
@@ -21,6 +22,7 @@ use Drupal\reachability\Fetch\Fetcher\OembedStatusException;
 use Drupal\reachability\Fetch\Fetches;
 use Drupal\reachability\Fetch\FetchHosts;
 use Drupal\reachability\Fetch\FetchKind;
+use Drupal\reachability\Fetch\FetchRedirects;
 use Drupal\reachability\Fetch\FetchResult;
 use Drupal\reachability\Fetch\FetchRunner;
 use Drupal\reachability\Fetch\StartedFetch;
@@ -31,6 +33,7 @@ use Drupal\reachability\Messenger\FetchMedia\FetchMediaHandler;
 use Drupal\reachability\Messenger\FetchUrl\FetchUrl;
 use Drupal\reachability\Messenger\FetchUrl\FetchUrlHandler;
 use Drupal\reachability\Settings\ReachabilitySettings;
+use Drupal\reachability\Url\GraphUrls;
 use Drupal\reachability\Url\TrackedUrl;
 use Drupal\reachability\Url\TrackedUrls;
 use Drupal\Tests\reachability\Log\RecordingLogger;
@@ -71,6 +74,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
 #[Attributes\CoversClass(StartedFetch::class)]
 #[Attributes\CoversClass(LinkFetcher::class)]
 #[Attributes\CoversClass(FetchRequest::class)]
+#[Attributes\CoversClass(FetchResponse::class)]
+#[Attributes\CoversClass(FetchRedirects::class)]
 #[Attributes\CoversClass(FetchFailure::class)]
 #[Attributes\CoversClass(FetchFailedException::class)]
 #[Attributes\CoversClass(ReachabilitySettings::class)]
@@ -610,19 +615,86 @@ final class FetchTest extends KernelTestBase {
   }
 
   /**
-   * Tests that a link fetch follows redirects and ends the transfer at the headers of the last response.
+   * Tests that a link fetch follows redirects, records each redirect, and ends the transfer at the headers of the last
+   * response.
+   *
+   * A redirect to a relative URL is recorded as the absolute URL. A fetch that fails after a redirect records the
+   * redirect too. The fetch tables store the redirects of a fetch as a JSON list, or NULL for a fetch without a
+   * redirect. The fetch state also stores the hash of the final URL, which is the hash of a tracked URL of the final
+   * URL. So two URLs that redirect to the same URL, written two ways, have the same hash.
    */
   public function testLinkHeadersOnly(): void {
     $fetcher = $this->service(LinkFetcher::class);
     $body = $this->createMock(StreamInterface::class);
     $body->expects(self::never())->method('read');
     $body->expects(self::never())->method('getContents');
-    $this->responses->append(new Response(301, ['Location' => 'https://example.com/b']), new Response(404, [], $body));
-    self::assertEquals(FetchResult::response(404), $fetcher->fetch('https://example.com/a'));
+    $this->responses->append(new Response(301, ['Location' => 'https://example.com/b']), new Response(302, ['Location' => '/c']), new Response(404, [], $body));
+    self::assertEquals(FetchResult::response(404, FetchRedirects::of(['https://example.com/b', 'https://example.com/c'])), $fetcher->fetch('https://example.com/a'));
     self::assertCount(0, $this->responses);
 
     $this->responses->append(static fn(RequestInterface $request, array $options): ConnectException => self::curlError($request, $options, 60, 'SSL certificate problem'));
     self::assertEquals(FetchResult::failed('The secure connection failed, such as a certificate that is not valid.', 'SSL certificate problem'), $fetcher->fetch('https://example.com/a'));
+
+    // The fetch times out after the first redirect.
+    $this->responses->append(new Response(301, ['Location' => 'https://example.com/b']), static fn(RequestInterface $request, array $options): ConnectException => self::curlError($request, $options, 28, 'Timed out'));
+    self::assertEquals(FetchResult::failed('The connection or the response timed out.', 'Timed out', FetchRedirects::of(['https://example.com/b'])), $fetcher->fetch('https://example.com/a'));
+
+    // A fetch with too many redirects records each redirect that the fetch followed.
+    $this->responses->append(...\array_map(static fn(int $hop): Response => new Response(302, ['Location' => 'https://example.com/' . $hop]), \range(1, FetchRequest::MAX_REDIRECTS + 1)));
+    $result = $fetcher->fetch('https://example.com/a');
+    self::assertSame(0, $result->status);
+    self::assertCount(FetchRequest::MAX_REDIRECTS, $result->redirects);
+    self::assertSame('https://example.com/' . FetchRequest::MAX_REDIRECTS, $result->redirects->finalUrl());
+
+    $hash = $this->addUrl('https://example.com/a');
+    $fetches = $this->service(Fetches::class);
+    $database = $this->service(Connection::class);
+    // The redirects of the last fetch, then the redirects and the hash of the final URL of the fetch state.
+    $stored = static fn(string $hash): array => [
+      $database->select(Fetches::TABLE, 'f')->fields('f', ['redirects'])->condition('url_hash', $hash)->orderBy('id', 'DESC')->range(0, 1)->execute()?->fetchField(),
+      ...($database->select(Fetches::STATE_TABLE, 's')->fields('s', ['last_redirects', 'last_final_url_hash'])->condition('url_hash', $hash)->execute()?->fetchAssoc() ?: []),
+    ];
+    [$message] = $this->dispatch();
+    // The final URL is not canonical. The hash of the final URL is the hash of the canonical URL, the hash that a
+    // tracked URL of the final URL has.
+    $this->responses->append(new Response(301, ['Location' => 'https://example.com/b']), new Response(302, ['Location' => 'http://example.com/c/']), new Response(200));
+    $this->fetch($message);
+    $final = TrackedUrl::hash('https://example.com/c');
+    self::assertSame(['["https://example.com/b","http://example.com/c/"]', 'last_redirects' => '["https://example.com/b","http://example.com/c/"]', 'last_final_url_hash' => $final], $stored($hash));
+    self::assertNotSame(TrackedUrl::hash('http://example.com/c/'), $final);
+    self::assertEquals(FetchRedirects::of(['https://example.com/b', 'http://example.com/c/']), $fetches->history($hash, FetchKind::Link)[0]['redirects']);
+    $state = $fetches->state($hash, FetchKind::Link);
+    self::assertSame(['http://example.com/c/', $final], [$state?->lastRedirects->finalUrl(), $state?->lastFinalUrlHash]);
+
+    // A fetch that fails after a redirect stores the redirect.
+    $this->moveTo(self::FETCH_INTERVAL);
+    [$message] = $this->dispatch();
+    $this->responses->append(new Response(301, ['Location' => 'https://example.com/b']), static fn(RequestInterface $request, array $options): ConnectException => self::curlError($request, $options, 28, 'Timed out'));
+    $this->fetch($message);
+    self::assertSame(['["https://example.com/b"]', 'last_redirects' => '["https://example.com/b"]', 'last_final_url_hash' => TrackedUrl::hash('https://example.com/b')], $stored($hash));
+    self::assertSame([0, 'The connection or the response timed out.'], [$fetches->history($hash, FetchKind::Link)[0]['status'], $fetches->history($hash, FetchKind::Link)[0]['error']]);
+
+    // A fetch without a redirect stores NULL. The earlier fetches keep their redirects.
+    $this->moveTo(2 * self::FETCH_INTERVAL);
+    [$message] = $this->dispatch();
+    $this->responses->append(new Response(200));
+    $this->fetch($message);
+    self::assertSame([NULL, 'last_redirects' => NULL, 'last_final_url_hash' => NULL], $stored($hash));
+    self::assertTrue($fetches->state($hash, FetchKind::Link)?->lastRedirects->isEmpty());
+    self::assertNull($fetches->state($hash, FetchKind::Link)?->lastFinalUrlHash);
+
+    // Another URL that redirects to the same URL, written another way, has the same hash of the final URL. A tracked
+    // URL of the final URL has the hash too.
+    $other = $this->addUrl('https://other.example/x');
+    [$message] = $this->dispatch();
+    self::assertSame($other, $message->hash);
+    $this->responses->append(new Response(308, ['Location' => 'https://example.com/c?utm_source=other']), new Response(200));
+    $this->fetch($message);
+    self::assertSame($final, $fetches->state($other, FetchKind::Link)?->lastFinalUrlHash);
+    self::assertSame($final, $this->addUrl('http://example.com/c/'));
+    // A link that is not a URL of another site gets the hash of the link as written.
+    self::assertSame(TrackedUrl::hash('ftp://example.com/c'), $this->service(GraphUrls::class)->hash('ftp://example.com/c'));
+    self::assertSame([0, 1, 2], \array_map(static fn(array $fetch): int => \count($fetch['redirects']), $fetches->history($hash, FetchKind::Link)));
   }
 
   /**

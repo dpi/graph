@@ -13,7 +13,9 @@ use GuzzleHttp\ClientInterface;
  * - A GET request, as some sites answer HEAD requests wrongly.
  * - Only the headers are read: the transfer ends once the headers of the last
  *   response are read, so the body is never downloaded.
- * - Redirects are followed, so the status is of the last response.
+ * - Redirects are followed, so the status is of the last response. The URL
+ *   of each redirect is recorded. A fetch that fails after a redirect records
+ *   the redirects that the fetch followed.
  * - A request that fails, or a URL the HTTP client rejects, is a fetch
  *   without a response, not an exception.
  *
@@ -34,7 +36,10 @@ final readonly class LinkFetcher {
       return FetchResult::threw($e);
     }
 
-    return FetchResult::response(status: \clamp($response->getStatusCode(), 0, 599));
+    return FetchResult::response(
+      status: \clamp($response->response->getStatusCode(), 0, 599),
+      redirects: $response->redirects,
+    );
   }
 
 }

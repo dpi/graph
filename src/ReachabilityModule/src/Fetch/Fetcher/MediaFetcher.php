@@ -21,6 +21,8 @@ use Embera\ProviderCollection\DefaultProviderCollection;
  *   a response from the endpoint.
  * - A URL without a provider, a request that fails, or a 2xx response that is
  *   not an oEmbed object is a fetch without a response, not an exception.
+ * - The result has no redirects. A redirect of the request is a redirect of
+ *   the oEmbed endpoint, not of the URL.
  *
  * @internal
  */
@@ -53,7 +55,10 @@ final readonly class MediaFetcher {
     catch (OembedStatusException $e) {
       return FetchResult::response($e->status);
     }
-    catch (FetchFailedException | \InvalidArgumentException $e) {
+    catch (FetchFailedException $e) {
+      return FetchResult::failed($e->getMessage(), $e->getPrevious()?->getMessage());
+    }
+    catch (\InvalidArgumentException $e) {
       return FetchResult::threw($e);
     }
 

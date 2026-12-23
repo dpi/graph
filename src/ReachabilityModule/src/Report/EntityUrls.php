@@ -102,6 +102,8 @@ final readonly class EntityUrls {
           status: $state?->lastStatus,
           hash: $url->hash,
           revisions: $states,
+          redirects: $state?->lastRedirects,
+          finalUrlHash: $state?->lastFinalUrlHash,
         ),
         tracked: \in_array($report, $this->histories->reports($url->hash), TRUE),
         usage: $usage,

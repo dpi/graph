@@ -10,6 +10,9 @@ import { Editor } from '../lib/editor';
 // - a percent-encoded file name, an image style derivative, and a missing file in the private file system
 //   (/system/files/…).
 // - pages and files of other sites, protocol-relative too.
+// - pages of other sites that redirect, in the link field. Several links end at one final URL, after one to three
+//   redirects, so the Links report of the Reachability module has redirects to show. One link is the final URL of
+//   another link, and has no redirect.
 //
 // The links are in every element that loads or links to a URL (HtmlUrls), except the <area> of <map>, which CKEditor
 // drops. A few links are made with the Link button. The rest are written with the Source button, as no other button
@@ -24,6 +27,20 @@ const typed = [
   { link: '/no-such-page', text: 'A page that is not there' },
   { link: files('programme.pdf'), text: 'The programme' },
   { link: 'https://cdn.example.org/brochures/falkor-2026.pdf', text: 'The brochure' },
+];
+
+/** Links to pages of other sites that redirect. The links of each group end at the same final URL. */
+const redirected = [
+  // Each link ends at https://classic.drupal.org/project/drupal.
+  { url: 'https://drupal.org/project/drupal', text: 'Drupal core, short host' },
+  { url: 'https://www.drupal.org/node/3060', text: 'Drupal core, by node id' },
+  { url: 'https://drupal.org/node/3060', text: 'Drupal core, short host and node id' },
+  // Each link ends at https://github.com/drupal/drupal.
+  { url: 'https://www.github.com/drupal/drupal', text: 'Drupal on GitHub, with www' },
+  { url: 'https://github.com/drupal/drupal.git', text: 'Drupal on GitHub, clone URL' },
+  // The first link ends at the second link, which has no redirect.
+  { url: 'https://php.net/strlen', text: 'strlen, short host' },
+  { url: 'https://www.php.net/strlen', text: 'strlen, direct' },
 ];
 
 /** Links written with the Source button. */
@@ -61,6 +78,7 @@ test('Link to pages and files that are not there', async ({ page }) => {
       { url: files('schedule.pdf'), text: 'The schedule' },
       { url: 'https://graph.ddev.site/old/programme', text: 'The old programme' },
       { url: 'https://example.com/tickets', text: 'Tickets' },
+      ...redirected,
     ]);
   });
 
