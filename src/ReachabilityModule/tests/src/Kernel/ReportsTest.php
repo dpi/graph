@@ -359,7 +359,7 @@ final class ReportsTest extends KernelTestBase {
     self::assertCount(1, $rows);
     self::assertSame([self::VIDEO, 404, 'www.youtube.com', 'youtube', \date(\DATE_ATOM, 1767225600), 'Current', 'Keynote'], \array_slice($rows[0], 0, 7));
     self::assertSame('No response', \iterator_to_array($report->export(Reports\ReachabilityReport::Media, new Reports\UrlFilter(host: 'vimeo.com'))->rows(), FALSE)[0][1]);
-    self::assertSame('Linked from', $report->export(Reports\ReachabilityReport::Links, new Reports\UrlFilter())->header()[6]);
+    self::assertSame(['URL', 'Status', 'Redirects', 'Final URL', 'Host', 'Provider', 'Last fetched', 'Revisions', 'Linked from'], $report->export(Reports\ReachabilityReport::Links, new Reports\UrlFilter())->header());
 
     // The XLSX export fills the status cell with the colour of the status. CSV writes the status only.
     $file = tempnam(\sys_get_temp_dir(), 'xlsx');

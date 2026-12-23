@@ -698,46 +698,6 @@ final class FetchTest extends KernelTestBase {
   }
 
   /**
-   * Tests that the update that adds the hash of the final URL fills in the hash of each fetch state with redirects.
-   *
-   * The test removes the column and the index, adds fetch states, and runs the update until the update is finished.
-   * The fetch states with redirects are more than one chunk of the update.
-   */
-  public function testFinalUrlHashUpdate(): void {
-    $database = $this->service(Connection::class);
-    $schema = $database->schema();
-    $schema->dropIndex(Fetches::STATE_TABLE, 'last_final_url_hash');
-    $schema->dropField(Fetches::STATE_TABLE, 'last_final_url_hash');
-    $insert = $database->insert(Fetches::STATE_TABLE)->fields(['url_hash', 'kind', 'host', 'last_fetched', 'last_redirects']);
-    foreach (\range(1, 501) as $number) {
-      $insert->values([TrackedUrl::hash('https://example.com/' . $number), 'link', 'example.com', $this->now, '["http://example.com/c/"]']);
-    }
-    $insert->values([TrackedUrl::hash('https://example.com/none'), 'link', 'example.com', $this->now, NULL]);
-    $insert->values([TrackedUrl::hash('https://example.com/invalid'), 'link', 'example.com', $this->now, '{"a":"https://example.com/c"}']);
-    $insert->execute();
-
-    $this->container->get('module_handler')->loadInclude('reachability', 'install');
-    $sandbox = [];
-    $passes = 0;
-    do {
-      \reachability_update_11102($sandbox);
-      $passes++;
-    } while (($sandbox['#finished'] ?? 1) < 1);
-    self::assertSame(2, $passes);
-    self::assertTrue($schema->indexExists(Fetches::STATE_TABLE, 'last_final_url_hash'));
-
-    $hashes = $database->select(Fetches::STATE_TABLE, 's')->fields('s', ['last_final_url_hash'])->distinct()->execute()?->fetchCol();
-    self::assertEqualsCanonicalizing([TrackedUrl::hash('https://example.com/c'), NULL], $hashes);
-    self::assertEquals(501, $database->select(Fetches::STATE_TABLE, 's')->isNotNull('last_final_url_hash')->countQuery()->execute()?->fetchField());
-    // A stored value without a URL becomes NULL, so the redirects and the hash are NULL together.
-    self::assertNull($database->select(Fetches::STATE_TABLE, 's')->fields('s', ['last_redirects'])->condition('url_hash', TrackedUrl::hash('https://example.com/invalid'))->execute()?->fetchField());
-    // The update does nothing when run again.
-    $sandbox = [];
-    \reachability_update_11102($sandbox);
-    self::assertSame(1, $sandbox['#finished']);
-  }
-
-  /**
    * Tests the outcome of a media fetch: an oEmbed object, a status other than 2xx, a response that is not oEmbed, no
    * response, and a URL without an oEmbed provider.
    */

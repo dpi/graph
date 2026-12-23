@@ -2,7 +2,7 @@
 
 /**
  * @file
- * Install and update hooks of the Reachability module.
+ * Install hooks of the Reachability module.
  */
 
 declare(strict_types=1);
