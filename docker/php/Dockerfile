@@ -10,6 +10,8 @@ ADD https://github.com/mlocati/docker-php-extension-installer/releases/latest/do
 # builds from package.xml, which fails for both branches. PECL rejects the APCu -dev version, and the
 # phpredis archive does not contain the liblzf files that package.xml lists.
 # The PHP 8.6 image does not include mbstring, which PHPUnit and the Bolt client for Neo4j need.
+# The other images pin phpredis to 6.3.0. install-php-extensions builds phpredis 6.4.0 with the phpser
+# serializer, and the build fails because the PHP image has no php_phpser_api.h.
 ARG PHP_VERSION
 RUN chmod +x /usr/local/bin/install-php-extensions \
  && if [ "$PHP_VERSION" = 8.6 ]; then \
@@ -20,7 +22,7 @@ RUN chmod +x /usr/local/bin/install-php-extensions \
       && php -m | grep -qx redis \
       && php -m | grep -qx apcu; \
     else \
-      install-php-extensions pdo_mysql pdo_pgsql redis apcu; \
+      install-php-extensions pdo_mysql pdo_pgsql redis-6.3.0 apcu; \
     fi \
  && apt-get update -qq && apt-get install -y -qq --no-install-recommends git unzip \
  && rm -rf /var/lib/apt/lists/*
