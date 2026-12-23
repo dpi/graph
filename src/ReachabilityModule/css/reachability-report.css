@@ -36,6 +36,10 @@
 }
 /* An origin in the list is a value too, and only the list has the background. */
 .reachability-report .reachability-value .reachability-value { margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+/* When the last fetch of a URL was redirected, the final URL is under the URL, small and muted, after an arrow. The
+   final URL has one line and is clipped, and stays clipped while the cell is hovered. */
+.reachability-final-url { display: block; overflow: hidden; text-overflow: ellipsis; font-size: .8125em; opacity: .75; }
+.reachability-final-url::before { content: "→ "; content: "→ " / ""; }
 
 /**
  * Shows the status of the last fetch of a URL on a rounded background of the colour of the status. The background is
@@ -92,6 +96,11 @@
 .reachability-history__fetched { width: 22rem; }
 .reachability-history__table .reachability-history__nowrap { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
 .reachability-history__status { width: 9rem; }
+/* The path of a redirected fetch is a list of the URLs, one per line, smaller than the rest of the table. A muted label
+   starts each line in place of a number. A long URL wraps. The text of the other cells of the table wraps too. */
+.reachability-history__table .reachability-history__path { margin: 0; padding: 0; list-style: none; font-size: .8125em; }
+.reachability-history__table .reachability-history__path li { margin: 0; padding: 0; }
+.reachability-history__redirect-label { opacity: .75; }
 
 /**
  * Shows a circle spinner beside the summary while htmx refreshes the history. The spinner is in a column of its own, of

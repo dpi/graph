@@ -105,6 +105,8 @@ final class UrlHistoryBlock {
     $id = self::id($history->report, $history->hash);
     $summaryFieldset = self::summary($values, $compact, $heading, $id);
 
+    // Only a link fetch records redirects, so only the history of the Links report has the Redirects column.
+    $redirects = $history->report === Reports\ReachabilityReport::Links;
     $rows = [];
     foreach ($order->sort($history->fetches, $direction) as $fetch) {
       $fetched = $fetch['fetched']->getTimestamp();
@@ -112,6 +114,7 @@ final class UrlHistoryBlock {
         'data' => [
           ['data' => Reports\UrlReportTable::statusBadge($fetch['status']), 'class' => ['reachability-history__nowrap']],
           ['data' => $time($fetched), 'class' => ['reachability-history__nowrap']],
+          ...($redirects ? [['data' => $fetch['redirects']->isEmpty() ? [] : RedirectPath::create($history->url, $fetch['redirects'])(), 'class' => ['reachability-history__redirects']]] : []),
           ['data' => ['#plain_text' => $fetch['error'] ?? '']],
         ],
         // The row of a fetch keeps the id across refreshes, as the summary items do.
@@ -122,6 +125,7 @@ final class UrlHistoryBlock {
       header: [
         self::sortHeader(Reports\HistoryOrder::Status, $order, $direction, $page, $id),
         self::sortHeader(Reports\HistoryOrder::Fetched, $order, $direction, $page, $id),
+        ...($redirects ? [['data' => new TranslatableMarkup('Redirects'), 'class' => ['reachability-history__redirects']]] : []),
       ],
       rows: $rows,
       empty: $lastFetched === NULL ? new TranslatableMarkup('The URL was not fetched yet.') : new TranslatableMarkup('No fetch of the URL is kept.'),
@@ -240,8 +244,7 @@ final class UrlHistoryBlock {
   /**
    * Builds the table of the fetches.
    *
-   * The header is the Status and Fetched columns. The Error column is added. The text of a table without rows is
-   * $empty.
+   * The Error column is added after the columns of $header. The text of a table without rows is $empty.
    *
    * @phpstan-param list<array<string, mixed>> $header
    * @phpstan-param list<array<array-key, mixed>> $rows

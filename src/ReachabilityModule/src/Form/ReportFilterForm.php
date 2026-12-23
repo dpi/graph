@@ -72,6 +72,20 @@ final class ReportFilterForm extends FormBase {
       '#empty_value' => '',
       '#default_value' => $filter->query()[Reports\UrlFilter::STATUS] ?? '',
     ];
+    // Only a link fetch records redirects, so only the Links report has the filter.
+    if ($report === Reports\ReachabilityReport::Links) {
+      $form[Reports\UrlFilter::REDIRECTED] = [
+        '#type' => 'select',
+        '#title' => $this->t('Redirected'),
+        '#options' => [
+          'yes' => $this->t('Yes'),
+          'no' => $this->t('No'),
+        ],
+        '#empty_option' => $this->t('- Any -'),
+        '#empty_value' => '',
+        '#default_value' => $filter->query()[Reports\UrlFilter::REDIRECTED] ?? '',
+      ];
+    }
     // The options are the recorded states that one or more URLs of the report have. So Future is not an option when
     // no URL is future. Any lists every URL of the report, because the table only has URLs in the recorded states.
     $states = $report === NULL ? $this->settings->revisions() : $this->table->revisionStates($report);
@@ -125,12 +139,14 @@ final class ReportFilterForm extends FormBase {
     $status = $form_state->getValue(Reports\UrlFilter::STATUS);
     $provider = $form_state->getValue(Reports\UrlFilter::PROVIDER);
     $revision = $form_state->getValue(Reports\UrlFilter::REVISION);
+    $redirected = $form_state->getValue(Reports\UrlFilter::REDIRECTED);
     $form_state->setRedirectUrl($this->page(new Reports\UrlFilter(
       host: \is_string($host) ? $host : NULL,
       search: \is_string($search) ? $search : NULL,
       status: \is_scalar($status) ? (string) $status : NULL,
       provider: \is_string($provider) ? $provider : NULL,
       revision: \is_string($revision) ? $revision : NULL,
+      redirected: \is_string($redirected) ? $redirected : NULL,
     )));
   }
 
