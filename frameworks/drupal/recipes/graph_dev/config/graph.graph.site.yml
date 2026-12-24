@@ -24,6 +24,7 @@ listeners:
   - flysystem-files
   - s3fs-files
   - remote-media
+  - video-embed-field
   - linked-remote
   - canonical-url
   - path-alias

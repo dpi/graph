@@ -40,8 +40,9 @@ use Drupal\user\EntityOwnerInterface;
  *
  * The Layout Builder field of each bundle (`layout_section`) is also found,
  * since the sections are separate nodes. So are the formatted text fields of
- * each bundle (TextItemBase), since the HTML may link to files on disk, and the
- * link fields (LinkItemInterface).
+ * each bundle (TextItemBase), since the HTML may link to files on disk, the
+ * link fields (LinkItemInterface), and the fields of the Video Embed Field
+ * module (VIDEO_EMBED_TYPE).
  */
 final class ReferenceMap
 {
@@ -61,6 +62,13 @@ final class ReferenceMap
      * The field type of a Layout Builder override.
      */
     public const LAYOUT_TYPE = 'layout_section';
+
+    /**
+     * The field type of the Video Embed Field module.
+     *
+     * The `value` of each item is the URL of a video.
+     */
+    public const VIDEO_EMBED_TYPE = 'video_embed_field';
 
     /**
      * The properties of a formatted text item that may contain HTML.
@@ -91,6 +99,12 @@ final class ReferenceMap
      */
     private array $linkFields = [];
 
+    /**
+     * @var array<string, list<VideoEmbedField>>
+     *   keyed "entity_type:bundle"
+     */
+    private array $videoEmbedFields = [];
+
     public function __construct(
         private readonly EntityFieldManagerInterface $entityFieldManager,
         private readonly EntityTypeManagerInterface $entityTypeManager,
@@ -106,7 +120,7 @@ final class ReferenceMap
      */
     public function reset(): void
     {
-        $this->fields = $this->layoutFields = $this->textFields = $this->linkFields = [];
+        $this->fields = $this->layoutFields = $this->textFields = $this->linkFields = $this->videoEmbedFields = [];
     }
 
     /**
@@ -139,6 +153,14 @@ final class ReferenceMap
     public function linkFields(string $entityTypeId, string $bundle): array
     {
         return $this->linkFields[$entityTypeId . ':' . $bundle] ??= $this->buildLinkFields($entityTypeId, $bundle);
+    }
+
+    /**
+     * @return list<VideoEmbedField>
+     */
+    public function videoEmbedFields(string $entityTypeId, string $bundle): array
+    {
+        return $this->videoEmbedFields[$entityTypeId . ':' . $bundle] ??= $this->buildVideoEmbedFields($entityTypeId, $bundle);
     }
 
     /**
@@ -262,6 +284,25 @@ final class ReferenceMap
         foreach ($this->entityFieldManager->getFieldDefinitions($entityTypeId, $bundle) as $name => $definition) {
             if (is_a($definition->getItemDefinition()->getClass(), LinkItemInterface::class, true)) {
                 $fields[] = new LinkField((string) $name, $definition->isTranslatable());
+            }
+        }
+
+        return $fields;
+    }
+
+    /**
+     * @return list<VideoEmbedField>
+     */
+    private function buildVideoEmbedFields(string $entityTypeId, string $bundle): array
+    {
+        if (!$this->entityTypeManager->getDefinition($entityTypeId) instanceof ContentEntityTypeInterface) {
+            return [];
+        }
+
+        $fields = [];
+        foreach ($this->entityFieldManager->getFieldDefinitions($entityTypeId, $bundle) as $name => $definition) {
+            if (self::VIDEO_EMBED_TYPE === $definition->getType()) {
+                $fields[] = new VideoEmbedField((string) $name, $definition->isTranslatable());
             }
         }
 

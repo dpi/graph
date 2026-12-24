@@ -119,6 +119,23 @@ final class DrupalFileFilterFactoryTest extends UnitTestCase {
   }
 
   /**
+   * Tests that the video thumbnails are skipped when the Video Embed Field module is installed.
+   *
+   * The module downloads the thumbnails to the default scheme of the site.
+   */
+  public function testVideoThumbnails(): void {
+    $installed = ['core.extension' => ['module' => ['video_embed_field' => 0]]];
+
+    self::assertNotContains('video_thumbnails', self::excluded($this->filter('public')));
+    self::assertContains('video_thumbnails', self::excluded($this->filter('public', config: $installed)));
+    self::assertNotContains('video_thumbnails', self::excluded($this->filter('private', ['file_private_path' => '../private'], $installed)));
+
+    $private = $installed + ['system.file' => ['default_scheme' => 'private']];
+    self::assertContains('video_thumbnails', self::excluded($this->filter('private', ['file_private_path' => '../private'], $private)));
+    self::assertNotContains('video_thumbnails', self::excluded($this->filter('public', config: $private)));
+  }
+
+  /**
    * Gets the filter of a scheme, from the factory.
    *
    * $settings contains the site settings, with a public directory unless given. $config contains the site config, keyed
@@ -142,7 +159,7 @@ final class DrupalFileFilterFactoryTest extends UnitTestCase {
       $wrapper->method('getDirectoryPath')->willReturn($local[$scheme]);
       return $wrapper;
     });
-    $factory = new Bridge\File\DrupalFileFilterFactory($streamWrappers, $this->getConfigFactoryStub($config + ['locale.settings' => [], 'media.settings' => [], 's3fs.settings' => []]), new Settings($settings + ['file_public_path' => self::PUBLIC]), 'sites/default');
+    $factory = new Bridge\File\DrupalFileFilterFactory($streamWrappers, $this->getConfigFactoryStub($config + ['locale.settings' => [], 'media.settings' => [], 's3fs.settings' => [], 'core.extension' => [], 'system.file' => []]), new Settings($settings + ['file_public_path' => self::PUBLIC]), 'sites/default');
     return $factory->create($scheme);
   }
 

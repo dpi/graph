@@ -23,12 +23,19 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  *
  * The filter skips the directories that the site settings and config place in
  * the scheme: aggregated assets, PHP storage, Locale translations, Media icons,
- * and the config export directory. Each directory is skipped only when inside
- * the scheme. The filter also skips the folders of the other s3fs schemes in
+ * and the config export directory. The video thumbnails of the Video Embed
+ * Field module are skipped when the module is installed. Each directory is
+ * skipped only when inside the scheme. The filter also skips the folders of the other s3fs schemes in
  * the scheme (S3fsSchemes::hidden()).
  */
 final readonly class DrupalFileFilterFactory
 {
+    /**
+     * The directory of the thumbnails that the Video Embed Field module
+     * downloads, in the default scheme of the site.
+     */
+    public const VIDEO_THUMBNAILS = 'video_thumbnails';
+
     /**
      * @param string $sitePath
      *   the site directory, such as `sites/default`. The public directory is
@@ -81,6 +88,10 @@ final readonly class DrupalFileFilterFactory
         $directories[] = \is_string($translations) && '' !== $translations ? $translations : $settings->get('locale_translation_path', 'public://translations');
         $directories[] = $this->configFactory->get('media.settings')->get('icon_base_uri');
         $directories[] = $settings->get('config_sync_directory');
+        if (null !== $this->configFactory->get('core.extension')->get('module.video_embed_field')) {
+            $defaultScheme = $this->configFactory->get('system.file')->get('default_scheme');
+            $directories[] = (\is_string($defaultScheme) ? $defaultScheme : 'public') . '://' . self::VIDEO_THUMBNAILS;
+        }
 
         foreach ($directories as $directory) {
             $path = self::locate($directory, $scheme, $root);
