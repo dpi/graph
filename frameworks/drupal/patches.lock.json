@@ -1,5 +1,5 @@
 {
-    "_hash": "78737fad9b6a267520e971b2855943e75f1688237bfb84e1506bc33fd206fad8",
+    "_hash": "fa5ee5a4965a871c3cbbb6acab6b7ee807e6858f4a13e1de02df5fe1833f7750",
     "patches": {
         "drupal/entity_clone": [
             {
@@ -19,6 +19,18 @@
                 "description": "Fix uploads failing when s3fs is also enabled: chmod() with a NULL mode uses the default mode",
                 "url": "patches/drupal-flysystem-chmod-null-mode.patch",
                 "sha256": "64603d7c1413274d1201afb07619243df1e883df335dd363eaf64ab034517645",
+                "depth": 1,
+                "extra": {
+                    "provenance": "patches-file:patches/composer.patches.json"
+                }
+            }
+        ],
+        "drupal/video_embed_field": [
+            {
+                "package": "drupal/video_embed_field",
+                "description": "#3635271 Fix the deprecations that fail phpunit on Drupal 11.5, and the validator on Drupal 12 (commit 2b88b7d)",
+                "url": "patches/video_embed_field-3635271-drupal-11-5-deprecations.patch",
+                "sha256": "433cce2aa3e83730fbf9e970761825da2470fb07275ea1cba0e1cf349211c577",
                 "depth": 1,
                 "extra": {
                     "provenance": "patches-file:patches/composer.patches.json"
