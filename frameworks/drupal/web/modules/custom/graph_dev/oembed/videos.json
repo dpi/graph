@@ -24,5 +24,7 @@
   "remote:vimeo:900000021": {"title": "State video: archived, unused", "author_name": "Falkor Conference"},
   "remote:vimeo:900000022": {"title": "State video: moved", "author_name": "Falkor Conference"},
   "remote:vimeo:900000023": {"title": "State video: moved, at the new URL", "author_name": "Falkor Conference"},
-  "remote:youtube:GraphStat17": {"title": "State video: embedded in a draft", "author_name": "Falkor Conference"}
+  "remote:youtube:GraphStat17": {"title": "State video: embedded in a draft", "author_name": "Falkor Conference"},
+  "remote:vimeo:900000010": {"title": "Opening keynote highlights", "author_name": "Falkor Conference"},
+  "remote:youtube:GraphVideo1": {"title": "Compilers workshop recording", "author_name": "Falkor Conference"}
 }

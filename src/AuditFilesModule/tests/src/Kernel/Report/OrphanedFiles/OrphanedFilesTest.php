@@ -109,6 +109,25 @@ final class OrphanedFilesTest extends FileReportTestBase {
   }
 
   /**
+   * Tests that the thumbnails of the Video Embed Field module are not orphaned files.
+   *
+   * The module downloads a thumbnail of each video to `video_thumbnails`, and no file entity has the thumbnail. The
+   * module downloads a deleted thumbnail again.
+   */
+  public function testVideoThumbnails(): void {
+    $this->enableModules(['image', 'video_embed_field']);
+    mkdir('public://video_thumbnails');
+    file_put_contents('public://video_thumbnails/dQw4w9WgXcQ.jpg', 'thumbnail');
+    file_put_contents('public://unused.txt', 'nobody links to me');
+    $this->build(['file']);
+
+    self::assertSame(
+      ['public://unused.txt'],
+      \array_map(static fn (Reports\OrphanedFiles\OrphanedFile $file): string => $file->uri, [...$this->orphanedFiles()->entries()]),
+    );
+  }
+
+  /**
    * Tests that a report filters and pages the entries.
    *
    * The entries are filtered by `uri`, ignoring case. The report has a page of the entries, and the total of every

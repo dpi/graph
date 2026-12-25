@@ -98,8 +98,9 @@ final readonly class GraphUrls {
   /**
    * Gives each URL of a batch of remote nodes the uses and revision states of the URL and of each origin.
    *
-   * An edge of a remote media item (Relation::REMOTE_MEDIA) is a media use. An edge of any other relation, such as a
-   * link field or a link in text, is a link use, except the edge from the URL as written to the remote node
+   * An edge of remote media (Relation::REMOTE_MEDIA) is a media use. The edge is from a remote media item, or from
+   * content with the video in a video embed field. An edge of any other relation, such as a link field or a link in
+   * text, is a link use, except the edge from the URL as written to the remote node
    * (Relation::NORMALISED), which is not a use.
    *
    * The uses of an origin are the uses of the edges from the origin. An origin without such an edge, such as a menu,
@@ -151,7 +152,7 @@ final readonly class GraphUrls {
       if (\in_array(Bridge\Source\Edge\Relation::NORMALISED, $relations, TRUE)) {
         $written[$to][] = $fromId;
       }
-      if (($use & TrackedUrl::MEDIA) !== 0) {
+      if (($use & TrackedUrl::MEDIA) !== 0 && self::isMediaItem($edge->from->id())) {
         $media[$to][] = $fromId;
       }
     }
@@ -198,6 +199,8 @@ final readonly class GraphUrls {
    *
    * - When the origin links to the URL, the states come from the edge from the origin. That edge goes to the remote
    *   node, or to the node of the URL as written.
+   * - When the origin is content with the video in a video embed field, such as a page, the states come from the edge
+   *   from the origin too.
    * - When the origin is a remote media item, the states come from the content that uses the media item, because the
    *   media item is saved separately from that content. A media item that nothing uses gets the states of the edge
    *   from the media item to the URL.
@@ -210,6 +213,8 @@ final readonly class GraphUrls {
    * @phpstan-param array<string, array<string, int>> $into
    *   The states of the edges into the nodes of the URL as written and the media items, keyed by node then by the node
    *   the edge is from.
+   *
+   * $media is whether the origin is a media item with a media use of the URL.
    */
   private function originStates(string $origin, array $edges, array $written, bool $media, array $into): int {
     if ($media) {
@@ -222,6 +227,18 @@ final readonly class GraphUrls {
     }
 
     return $bits === 0 && !isset($edges[$origin]) ? Bridge\Revision\RevisionState::Current->bit() : $bits;
+  }
+
+  /**
+   * Checks whether a node is the node of a media item.
+   */
+  private static function isMediaItem(Id\NodeId $id): bool {
+    try {
+      return Bridge\Node\DrupalEntityNode::parse($id)->entityTypeId === 'media';
+    }
+    catch (\InvalidArgumentException) {
+      return FALSE;
+    }
   }
 
   /**

@@ -33,11 +33,14 @@ test('Add fields to content types, including references between them', async ({ 
     await drupal.addField(venue, { label: 'Directions', group: 'Formatted text', type: 'Long text' });
   });
 
-  await test.step('Event: date, venue and speakers references, paragraph body', async () => {
+  await test.step('Event: date, venue and speakers references, paragraph body, recordings', async () => {
     await drupal.addField(event, { label: 'Date', group: 'Date and time', type: 'Datetime', required: true });
     await drupal.addField(event, { label: 'Venue', group: 'Reference', type: 'Content', targets: ['Venue'] });
     await drupal.addField(event, { label: 'Speakers', group: 'Reference', type: 'Content', targets: ['Person'], unlimited: true });
     await drupal.addField(event, { label: 'Body', group: 'Paragraphs', targets: ['Text', 'Image', 'Quote'] });
+    // The videos of the event, in a field of the Video Embed Field module: each value is the URL of a video, with no
+    // media item. The graph and the Reachability Media report have the event as the origin of each video.
+    await drupal.addField(event, { label: 'Recordings', group: 'Video Embed', unlimited: true });
   });
 
   await test.step('Landing page: paragraph sections, featured events, related content and media, useful links and a banner', async () => {

@@ -702,6 +702,18 @@ export class Editor {
     }
   }
 
+  /** Fills a video embed field (Video Embed Field module), one item per video URL, adding items as needed. */
+  async videos(label: string, urls: string[], scope: Scope = this.page) {
+    const field = scope.locator('.field--type-video-embed-field').filter({ hasText: label });
+    for (const [i, url] of urls.entries()) {
+      if (i > 0 && (await field.getByRole('textbox').count()) <= i) {
+        await field.getByRole('button', { name: /^Add another item/ }).click();
+        await this.waitForAjax();
+      }
+      await field.getByRole('textbox').nth(i).fill(url);
+    }
+  }
+
   /**
    * Adds a redirect (Redirect module) in every language.
    *

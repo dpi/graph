@@ -254,7 +254,8 @@ final class UrlSyncTest extends KernelTestBase {
   /**
    * Tests that a sync saves the revision states of each URL and origin, limited to the states in the settings.
    *
-   * A remote media URL gets the states of the content that uses the media item.
+   * A remote media URL gets the states of the content that uses the media item. The URL of a video in a video embed
+   * field gets the states of the content with the field.
    */
   public function testRevisions(): void {
     $current = ['current' => TRUE];
@@ -267,16 +268,21 @@ final class UrlSyncTest extends KernelTestBase {
     $this->addRevisionRemote('https://example.com/past', 'drupal:node:3', $past);
     // A video of a media item that only a draft of node 4 uses. The edge from the media item to the URL has the states
     // of the media item, not of node 4.
-    $this->addRevisionRemote('https://youtu.be/dQw4w9WgXcQ', 'drupal:media:5', $current, 'remote-media');
+    $this->addRevisionRemote('https://youtu.be/dQw4w9WgXcQ', 'drupal:entity:media:5', $current, 'remote-media');
     $this->store->upsertNode(NodeId::of('drupal:node:4'), NodeProps::of(['type' => 'test']));
-    $this->store->connect(NodeId::of('drupal:node:4'), NodeId::of('drupal:media:5'), EdgeProps::of(['relation' => 'reference'] + $draft));
+    $this->store->connect(NodeId::of('drupal:node:4'), NodeId::of('drupal:entity:media:5'), EdgeProps::of(['relation' => 'reference'] + $draft));
+    // A video in a video embed field of node 6, which only a draft of node 4 references. The URL has the states of the
+    // edge from node 6, because node 6 shows the video whatever references node 6.
+    $this->addRevisionRemote('https://vimeo.com/76979871', 'drupal:entity:node:6', $current, 'remote-media');
+    $this->store->connect(NodeId::of('drupal:node:4'), NodeId::of('drupal:entity:node:6'), EdgeProps::of(['relation' => 'reference'] + $draft));
 
     // By default, current and future are recorded, so the URL that only a past revision links to is not tracked.
-    self::assertSame(4, $this->sync()->added);
+    self::assertSame(5, $this->sync()->added);
     self::assertSame([
       'https://example.com/both' => ['current', 'future'],
       'https://example.com/current' => ['current'],
       'https://example.com/draft' => ['future'],
+      'https://vimeo.com/76979871' => ['current'],
       'https://www.youtube.com/watch?v=dQw4w9WgXcQ' => ['future'],
     ], $this->revisions());
     $this->assertFingerprints();
@@ -290,8 +296,8 @@ final class UrlSyncTest extends KernelTestBase {
     // After the draft is published, the URL is in the current revision.
     $this->store->disconnect(NodeId::of('drupal:node:2'), NodeId::of($this->remoteId('https://example.com/draft')));
     $this->store->connect(NodeId::of('drupal:node:2'), NodeId::of($this->remoteId('https://example.com/draft')), EdgeProps::of(['relation' => 'link'] + $current));
-    $this->store->disconnect(NodeId::of('drupal:node:4'), NodeId::of('drupal:media:5'));
-    $this->store->connect(NodeId::of('drupal:node:4'), NodeId::of('drupal:media:5'), EdgeProps::of(['relation' => 'reference'] + $current));
+    $this->store->disconnect(NodeId::of('drupal:node:4'), NodeId::of('drupal:entity:media:5'));
+    $this->store->connect(NodeId::of('drupal:node:4'), NodeId::of('drupal:entity:media:5'), EdgeProps::of(['relation' => 'reference'] + $current));
     $result = $this->sync();
     self::assertSame([0, 2], [$result->added, $result->changed]);
     self::assertSame(['current'], $this->revisions()['https://example.com/draft']);
