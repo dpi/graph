@@ -15,12 +15,9 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Template\Attribute;
 use Drupal\Core\Url;
 use Drupal\Core\Utility\TableSort;
-use Drupal\graph\Settings\GraphProfiling;
 use Drupal\graph\Settings\GraphRevisions;
 use Drupal\graph\Settings\GraphSettings;
 use Drupal\graph\Ui\Pinto\GraphTabNodeLink;
-use Drupal\graph\Ui\Pinto\GraphTabSection;
-use Drupal\graph\Ui\Tab\UsageTable;
 use Drupal\reachability\Report\Controller\UsedByController;
 use Drupal\reachability\Report\Pinto\UrlHistoryBlock;
 use Drupal\reachability\Routing\HistoryRoutes;
@@ -205,15 +202,33 @@ final readonly class UrlReportTable {
   }
 
   /**
-   * Builds the cell of the origins of a URL, an item_list.
+   * Builds the cell of the media items of a URL of the Media report, an item_list.
    *
-   * Each origin has the graph link, then the label, linked to the page of the origin.
+   * Each media item has the graph link, then the label, linked to the page of the media item. The uses without a media
+   * item, such as a page with the video in a video embed field, are one last item without a link. The item is the
+   * number of those uses, and the Used by panel lists each use.
    *
-   * @phpstan-param list<\Drupal\reachability\Report\Origin> $origins
    * @phpstan-return array{data: array<string, mixed>, class: list<string>}
    */
-  public static function origins(array $origins): array {
-    return self::clip(['#theme' => 'item_list', '#items' => self::originItems($origins), '#attributes' => ['class' => ['reachability-value']]]);
+  public static function mediaItems(UrlEntry $entry): array {
+    $label = $entry->withoutMediaItemLabel();
+    $withoutMediaItem = $label === NULL ? [] : [
+      [
+        '#type' => 'html_tag',
+        '#tag' => 'span',
+        '#value' => Html::escape((string) $label),
+        '#attributes' => [
+          'class' => ['reachability-value', 'reachability-without-media-item'],
+          'title' => (string) new TranslatableMarkup('The URL is used as media without a media item, such as a video in a field. The Used by panel lists each use.'),
+        ],
+      ],
+    ];
+
+    return self::clip([
+      '#theme' => 'item_list',
+      '#items' => [...self::originItems($entry->mediaItems()), ...$withoutMediaItem],
+      '#attributes' => ['class' => ['reachability-value']],
+    ]);
   }
 
   /**
@@ -319,18 +334,18 @@ final readonly class UrlReportTable {
    * by the count.
    * Both are in one cell, so a panel shown on hover is always over a pinned panel (reachability-report.js).
    *
-   * The count is the count that the count cell of the URL shows (count()). The skeleton of the Used by panel has one
-   * row for each of the count.
+   * $rows is the number of rows that the report expects of the Used by table, or NULL for a row for each origin. The
+   * skeleton of the Used by panel has that number of rows.
    *
    * @phpstan-return array{data: list<array<string, mixed>>, class: list<string>, no_striping: true}
    */
-  public static function panels(ReachabilityReport $report, UrlEntry $entry, bool $revisions = TRUE, ?int $count = NULL): array {
+  public static function panels(ReachabilityReport $report, UrlEntry $entry, bool $revisions = TRUE, ?int $rows = NULL): array {
     return [
       'data' => [
         [
           'data' => [
             'history' => self::historyPanel($report, $entry),
-            'used_by' => self::usedByPanel($report, $entry, $count ?? \count($entry->origins)),
+            'used_by' => self::usedByPanel($report, $entry, $rows ?? \count($entry->origins)),
           ],
           'colspan' => self::header($report, $revisions) |> \count(...),
           'class' => ['reachability-panel-cell'],
@@ -344,13 +359,13 @@ final readonly class UrlReportTable {
   /**
    * Builds the Used by panel of a URL.
    *
-   * The panel loads what uses the remote node of the URL, or in the Media report what uses its media items, as the Used
-   * by table of the Graph tab, the first time it opens (UsedByController). Without a graph page, the panel lists the
-   * origins of the URL: each has the graph link, then the label, linked to the page of the origin.
+   * The panel loads the Used by table of the URL the first time the panel opens (UsedByController, UsedByTable). The
+   * skeleton of the table has $rows rows. Without a graph page, the panel lists the origins of the URL: each has the
+   * graph link, then the label, linked to the page of the origin.
    *
    * @phpstan-return array<string, mixed>
    */
-  private static function usedByPanel(ReachabilityReport $report, UrlEntry $entry, int $count): array {
+  private static function usedByPanel(ReachabilityReport $report, UrlEntry $entry, int $rows): array {
     $hash = (string) $entry->hash;
     if ($entry->graph === NULL || $hash === '') {
       return self::panel(self::panelId(self::USED_BY_PANEL, $entry), new Attribute(), ['#theme' => 'item_list', '#items' => self::originItems($entry->origins)]);
@@ -362,7 +377,7 @@ final readonly class UrlReportTable {
       select: UsedByController::id($hash),
       kind: self::USED_BY_PANEL,
       // A URL that nothing uses has one row, the text of the empty table.
-      rows: \max(1, $count),
+      rows: \max(1, $rows),
     );
   }
 
@@ -436,59 +451,7 @@ final readonly class UrlReportTable {
   public function panelTemplates(): array {
     return [
       'history' => self::template(self::HISTORY_PANEL, UrlHistoryBlock::skeleton()()),
-      'used_by' => self::template(self::USED_BY_PANEL, $this->usedBySkeleton()),
-    ];
-  }
-
-  /**
-   * Builds the skeleton of the Used by panel: the Used by section of the Graph tab, with one row of placeholders.
-   *
-   * The skeleton is a section of the Graph tab, so the page has the styles of the section before a panel loads. The
-   * skeleton has the Timing column and the line of the total time when the profiling setting of the graph shows them.
-   *
-   * @phpstan-return array<string, mixed>
-   */
-  private function usedBySkeleton(): array {
-    $profiling = $this->graphSettings->profiling;
-    // The operations are a real element, so the skeleton cell is as high as a cell of operations.
-    $operations = [
-      '#type' => 'operations',
-      '#links' => ['skeleton' => ['title' => self::skeleton('short'), 'url' => Url::fromRoute('<nolink>')]],
-    ];
-    // The graph link is the highest element of a row of the table, so the skeleton row has the link too.
-    $graphLink = (new GraphTabNodeLink(
-      url: '#',
-      label: new TranslatableMarkup('View its graph'),
-    ))();
-    $section = new GraphTabSection(
-      title: '',
-      table: [
-        '#type' => 'table',
-        '#header' => UsageTable::usedByHeader($profiling),
-        '#rows' => [
-          [
-            ['data' => [$graphLink, self::skeleton()]],
-            // The placeholder of the type is a badge, which is higher than a line of text.
-            ['data' => self::skeleton('short', 'graph-badge')],
-            // A path has the highest line of the row, so the placeholder of the path has the line height of a path.
-            ['data' => self::skeleton('medium', 'graph-path')],
-            ...($profiling->perRow() ? [['data' => self::skeleton('short')]] : []),
-            ['data' => $operations],
-          ],
-        ],
-      ],
-      // The line of the total time has an ellipsis in place of the time.
-      took: $profiling === GraphProfiling::Off ? NULL : '…',
-      connection: NULL,
-      search: NULL,
-      unlisted: 0,
-      missingListed: TRUE,
-    );
-
-    return [
-      '#type' => 'container',
-      '#attributes' => ['class' => [UsedByController::USED_BY_CLASS, ...self::SKELETON_ATTRIBUTES['class']]] + self::SKELETON_ATTRIBUTES,
-      'section' => $section(),
+      'used_by' => self::template(self::USED_BY_PANEL, UsedByTable::skeleton($this->graphSettings->profiling)),
     ];
   }
 

@@ -28,7 +28,8 @@ use Drupal\reachability\Url\TrackedUrls;
  * - Reads the URL table, never the graph: a page of rows with the last fetch of each URL (Fetches::STATE_TABLE), then
  *   the origins of those rows. The last fetch is of the report's use (ReachabilityReport::kind()): the page for Links,
  *   the oEmbed response for Media.
- * - Origins depend on the report: content that links to the URL for Links, media items for Media.
+ * - Origins depend on the report: content that links to the URL for Links. For Media, the origins are the media items,
+ *   and what uses the URL as media without a media item, such as a page with the video in a video embed field.
  * - An entity origin, such as `drupal:entity:node:34`, shows as its label, linked to its page. The entities of a page
  *   are loaded together, by entity type.
  * - Any other origin, or a deleted entity, shows as the node id.
@@ -139,7 +140,10 @@ final readonly class UrlReport {
         'final-url' => $entry->finalUrl(),
         'fetched' => Export\ExportTable::time($entry->fetched),
         'revisions' => \implode(', ', \array_map(static fn(Bridge\Revision\RevisionState $state): string => (string) GraphRevisions::label($state), [...$entry->revisions ?? []])),
-        'origins' => Export\ExportTable::origins($entry->origins),
+        // In the Media report, the uses without a media item are one line after the media items.
+        'origins' => $report === ReachabilityReport::Media
+          ? Export\ExportTable::origins($entry->mediaItems(), $entry->withoutMediaItemLabel()?->render())
+          : Export\ExportTable::origins($entry->origins),
       ],
       categorical: ['provider'],
     );

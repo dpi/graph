@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\reachability\Report;
 
 use Dpi\Graph\Bridge\Drupal as Bridge;
+use Drupal\Core\StringTranslation\PluralTranslatableMarkup;
 use Drupal\Core\Url;
 use Drupal\reachability\Fetch\FetchRedirects;
 
@@ -67,6 +68,38 @@ final readonly class UrlEntry {
    */
   public function withRevisions(Bridge\Revision\RevisionStates $revisions): self {
     return clone($this, ['revisions' => $revisions]);
+  }
+
+  /**
+   * Gets the origins that are media items, in the order of the origins.
+   *
+   * @phpstan-return list<\Drupal\reachability\Report\Origin>
+   */
+  public function mediaItems(): array {
+    return \array_filter($this->origins, static fn(Origin $origin): bool => $origin->isMediaItem()) |> \array_values(...);
+  }
+
+  /**
+   * Gets the origins of the Media report that use the URL without a media item, in the order of the origins.
+   *
+   * An example is a page with the video in a video embed field.
+   *
+   * @phpstan-return list<\Drupal\reachability\Report\Origin>
+   */
+  public function withoutMediaItem(): array {
+    return \array_filter($this->origins, static fn(Origin $origin): bool => !$origin->isMediaItem()) |> \array_values(...);
+  }
+
+  /**
+   * Gets the text that stands for the uses without a media item in the Media report and the export.
+   *
+   * @return \Drupal\Core\StringTranslation\PluralTranslatableMarkup|null
+   *   The text, such as "2 uses without a media item". NULL when every origin is a media item.
+   */
+  public function withoutMediaItemLabel(): ?PluralTranslatableMarkup {
+    $count = \count($this->withoutMediaItem());
+
+    return $count === 0 ? NULL : new PluralTranslatableMarkup($count, '1 use without a media item', '@count uses without a media item');
   }
 
   /**

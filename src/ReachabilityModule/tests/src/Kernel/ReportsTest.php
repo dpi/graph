@@ -48,6 +48,7 @@ use Drupal\reachability\Report as Reports;
 use Drupal\reachability\Routing\HistoryRoutes;
 use Drupal\reachability\Routing\ReportRouteEnhancer;
 use Drupal\reachability\Routing\ReportRoutes;
+use Drupal\reachability\Routing\ReportUrlValueResolver;
 use Drupal\reachability\Routing\UrlFilterValueResolver;
 use Drupal\reachability\Settings\ReachabilitySettings;
 use Drupal\reachability\Settings\ReachabilityTabStatus;
@@ -67,6 +68,7 @@ use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use function Safe\fclose;
 use function Safe\fopen;
@@ -103,6 +105,7 @@ use function Safe\unlink;
 #[Attributes\CoversClass(Export\Controller\ExportController::class)]
 #[Attributes\CoversClass(ReportFilterForm::class)]
 #[Attributes\CoversClass(ReportRouteEnhancer::class)]
+#[Attributes\CoversClass(ReportUrlValueResolver::class)]
 #[Attributes\CoversClass(UrlFilterValueResolver::class)]
 #[Attributes\CoversClass(Export\FormatConverter::class)]
 #[Attributes\CoversClass(ReportsPass::class)]
@@ -617,13 +620,15 @@ final class ReportsTest extends KernelTestBase {
     // The status and the time of the last fetch are each a button of the history panel.
     self::assertSame(2, \substr_count($report, 'aria-controls="reachability-panel-history-' . $hash . '"'));
 
-    // The Used by page is the Used by table of the Graph tab of the remote node.
+    // The Used by page lists what uses the remote node, with the preset of the remote node.
     $response = $this->request('/admin/reports/reachability/links/used-by/' . $hash);
     self::assertSame(200, $response->getStatusCode());
     $content = (string) $response->getContent();
     self::assertStringContainsString('id="reachability-used-by-' . $hash . '" class="reachability-used-by"', $content);
     self::assertStringContainsString('Talks', $content);
-    self::assertStringNotContainsString('Nothing uses it.', $content);
+    self::assertStringNotContainsString('Nothing uses the URL.', $content);
+    // The Links report has no groups.
+    self::assertStringNotContainsString('reachability-used-by__', $content);
     self::assertStringNotContainsString('Embeds', $content);
     // A URL that is not a URL of the report has no Used by page of the report. Neither has a hash that is not tracked.
     self::assertSame(404, $this->request('/admin/reports/reachability/links/used-by/' . TrackedUrl::hash(self::PAGE))->getStatusCode());
@@ -647,6 +652,10 @@ final class ReportsTest extends KernelTestBase {
     $content = (string) $response->getContent();
     self::assertStringContainsString('Embeds', $content);
     self::assertStringNotContainsString('Talks', $content);
+    // The page that embeds the video is under the row of the media item. The page that links to the video is not a
+    // media use.
+    self::assertMatchesRegularExpression('#<tr class="reachability-used-by__media-item">(?:(?!</tr>).)*>Keynote</a>.*<tr class="reachability-used-by__nested">(?:(?!</tr>).)*>Embeds</a>#s', $content);
+    self::assertStringNotContainsString('Without a media item', $content);
   }
 
   /**
@@ -725,6 +734,31 @@ final class ReportsTest extends KernelTestBase {
     self::assertCount(1, $filters);
     self::assertSame(['host' => 'elsewhere.org'], $filters[0]->query());
     self::assertSame([], $resolver->resolve($query, new ArgumentMetadata('request', Request::class, FALSE, FALSE, NULL)));
+
+    // A controller argument of the URL of a report gets the URL that the enhancer set. Any other argument is not
+    // resolved.
+    $resolver = $this->container->get(ReportUrlValueResolver::class);
+    self::assertInstanceOf(ReportUrlValueResolver::class, $resolver);
+    $argument = new ArgumentMetadata('url', Reports\ReportUrl::class, FALSE, FALSE, NULL);
+    $url = $enhancer->enhance([ReportRouteEnhancer::REPORT => 'links', 'hash' => $hash], $request)['url'];
+    $withUrl = Request::create('/');
+    $withUrl->attributes->set('url', $url);
+    self::assertSame([$url], $resolver->resolve($withUrl, $argument));
+    self::assertSame([], $resolver->resolve($request, new ArgumentMetadata('request', Request::class, FALSE, FALSE, NULL)));
+    // A request without the URL is not found.
+    try {
+      $resolver->resolve($request, $argument);
+      self::fail('A request without the URL of the report must not be resolved.');
+    }
+    catch (NotFoundHttpException) {
+    }
+    // With the permission, an unknown hash is not found. Without the permission, every hash is forbidden.
+    $this->setUpCurrentUser([], ['access reachability media report']);
+    foreach (['used-by', 'history'] as $page) {
+      self::assertSame(404, $this->request('/admin/reports/reachability/media/' . $page . '/' . \str_repeat('0', 64))->getStatusCode(), $page);
+      self::assertSame(403, $this->request('/admin/reports/reachability/links/' . $page . '/' . \str_repeat('0', 64))->getStatusCode(), $page);
+      self::assertSame(403, $this->request('/admin/reports/reachability/links/' . $page . '/' . $hash)->getStatusCode(), $page);
+    }
 
     // The export has the filter of the URL query.
     $this->setUpCurrentUser([], ['access reachability links report']);
