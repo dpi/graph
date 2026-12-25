@@ -48,6 +48,13 @@ final readonly class GraphConnections {
   }
 
   /**
+   * Gets a connection by name, or NULL when there is no such connection.
+   */
+  public function get(string $name): ?GraphConnection {
+    return isset($this->schemes[$name]) ? GraphConnection::of($name, $this->schemes[$name]) : NULL;
+  }
+
+  /**
    * Gets the DSN scheme of a connection, e.g. falkordb.
    *
    * An empty string is returned when there is no such connection.

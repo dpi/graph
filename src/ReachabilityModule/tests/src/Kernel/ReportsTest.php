@@ -46,7 +46,9 @@ use Drupal\reachability\Plugin\Menu\LocalAction\ExportLocalAction;
 use Drupal\reachability\Plugin\Menu\LocalTask\ReachabilityLocalTask;
 use Drupal\reachability\Report as Reports;
 use Drupal\reachability\Routing\HistoryRoutes;
+use Drupal\reachability\Routing\ReportRouteEnhancer;
 use Drupal\reachability\Routing\ReportRoutes;
+use Drupal\reachability\Routing\UrlFilterValueResolver;
 use Drupal\reachability\Settings\ReachabilitySettings;
 use Drupal\reachability\Settings\ReachabilityTabStatus;
 use Drupal\reachability\Sync\UrlSync;
@@ -64,6 +66,7 @@ use PHPUnit\Framework\Attributes;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use function Safe\fclose;
 use function Safe\fopen;
@@ -99,6 +102,9 @@ use function Safe\unlink;
 #[Attributes\CoversClass(Export\Xlsx\XlsxFormat::class)]
 #[Attributes\CoversClass(Export\Controller\ExportController::class)]
 #[Attributes\CoversClass(ReportFilterForm::class)]
+#[Attributes\CoversClass(ReportRouteEnhancer::class)]
+#[Attributes\CoversClass(UrlFilterValueResolver::class)]
+#[Attributes\CoversClass(Export\FormatConverter::class)]
 #[Attributes\CoversClass(ReportsPass::class)]
 #[Attributes\CoversClass(ReportRoutes::class)]
 #[Attributes\CoversClass(HistoryRoutes::class)]
@@ -619,12 +625,15 @@ final class ReportsTest extends KernelTestBase {
     self::assertStringContainsString('Talks', $content);
     self::assertStringNotContainsString('Nothing uses it.', $content);
     self::assertStringNotContainsString('Embeds', $content);
-    // A URL that is not a URL of the report has no Used by page of the report.
+    // A URL that is not a URL of the report has no Used by page of the report. Neither has a hash that is not tracked.
     self::assertSame(404, $this->request('/admin/reports/reachability/links/used-by/' . TrackedUrl::hash(self::PAGE))->getStatusCode());
+    self::assertSame(404, $this->request('/admin/reports/reachability/links/used-by/' . \str_repeat('0', 64))->getStatusCode());
 
     // Each report has a permission of its own. The Media report lists what uses the media item of the URL, not the URL.
     $this->setUpCurrentUser([], ['access content', 'view media', 'access reachability media report']);
     self::assertSame(403, $this->request('/admin/reports/reachability/links/used-by/' . $hash)->getStatusCode());
+    // A user without the permission gets the same answer for a hash that is not tracked.
+    self::assertSame(403, $this->request('/admin/reports/reachability/links/used-by/' . \str_repeat('0', 64))->getStatusCode());
     // The count of the Media report is what uses the media item: the page that embeds the video.
     // The status is first, and the media item links to its page, in the column after the URL, before the provider.
     $media = (string) $this->request('/admin/reports/reachability/media')->getContent();
@@ -638,6 +647,93 @@ final class ReportsTest extends KernelTestBase {
     $content = (string) $response->getContent();
     self::assertStringContainsString('Embeds', $content);
     self::assertStringNotContainsString('Talks', $content);
+  }
+
+  /**
+   * Tests that the routes of a report give the controller objects, not strings.
+   *
+   * The video is a link and remote media, and the page is a link only. The URL is set only for a hash that the URL
+   * table has with the use of the report. A route without the report default is not changed. The export route gets the
+   * export format, and a controller gets the filter of the URL query.
+   */
+  public function testRouteArguments(): void {
+    $this->page('Talks', [self::VIDEO, self::PAGE]);
+    $this->video('Keynote', self::VIDEO);
+    $this->sync();
+    $enhancer = $this->container->get(ReportRouteEnhancer::class);
+    self::assertInstanceOf(ReportRouteEnhancer::class, $enhancer);
+    $request = Request::create('/');
+    $hash = TrackedUrl::hash(self::VIDEO);
+
+    foreach (Reports\ReachabilityReport::cases() as $report) {
+      $defaults = $enhancer->enhance([ReportRouteEnhancer::REPORT => $report->value, 'hash' => $hash], $request);
+      self::assertSame($report, $defaults['report']);
+      self::assertInstanceOf(Reports\ReportUrl::class, $defaults['url']);
+      self::assertSame($report, $defaults['url']->report);
+      self::assertSame($hash, $defaults['url']->hash);
+      self::assertSame(self::VIDEO, $defaults['url']->url);
+      // The URL has the id of the remote node, which the graph has after the sync.
+      self::assertNotNull($defaults['url']->remote);
+      self::assertSame($this->container->get(GraphUrls::class)->resolve(self::VIDEO)[1] ?? NULL, $defaults['url']->remote);
+      self::assertNotNull($this->default->loadNode($defaults['url']->remote));
+    }
+
+    // The page is not remote media, so the Media report has the report and no URL.
+    $defaults = $enhancer->enhance([ReportRouteEnhancer::REPORT => 'media', 'hash' => TrackedUrl::hash(self::PAGE)], $request);
+    self::assertSame(Reports\ReachabilityReport::Media, $defaults['report']);
+    self::assertArrayNotHasKey('url', $defaults);
+    // A hash that is not tracked, and a route without a hash, have no URL.
+    self::assertArrayNotHasKey('url', $enhancer->enhance([ReportRouteEnhancer::REPORT => 'links', 'hash' => \str_repeat('0', 64)], $request));
+    self::assertArrayNotHasKey('url', $enhancer->enhance([ReportRouteEnhancer::REPORT => 'links'], $request));
+
+    // Any other route keeps the defaults, also a route with a `report` or a report key that is not a report.
+    foreach ([['hash' => $hash], ['report' => 'links', 'hash' => $hash], [ReportRouteEnhancer::REPORT => 'videos', 'hash' => $hash]] as $defaults) {
+      self::assertSame($defaults, $enhancer->enhance($defaults, $request));
+    }
+
+    // The Used by route and the History route of each report have the report default, and the router gives the
+    // request the objects. The export route has the report, the export format, and no URL.
+    $router = $this->container->get('router.no_access_checks');
+    foreach (Reports\ReachabilityReport::cases() as $report) {
+      foreach (['used-by', 'history'] as $page) {
+        $match = $router->match('/admin/reports/reachability/' . $report->value . '/' . $page . '/' . $hash);
+        self::assertSame($report, $match['report'], $page);
+        self::assertInstanceOf(Reports\ReportUrl::class, $match['url'], $page);
+        self::assertSame(self::VIDEO, $match['url']->url, $page);
+      }
+      $match = $router->match('/admin/reports/reachability/' . $report->value . '/export/csv');
+      self::assertSame($report, $match['report']);
+      self::assertInstanceOf(Export\Csv\CsvFormat::class, $match['format']);
+      self::assertArrayNotHasKey('url', $match);
+    }
+
+    // The format converter converts the id of a format that the site has.
+    $converter = $this->container->get(Export\FormatConverter::class);
+    self::assertInstanceOf(Export\FormatConverter::class, $converter);
+    $export = $this->container->get('router.route_provider')->getRouteByName('reachability.links.export');
+    self::assertTrue($converter->applies(['type' => Export\FormatConverter::class], 'format', $export));
+    self::assertFalse($converter->applies(['type' => 'entity:node'], 'format', $export));
+    self::assertInstanceOf(Export\Xlsx\XlsxFormat::class, $converter->convert('xlsx', [], 'format', []));
+    self::assertNull($converter->convert('pdf', [], 'format', []));
+    self::assertNull($converter->convert(NULL, [], 'format', []));
+
+    // A controller argument of the filter gets the filter of the URL query. Any other argument is not resolved.
+    $resolver = $this->container->get(UrlFilterValueResolver::class);
+    self::assertInstanceOf(UrlFilterValueResolver::class, $resolver);
+    $query = Request::create('/admin/reports/reachability/links', parameters: ['host' => 'elsewhere.org', 'page' => '2']);
+    $filters = $resolver->resolve($query, new ArgumentMetadata('filter', Reports\UrlFilter::class, FALSE, TRUE, NULL));
+    self::assertCount(1, $filters);
+    self::assertSame(['host' => 'elsewhere.org'], $filters[0]->query());
+    self::assertSame([], $resolver->resolve($query, new ArgumentMetadata('request', Request::class, FALSE, FALSE, NULL)));
+
+    // The export has the filter of the URL query.
+    $this->setUpCurrentUser([], ['access reachability links report']);
+    $response = $this->request('/admin/reports/reachability/links/export/csv?host=elsewhere.org');
+    self::assertSame(200, $response->getStatusCode());
+    ob_start();
+    $response->sendContent();
+    self::assertStringNotContainsString(self::VIDEO, (string) ob_get_clean());
+    self::assertSame(404, $this->request('/admin/reports/reachability/links/export/pdf')->getStatusCode());
   }
 
   /**

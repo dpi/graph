@@ -9,7 +9,6 @@ use Drupal\Core\Form\FormBuilderInterface;
 use Drupal\reachability\Form\ReportFilterForm;
 use Drupal\reachability\Report as Reports;
 use Symfony\Component\DependencyInjection\ContainerInterface;
-use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Base class for the controller of a report page.
@@ -46,12 +45,12 @@ abstract class ReportControllerBase implements ContainerInjectionInterface {
   /**
    * Builds the report page.
    *
-   * Without a request, such as in a test, the report has no filter.
-   *
    * @phpstan-return array<string, mixed>
+   *
+   * @see \Drupal\reachability\Routing\UrlFilterValueResolver
    */
-  final public function __invoke(?Request $request = NULL): array {
-    $build = $this->report(Reports\UrlFilter::fromQuery($request?->query->all() ?? []))();
+  final public function __invoke(Reports\UrlFilter $filter = new Reports\UrlFilter()): array {
+    $build = $this->report($filter)();
     if ($this->formBuilder === NULL) {
       return $build;
     }

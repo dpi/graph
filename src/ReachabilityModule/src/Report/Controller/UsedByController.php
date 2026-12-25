@@ -12,7 +12,6 @@ use Drupal\graph\Display\GraphEntities;
 use Drupal\graph\Settings\GraphPresets;
 use Drupal\graph\Ui\Tab\GraphTabBuilder;
 use Drupal\reachability\Report as Reports;
-use Drupal\reachability\Url\GraphUrls;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -34,7 +33,6 @@ final readonly class UsedByController implements ContainerInjectionInterface {
 
   public function __construct(
     private Reports\UrlHistories $histories,
-    private GraphUrls $graphUrls,
     private GraphStoreInterface $graph,
     private GraphPresets $presets,
     private GraphTabBuilder $graphTab,
@@ -61,32 +59,32 @@ final readonly class UsedByController implements ContainerInjectionInterface {
   /**
    * Builds the page.
    *
-   * $report is the report key (ReachabilityReport), and $hash the hash of the URL. The Links report lists what uses
-   * the remote node of the URL. The Media report lists what uses each media item of the URL, under the media item when
-   * there is more than one. A media item the user cannot view is left out.
+   * The Links report lists what uses the remote node of the URL. The Media report lists what uses each media item of
+   * the URL, under the media item when there is more than one. A media item the user cannot view is left out.
    *
    * @phpstan-return array<string, mixed>
    *
    * @throws \Symfony\Component\HttpKernel\Exception\NotFoundHttpException
-   *   When there is no such report, or the URL is not a URL of the report.
+   *   When the URL is not a URL of the report.
+   *
+   * @see \Drupal\reachability\Routing\ReportRouteEnhancer
    */
-  public function __invoke(string $report, string $hash): array {
-    $reachabilityReport = Reports\ReachabilityReport::tryFrom($report) ?? throw new NotFoundHttpException();
-    $url = $this->histories->url($hash, $reachabilityReport) ?? throw new NotFoundHttpException();
-    $ids = match ($reachabilityReport) {
-      Reports\ReachabilityReport::Links => [$this->graphUrls->resolve($url)[1] ?? NULL],
-      Reports\ReachabilityReport::Media => \array_map(Id\NodeId::of(...), $this->histories->origins($hash, $reachabilityReport)),
+  public function __invoke(Reports\ReachabilityReport $report, ?Reports\ReportUrl $url = NULL): array {
+    $url ??= throw new NotFoundHttpException();
+    $ids = match ($report) {
+      Reports\ReachabilityReport::Links => [$url->remote],
+      Reports\ReachabilityReport::Media => \array_map(Id\NodeId::of(...), $this->histories->origins($url->hash, $report)),
     };
     try {
       $sections = $this->sections(\array_filter($ids));
-      $empty = match ($reachabilityReport) {
+      $empty = match ($report) {
         Reports\ReachabilityReport::Links => new TranslatableMarkup('The URL is not in the graph.'),
         Reports\ReachabilityReport::Media => new TranslatableMarkup('No media item of the URL is in the graph.'),
       };
     }
     catch (\Exception $e) {
       $this->logger->warning('The Used by page of @url could not read the graph: @message', [
-        '@url' => $url,
+        '@url' => $url->url,
         '@message' => $e->getMessage(),
       ]);
       $sections = [];
@@ -95,7 +93,7 @@ final readonly class UsedByController implements ContainerInjectionInterface {
 
     return [
       '#type' => 'container',
-      '#attributes' => ['id' => self::id($hash), 'class' => [self::USED_BY_CLASS]],
+      '#attributes' => ['id' => self::id($url->hash), 'class' => [self::USED_BY_CLASS]],
       'content' => $sections === [] ? ['#markup' => $empty] : $sections,
       // The graph changes without invalidating any cache tag.
       '#cache' => ['max-age' => 0],

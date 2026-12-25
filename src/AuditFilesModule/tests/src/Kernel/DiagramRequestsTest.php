@@ -11,7 +11,6 @@ use Drupal\auditfiles\Report as Reports;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\KernelTests\KernelTestBase;
 use PHPUnit\Framework\Attributes;
-use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Tests splitting the File audit diagram data into requests.
@@ -183,9 +182,8 @@ final class DiagramRequestsTest extends KernelTestBase {
   private function diagram(?string $parts): array {
     $controller = $this->container->get('class_resolver')->getInstanceFromDefinition(FileAuditDiagramController::class);
     \assert($controller instanceof FileAuditDiagramController);
-    $request = new Request($parts === NULL ? [] : ['parts' => $parts]);
     /** @phpstan-var array{reports: array<string, array{state: string, findings: int, record: string}>, counts?: array<string, int|null>} $diagram */
-    $diagram = \json_decode((string) $controller($request)->getContent(), TRUE, flags: \JSON_THROW_ON_ERROR);
+    $diagram = \json_decode((string) $controller($parts ?? '')->getContent(), TRUE, flags: \JSON_THROW_ON_ERROR);
 
     return $diagram;
   }

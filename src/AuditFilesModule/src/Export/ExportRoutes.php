@@ -44,15 +44,20 @@ final class ExportRoutes extends RouteSubscriberBase {
         continue;
       }
       $collection->add($name . self::ROUTE_SUFFIX, new Route(
-        path: $route->getPath() . '/export/{format}',
+        path: $route->getPath() . '/export/{' . FormatConverter::PARAMETER . '}',
         defaults: [
           '_controller' => Export\Controller\ExportController::class,
           '_title' => $route->getDefault('_title'),
-          'report' => $controller,
+          ReportControllerConverter::PARAMETER => $controller,
           'filename' => \basename($route->getPath()),
         ],
-        requirements: ['format' => $formats] + $route->getRequirements(),
-        options: $route->getOptions(),
+        requirements: [FormatConverter::PARAMETER => $formats] + $route->getRequirements(),
+        options: [
+          'parameters' => [
+            FormatConverter::PARAMETER => ['type' => FormatConverter::class],
+            ReportControllerConverter::PARAMETER => ['type' => ReportControllerConverter::class],
+          ],
+        ] + $route->getOptions(),
       ));
     }
   }

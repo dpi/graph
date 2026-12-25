@@ -64,7 +64,8 @@ final class HistoryRoutes extends RouteSubscriberBase {
         defaults: [
           '_controller' => Controller\UrlHistoryController::class,
           '_title' => 'History',
-          'report' => $report->value,
+          // The controller gets the report and the URL as objects.
+          ReportRouteEnhancer::REPORT => $report->value,
         ],
         requirements: ['hash' => '[0-9a-f]{64}'] + $route->getRequirements(),
         options: $route->getOptions(),
@@ -75,7 +76,7 @@ final class HistoryRoutes extends RouteSubscriberBase {
           defaults: [
             '_controller' => Controller\UsedByController::class,
             '_title' => 'Used by',
-            'report' => $report->value,
+            ReportRouteEnhancer::REPORT => $report->value,
           ],
           requirements: ['hash' => '[0-9a-f]{64}'] + $route->getRequirements(),
           options: $route->getOptions(),
