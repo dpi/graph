@@ -23,7 +23,7 @@ final readonly class FetchState {
    * @param int|null $lastStatus
    *   The HTTP status of the last fetch, 0 for no response, or NULL before the first fetch.
    * @param \Drupal\reachability\Fetch\FetchRedirects $lastRedirects
-   *   The URLs that the last fetch was redirected to, in order. There is no URL before the first fetch, or when the
+   *   The redirects that the last fetch followed, in order. There is no redirect before the first fetch, or when the
    *   last fetch followed no redirect.
    * @param string|null $lastFinalUrlHash
    *   The hash of the final URL of the last fetch, or NULL when the last fetch followed no redirect. A tracked URL that

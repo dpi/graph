@@ -23,8 +23,8 @@ final readonly class FetchResult {
    * @param int<0, 599> $status
    *   The HTTP status code of the response, after redirects, or 0 when there was no response.
    * @param \Drupal\reachability\Fetch\FetchRedirects $redirects
-   *   The URLs that the fetch was redirected to, in order. A fetch that failed after a redirect has the redirects that
-   *   the fetch followed. A media fetch has no redirects.
+   *   The redirects that the fetch followed, in order. A fetch that failed after a redirect has the redirects that the
+   *   fetch followed. A media fetch has no redirects.
    * @param string|null $error
    *   Why there was no response, such as a timeout, or NULL for a response.
    * @param string|null $detail
@@ -60,7 +60,7 @@ final readonly class FetchResult {
    * @param string|null $detail
    *   The message of the HTTP client, for the log only, or NULL.
    * @param \Drupal\reachability\Fetch\FetchRedirects|null $redirects
-   *   The URLs that the fetch was redirected to before the fetch failed, or NULL when the fetch followed no redirect.
+   *   The redirects that the fetch followed before the fetch failed, or NULL when the fetch followed no redirect.
    */
   public static function failed(string $error, ?string $detail = NULL, ?FetchRedirects $redirects = NULL): self {
     return new self(
