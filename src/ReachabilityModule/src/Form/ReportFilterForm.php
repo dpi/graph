@@ -7,17 +7,29 @@ namespace Drupal\reachability\Form;
 use Dpi\Graph\Bridge\Drupal as Bridge;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Htmx\Htmx;
 use Drupal\Core\Url;
 use Drupal\graph\Settings\GraphRevisions;
 use Drupal\reachability\Report as Reports;
+use Drupal\reachability\Routing;
 use Drupal\reachability\Settings\ReachabilitySettings;
 
 /**
  * Filters the URLs of a report.
  *
+ * The text fields are the first row, with the buttons. The lists are the second row. The Filter button sends every
+ * field. Choosing an option of a list filters the report at once, with the text of the text fields (htmx).
+ *
  * @internal
  */
 final class ReportFilterForm extends FormBase {
+
+  /**
+   * The part of the page that a list of the filter replaces with the same part of the filtered page.
+   *
+   * The part is the page canvas: the core off-canvas page wrapper around every region of the page.
+   */
+  private const string PAGE = '[data-off-canvas-main-canvas]';
 
   public function __construct(
     protected readonly Reports\UrlReport $urls,
@@ -40,7 +52,9 @@ final class ReportFilterForm extends FormBase {
   public function buildForm(array $form, FormStateInterface $form_state, ?Reports\ReachabilityReport $report = NULL): array {
     $filter = $this->filter();
     $form['#attributes'] = ['class' => ['reachability-report-filter']];
-    $form[Reports\UrlFilter::HOST] = [
+    // The first row has the text fields and the buttons.
+    $form['text'] = ['#type' => 'container', '#attributes' => ['class' => ['reachability-report-filter__row']]];
+    $form['text'][Reports\UrlFilter::HOST] = [
       '#type' => 'textfield',
       '#title' => $this->t('Host'),
       // No description: a description makes the field taller than the fields and buttons beside it.
@@ -48,8 +62,30 @@ final class ReportFilterForm extends FormBase {
       '#default_value' => $filter->host,
       '#size' => 30,
     ];
+    $form['text'][Reports\UrlFilter::SEARCH] = [
+      '#type' => 'textfield',
+      '#title' => $this->t('URL contains'),
+      '#default_value' => $filter->search,
+      '#size' => 30,
+    ];
+    $form['text']['actions'] = ['#type' => 'actions'];
+    $form['text']['actions']['filter'] = [
+      '#type' => 'submit',
+      '#value' => $this->t('Filter'),
+      '#button_type' => 'primary',
+    ];
+    if (!$filter->isEmpty()) {
+      $form['text']['actions']['reset'] = [
+        '#type' => 'submit',
+        '#value' => $this->t('Reset'),
+        '#submit' => ['::resetForm'],
+        '#limit_validation_errors' => [],
+      ];
+    }
+    // The second row has the lists. Choosing an option filters the report at once.
+    $form['lists'] = ['#type' => 'container', '#attributes' => ['class' => ['reachability-report-filter__row']]];
     if ($report === Reports\ReachabilityReport::Media) {
-      $form[Reports\UrlFilter::PROVIDER] = [
+      $form['lists'][Reports\UrlFilter::PROVIDER] = [
         '#type' => 'select',
         '#title' => $this->t('Provider'),
         '#options' => $this->providers($report, $filter),
@@ -58,13 +94,7 @@ final class ReportFilterForm extends FormBase {
         '#default_value' => $filter->provider ?? '',
       ];
     }
-    $form[Reports\UrlFilter::SEARCH] = [
-      '#type' => 'textfield',
-      '#title' => $this->t('URL contains'),
-      '#default_value' => $filter->search,
-      '#size' => 30,
-    ];
-    $form[Reports\UrlFilter::STATUS] = [
+    $form['lists'][Reports\UrlFilter::STATUS] = [
       '#type' => 'select',
       '#title' => $this->t('Status'),
       '#options' => $this->statuses($report, $filter),
@@ -74,7 +104,7 @@ final class ReportFilterForm extends FormBase {
     ];
     // Only a link fetch records redirects, so only the Links report has the filter.
     if ($report === Reports\ReachabilityReport::Links) {
-      $form[Reports\UrlFilter::REDIRECTED] = [
+      $form['lists'][Reports\UrlFilter::REDIRECTED] = [
         '#type' => 'select',
         '#title' => $this->t('Redirected'),
         '#options' => [
@@ -97,7 +127,7 @@ final class ReportFilterForm extends FormBase {
       foreach ($states as $state) {
         $revisions[$state->value] = GraphRevisions::label($state);
       }
-      $form[Reports\UrlFilter::REVISION] = [
+      $form['lists'][Reports\UrlFilter::REVISION] = [
         '#type' => 'select',
         '#title' => $this->t('Revision'),
         '#options' => $revisions,
@@ -106,19 +136,10 @@ final class ReportFilterForm extends FormBase {
         '#default_value' => $filter->query()[Reports\UrlFilter::REVISION] ?? '',
       ];
     }
-    $form['actions'] = ['#type' => 'actions'];
-    $form['actions']['filter'] = [
-      '#type' => 'submit',
-      '#value' => $this->t('Filter'),
-      '#button_type' => 'primary',
-    ];
-    if (!$filter->isEmpty()) {
-      $form['actions']['reset'] = [
-        '#type' => 'submit',
-        '#value' => $this->t('Reset'),
-        '#submit' => ['::resetForm'],
-        '#limit_validation_errors' => [],
-      ];
+    $this->filterOnChange($form['lists']);
+    // The response to a list that changed sets the page URL to the URL of the filter.
+    if ($this->isHtmxRequest() && !$this->isHtmxHistoryRestoration()) {
+      (new Htmx())->pushUrlHeader($this->page($filter))->applyTo($form);
     }
     // The filter is in the URL query.
     $form['#cache'] = [
@@ -160,13 +181,37 @@ final class ReportFilterForm extends FormBase {
   }
 
   /**
+   * Adds the htmx attributes that filter the report when a list of the row changes.
+   *
+   * The page of the fields of the form is requested with htmx. The page canvas is replaced with the page canvas of
+   * the response. So the form, the table and the pager all get the new filter. The response also replaces
+   * each Export action link (ExportLocalAction). Only the fields of the filter are sent, so the request is a GET of the page that the Filter button redirects
+   * to. Without JavaScript, the Filter button sends the lists.
+   *
+   * @phpstan-param array<mixed> $row
+   */
+  private function filterOnChange(array &$row): void {
+    $fields = \array_map(static fn(string $key): string => \sprintf('.reachability-report-filter [name="%s"]', $key), Reports\UrlFilter::KEYS);
+    (new Htmx())
+      ->get($this->page(new Reports\UrlFilter()))
+      ->trigger('change')
+      ->include(\implode(', ', $fields))
+      ->select(self::PAGE)
+      ->target(self::PAGE)
+      ->swap('outerHTML')
+      // The table is dimmed while the page loads.
+      ->indicator('closest form')
+      ->applyTo($row);
+  }
+
+  /**
    * Gets the URL of the current route with a filter.
    *
-   * The URL keeps the current query, except the old filter and the pager page.
+   * The URL keeps the current query, except the old filter, the pager page and the keys that htmx adds to a request.
    */
   private function page(Reports\UrlFilter $filter): Url {
     $query = $this->getRequest()->query->all();
-    foreach ([...Reports\UrlFilter::KEYS, 'page'] as $key) {
+    foreach ([...Reports\UrlFilter::KEYS, 'page', ...Routing\UrlFilterValueResolver::HTMX_KEYS] as $key) {
       unset($query[$key]);
     }
 

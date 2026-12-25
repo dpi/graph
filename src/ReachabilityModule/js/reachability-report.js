@@ -14,9 +14,24 @@
  * The first time a panel opens, the panel is filled with the skeleton of the panel, from a template of the page. The
  * skeleton has the layout of the panel, with a placeholder in place of each value. htmx then loads the panel and morphs
  * the skeleton into the response, so the panel keeps its size.
+ *
+ * The file also sets how the browser history works after the filter form loads a filtered page.
  */
 
 ((Drupal, once) => {
+  /**
+   * A list of the filter form loads the filtered page with htmx, which adds the page to the browser history. Going
+   * back or forward loads the page, because the scripts of a page that htmx swaps back in would run a second time.
+   * The history setting is of htmx 4, and the other settings are of htmx 2.
+   */
+  Drupal.behaviors.reachabilityFilter = {
+    attach(context) {
+      if (window.htmx && once('reachability-filter', '.reachability-report-filter', context).length) {
+        Object.assign(window.htmx.config, { history: 'reload', historyCacheSize: 0, refreshOnHistoryMiss: true });
+      }
+    },
+  };
+
   /**
    * How long the panel stays after the pointer leaves, in milliseconds, so the pointer can cross from the cell to the
    * panel.
