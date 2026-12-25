@@ -27,7 +27,7 @@ final class FetchFailedException extends \RuntimeException {
    * @param string $reason
    *   Why there was no response, as a short sentence for the reports.
    * @param \Drupal\reachability\Fetch\FetchRedirects $redirects
-   *   The URLs that the request was redirected to before the request failed, in order.
+   *   The redirects that the request followed before the request failed, in order.
    */
   public static function of(\Throwable $previous, string $reason, FetchRedirects $redirects): self {
     return new self(

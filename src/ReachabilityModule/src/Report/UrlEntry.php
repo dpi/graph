@@ -40,7 +40,7 @@ final readonly class UrlEntry {
    * @param int<0, max> $fetches
    *   How many fetches of the URL are kept, of the kind of the report.
    * @param \Drupal\reachability\Fetch\FetchRedirects|null $redirects
-   *   The URLs that the last fetch was redirected to, in order, or NULL when not read.
+   *   The redirects that the last fetch followed, in order, or NULL when not read.
    * @param string|null $finalUrlHash
    *   The hash of the final URL of the last fetch, the same hash that the URL table has for a tracked URL of the final
    *   URL. NULL when the last fetch followed no redirect, or when not read.
@@ -74,6 +74,16 @@ final readonly class UrlEntry {
    */
   public function finalUrl(): ?string {
     return $this->redirects?->finalUrl();
+  }
+
+  /**
+   * Gets the status of the redirect that led to the final URL of the last fetch, such as 301.
+   *
+   * @return int<100, 599>|null
+   *   The status, or NULL when the last fetch followed no redirect, or when the status was not recorded.
+   */
+  public function finalRedirectStatus(): ?int {
+    return $this->redirects?->last()?->status;
   }
 
   /**

@@ -270,8 +270,8 @@ final readonly class Fetches {
    *
    * The time, status and redirects of the fetch are also the last fetch of the fetch state, in STATE_TABLE, so a report
    * reads one row of each URL, not the fetches. A fetch of a URL or use the sync removed while the fetch ran is not
-   * recorded. The redirects are a JSON list of URLs (FetchRedirects::toStored()), or NULL when the fetch followed no
-   * redirect.
+   * recorded. The redirects are a JSON list (FetchRedirects::toStored()), or NULL when the fetch followed no redirect.
+   * Each redirect of the list has the URL, the status and the time.
    *
    * The fetch state also has the hash of the final URL (GraphUrls::hash()). A tracked URL that is the final URL has
    * the same hash in the URL table. So a query can match the URLs that redirect to the same URL, or to a tracked URL.

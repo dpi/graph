@@ -5,16 +5,17 @@
  *
  * Available variables:
  * - lines: the URLs in the order that the fetch followed them. Each line has the label, such as Original, Then or
- *   Finally, and the URL.
+ *   Finally, and the URL. The line of a redirect also has the status of the response that sent the redirect, such as
+ *   301, or null when the status was not recorded.
  *
  * @see \Drupal\reachability\Report\Pinto\RedirectPath
  */
 #}
 {% types {
-  lines: 'list<array{label: \\Drupal\\Core\\StringTranslation\\TranslatableMarkup, url: string}>',
+  lines: 'list<array{label: \\Drupal\\Core\\StringTranslation\\TranslatableMarkup, url: string, status: int|null}>',
 } %}
 <ul class="reachability-history__path">
   {% for line in lines %}
-    <li><span class="reachability-history__redirect-label">{{ line.label }}</span> <a href="{{ line.url }}" rel="noreferrer" target="_blank">{{ line.url }}</a></li>
+    <li><span class="reachability-history__redirect-label">{{ line.label }}</span>{% if line.status is not null %} <span class="reachability-history__redirect-status">{{ line.status }}</span>{% endif %} <a href="{{ line.url }}" rel="noreferrer" target="_blank">{{ line.url }}</a></li>
   {% endfor %}
 </ul>
