@@ -59,6 +59,7 @@ graph.connections:
 graph.connections.namespaces:
   path: '/admin/config/graph/connections/{connection}/namespaces'
   defaults:
+    _graph_connection: connection
     _form: '\Drupal\graph\Form\GraphNamespacesForm'
     _title_callback: '\Drupal\graph\Controller\GraphConnectionsController::namespacesTitle'
   requirements:
@@ -67,6 +68,7 @@ graph.connections.namespaces:
 graph.connections.namespace_counts:
   path: '/admin/config/graph/connections/{connection}/counts'
   defaults:
+    _graph_connection: connection
     _controller: '\Drupal\graph\Controller\GraphConnectionsController::counts'
   methods: [GET]
   requirements:
@@ -77,6 +79,7 @@ graph.connections.namespace_counts:
 graph.connections.namespace_create:
   path: '/admin/config/graph/connections/{connection}/create'
   defaults:
+    _graph_connection: connection
     _controller: '\Drupal\graph\Controller\GraphConnectionsController::createNamespace'
   methods: [POST]
   requirements:
@@ -88,6 +91,7 @@ graph.connections.namespace_create:
 graph.connections.namespace_empty:
   path: '/admin/config/graph/connections/{connection}/empty'
   defaults:
+    _graph_connection: connection
     _controller: '\Drupal\graph\Controller\GraphConnectionsController::emptyNamespace'
   methods: [POST]
   requirements:
@@ -99,6 +103,7 @@ graph.connections.namespace_empty:
 graph.connections.namespace_delete:
   path: '/admin/config/graph/connections/{connection}/delete'
   defaults:
+    _graph_connection: connection
     _controller: '\Drupal\graph\Controller\GraphConnectionsController::deleteNamespace'
   methods: [POST]
   requirements:

@@ -58,6 +58,10 @@ services:
   Drupal\reachability\Report\UrlReportTable: ~
   Drupal\reachability\Routing\ReportRoutes: ~
   Drupal\reachability\Routing\HistoryRoutes: ~
+  Drupal\reachability\Routing\UrlFilterValueResolver: ~
+  Drupal\reachability\Routing\ReportRouteEnhancer:
+    tags:
+      - { name: route_enhancer }
   Drupal\reachability\Routing\EntityNodeConverter:
     tags:
       - { name: paramconverter }

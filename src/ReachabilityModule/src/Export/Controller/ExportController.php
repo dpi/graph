@@ -8,9 +8,7 @@ use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\reachability\Export;
 use Drupal\reachability\Report as Reports;
 use Symfony\Component\DependencyInjection\ContainerInterface;
-use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Exports every URL of a report in a format (ExportRoutes).
@@ -35,26 +33,14 @@ final class ExportController implements ContainerInjectionInterface {
   }
 
   /**
-   * Exports a report as a download.
+   * Exports a report as a download, with the filter of the report page.
    *
-   * @param string $format
-   *   The format id.
-   * @param string $report
-   *   The report key (ReachabilityReport).
-   * @param \Symfony\Component\HttpFoundation\Request $request
-   *   The request, with the filter of the report page in the URL query.
-   *
-   * @throws \Symfony\Component\HttpKernel\Exception\NotFoundHttpException
-   *   When the site does not have the format, or there is no such report.
+   * @see \Drupal\reachability\Export\FormatConverter
+   * @see \Drupal\reachability\Routing\ReportRouteEnhancer
+   * @see \Drupal\reachability\Routing\UrlFilterValueResolver
    */
-  public function __invoke(string $format, string $report, Request $request): Response {
-    $exportFormat = $this->exporter->format($format);
-    $reachabilityReport = Reports\ReachabilityReport::tryFrom($report);
-    if ($exportFormat === NULL || $reachabilityReport === NULL) {
-      throw new NotFoundHttpException();
-    }
-
-    return $this->exporter->response($this->urls->export($reachabilityReport, Reports\UrlFilter::fromQuery($request->query->all())), $exportFormat, 'reachability-' . $reachabilityReport->value);
+  public function __invoke(Export\ExportFormatInterface $format, Reports\ReachabilityReport $report, Reports\UrlFilter $filter = new Reports\UrlFilter()): Response {
+    return $this->exporter->response($this->urls->export($report, $filter), $format, 'reachability-' . $report->value);
   }
 
 }

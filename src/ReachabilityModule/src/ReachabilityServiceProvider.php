@@ -11,6 +11,7 @@ use Drupal\Core\DependencyInjection\ServiceProviderInterface;
 use Drupal\reachability\DependencyInjection\ReportsPass;
 use Drupal\reachability\DependencyInjection\RunTransportsPass;
 use Drupal\reachability\Report\ReachabilityReport;
+use Drupal\reachability\Routing\UrlFilterValueResolver;
 use Drupal\reachability\Run\ReachabilityRunCommand;
 use League\Csv\Writer;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -27,6 +28,8 @@ use Symfony\Component\DependencyInjection\Reference;
  *
  * The report export (ReportExporter) is defined with each format whose library is installed. Without a format, the
  * reports have no export.
+ *
+ * The argument resolver of the site resolves the report filter of a controller (UrlFilterValueResolver).
  *
  * @internal
  */
@@ -56,10 +59,30 @@ final class ReachabilityServiceProvider implements ServiceProviderInterface, Ser
     if ($container->getParameter(self::RUN_COMMAND) !== TRUE) {
       $container->removeDefinition(ReachabilityRunCommand::class);
     }
+    self::addFilterResolver($container);
   }
 
   /**
-   * Defines the exporter, the export formats, the export routes and the export controller.
+   * Adds the resolver of the report filter to the argument resolver of the site.
+   *
+   * The resolvers are a list in the second argument of the argument resolver (`core.services.yml`). The resolver of
+   * the report filter is added before the resolver of default values, so a filter parameter with a default gets the
+   * filter of the request.
+   */
+  private static function addFilterResolver(ContainerBuilder $container): void {
+    $definition = $container->getDefinition('http_kernel.controller.argument_resolver');
+    $resolvers = $definition->getArgument(1);
+    if (!\is_array($resolvers)) {
+      return;
+    }
+    $resolvers = \array_values($resolvers);
+    $default = \array_find_key($resolvers, static fn(mixed $resolver): bool => $resolver instanceof Reference && (string) $resolver === 'argument_resolver.default');
+    \array_splice($resolvers, $default ?? \count($resolvers), 0, [new Reference(UrlFilterValueResolver::class)]);
+    $definition->setArgument(1, $resolvers);
+  }
+
+  /**
+   * Defines the exporter, the export formats, the format converter, the export routes and the export controller.
    *
    * Each format is defined when the format library is installed. Without a format, nothing is defined.
    *
@@ -83,6 +106,7 @@ final class ReachabilityServiceProvider implements ServiceProviderInterface, Ser
       $container->register($format, $format)->addTag(Export\ReportExporter::FORMAT_TAG);
     }
     $container->register(Export\ReportExporter::class, Export\ReportExporter::class)->setArguments([new TaggedIteratorArgument(Export\ReportExporter::FORMAT_TAG)]);
+    $container->register(Export\FormatConverter::class, Export\FormatConverter::class)->setArguments([new Reference(Export\ReportExporter::class)])->addTag('paramconverter');
     $container->register(Export\ExportRoutes::class, Export\ExportRoutes::class)->setArguments([new Reference(Export\ReportExporter::class)])->addTag('event_subscriber');
     $container->register(Export\Controller\ExportController::class, Export\Controller\ExportController::class)->setAutowired(TRUE)->setPublic(TRUE);
   }

@@ -14,6 +14,7 @@ use Drupal\Core\Template\Attribute;
 use Drupal\Core\Url;
 use Drupal\graph\Form\GraphNamespacesForm;
 use Drupal\graph\Pinto;
+use Drupal\graph\Settings\GraphConnection;
 use Drupal\graph\Settings\GraphConnections;
 use Drupal\graph\Settings\GraphNamespaces;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -67,8 +68,8 @@ final class GraphConnectionsController implements ContainerInjectionInterface {
   /**
    * Gets the title of the Namespaces page, also used for the modal.
    */
-  public function namespacesTitle(string $connection): TranslatableMarkup {
-    return $this->t('Namespaces of @connection', ['@connection' => $connection]);
+  public function namespacesTitle(GraphConnection $connection): TranslatableMarkup {
+    return $this->t('Namespaces of @connection', ['@connection' => $connection->name]);
   }
 
   /**
@@ -82,8 +83,8 @@ final class GraphConnectionsController implements ContainerInjectionInterface {
    * @throws \Symfony\Component\HttpKernel\Exception\NotFoundHttpException
    *    When there is no such connection.
    */
-  public function counts(string $connection, #[MapQueryParameter] ?string $namespace = NULL): array {
-    $this->assertConnection($connection);
+  public function counts(?GraphConnection $connection = NULL, #[MapQueryParameter] ?string $namespace = NULL): array {
+    $connection = self::name($connection);
     $namespace = self::namespace($namespace);
     $id = GraphNamespacesForm::id($connection, $namespace);
     $counts = $this->namespaces->counts($connection, $namespace);
@@ -108,8 +109,8 @@ final class GraphConnectionsController implements ContainerInjectionInterface {
    * @throws \Symfony\Component\HttpKernel\Exception\NotFoundHttpException
    *    When there is no such connection.
    */
-  public function createNamespace(Request $request, string $connection): array {
-    $this->assertConnection($connection);
+  public function createNamespace(Request $request, ?GraphConnection $connection = NULL): array {
+    $connection = self::name($connection);
     $namespace = \trim((string) $request->request->get('new-namespace', ''));
     $accepts = $namespace === '' ? NULL : $this->namespaces->accepts($connection, $namespace);
     $error = match (TRUE) {
@@ -140,8 +141,8 @@ final class GraphConnectionsController implements ContainerInjectionInterface {
    * @throws \Symfony\Component\HttpKernel\Exception\NotFoundHttpException
    *    When there is no such connection.
    */
-  public function emptyNamespace(Request $request, string $connection): array {
-    $this->assertConnection($connection);
+  public function emptyNamespace(Request $request, ?GraphConnection $connection = NULL): array {
+    $connection = self::name($connection);
     $namespace = self::namespace($request->request->get('namespace'));
     $error = $this->attempt(fn () => $this->namespaces->adapter($connection, $namespace)->reset(), $connection);
 
@@ -160,8 +161,8 @@ final class GraphConnectionsController implements ContainerInjectionInterface {
    * @throws \Symfony\Component\HttpKernel\Exception\NotFoundHttpException
    *    When there is no such connection.
    */
-  public function deleteNamespace(Request $request, string $connection): array {
-    $this->assertConnection($connection);
+  public function deleteNamespace(Request $request, ?GraphConnection $connection = NULL): array {
+    $connection = self::name($connection);
     $namespace = self::namespace($request->request->get('namespace'));
     $error = $namespace === NULL
       ? $this->t("The default namespace cannot be deleted; empty it instead.")
@@ -182,7 +183,7 @@ final class GraphConnectionsController implements ContainerInjectionInterface {
    * @phpstan-return array<string, mixed>
    */
   private function table(string $connection, ?array $failed = NULL): array {
-    $form = $this->formBuilder->getForm(GraphNamespacesForm::class, $connection, $failed);
+    $form = $this->formBuilder->getForm(GraphNamespacesForm::class, $this->connections->get($connection), $failed);
     \assert(\is_array($form['namespaces']));
 
     return $form['namespaces'] + ['#cache' => ['max-age' => 0]];
@@ -314,13 +315,15 @@ final class GraphConnectionsController implements ContainerInjectionInterface {
   }
 
   /**
+   * Gets the name of the connection of a route.
+   *
+   * $connection is NULL when the site has no connection with the name in the path (GraphConnectionEnhancer).
+   *
    * @throws \Symfony\Component\HttpKernel\Exception\NotFoundHttpException
    *   When there is no such connection.
    */
-  private function assertConnection(string $connection): void {
-    if (!\in_array($connection, $this->connections->names(), TRUE)) {
-      throw new NotFoundHttpException();
-    }
+  private static function name(?GraphConnection $connection): string {
+    return $connection->name ?? throw new NotFoundHttpException();
   }
 
   /**

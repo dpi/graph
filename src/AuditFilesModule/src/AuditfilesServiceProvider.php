@@ -101,7 +101,8 @@ final class AuditfilesServiceProvider implements ServiceProviderInterface, Servi
   }
 
   /**
-   * Defines the exporter, the export formats, the export routes and the export controller.
+   * Defines the exporter, the export formats, the converters of the export routes, the export routes and the export
+   * controller.
    *
    * Each format is defined when the format library is installed. Without a format, nothing is defined.
    *
@@ -125,6 +126,8 @@ final class AuditfilesServiceProvider implements ServiceProviderInterface, Servi
       $container->register($format, $format)->addTag(Export\ReportExporter::FORMAT_TAG);
     }
     $container->register(Export\ReportExporter::class, Export\ReportExporter::class)->setArguments([new TaggedIteratorArgument(Export\ReportExporter::FORMAT_TAG)]);
+    $container->register(Export\FormatConverter::class, Export\FormatConverter::class)->setArguments([new Reference(Export\ReportExporter::class)])->addTag('paramconverter');
+    $container->register(Export\ReportControllerConverter::class, Export\ReportControllerConverter::class)->setArguments([new Reference('class_resolver')])->addTag('paramconverter');
     $container->register(Export\ExportRoutes::class, Export\ExportRoutes::class)->setArguments([new Reference(Export\ReportExporter::class)])->addTag('event_subscriber');
     $container->register(Export\Controller\ExportController::class, Export\Controller\ExportController::class)->setAutowired(TRUE);
   }

@@ -6,6 +6,7 @@ namespace Drupal\reachability\Export;
 
 use Drupal\Core\Routing\RouteSubscriberBase;
 use Drupal\reachability\Report\ReachabilityReport;
+use Drupal\reachability\Routing\ReportRouteEnhancer;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
 
@@ -34,14 +35,14 @@ final class ExportRoutes extends RouteSubscriberBase {
         continue;
       }
       $collection->add($report->route() . self::ROUTE_SUFFIX, new Route(
-        path: $route->getPath() . '/export/{format}',
+        path: $route->getPath() . '/export/{' . FormatConverter::PARAMETER . '}',
         defaults: [
           '_controller' => Controller\ExportController::class,
           '_title' => $route->getDefault('_title'),
-          'report' => $report->value,
+          ReportRouteEnhancer::REPORT => $report->value,
         ],
-        requirements: ['format' => $formats] + $route->getRequirements(),
-        options: $route->getOptions(),
+        requirements: [FormatConverter::PARAMETER => $formats] + $route->getRequirements(),
+        options: ['parameters' => [FormatConverter::PARAMETER => ['type' => FormatConverter::class]]] + $route->getOptions(),
       ));
     }
   }

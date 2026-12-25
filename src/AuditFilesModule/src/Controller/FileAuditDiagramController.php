@@ -11,7 +11,7 @@ use Drupal\auditfiles\ReportState;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
-use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 
 /**
  * Returns the File audit diagram data as JSON.
@@ -35,10 +35,11 @@ final class FileAuditDiagramController implements ContainerInjectionInterface {
 
   /**
    * Builds the diagram data.
+   *
+   * $asked are the parts of the data to build, separated by commas. Every part is built when $asked is empty.
    */
-  public function __invoke(Request $request): JsonResponse {
+  public function __invoke(#[MapQueryParameter(name: 'parts')] string $asked = ''): JsonResponse {
     $parts = $this->diagramRequests->parts();
-    $asked = $request->query->getString('parts');
     if ($asked !== '') {
       $parts = \array_intersect($parts, \explode(',', $asked)) |> \array_values(...);
     }

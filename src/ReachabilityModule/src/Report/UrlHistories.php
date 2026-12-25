@@ -75,6 +75,23 @@ final readonly class UrlHistories {
   }
 
   /**
+   * Gets a URL of a report by hash, with the id of the remote node of the URL.
+   *
+   * @return \Drupal\reachability\Report\ReportUrl|null
+   *   The URL, or NULL when the URL table does not have the URL, or the URL does not have the use of the report.
+   */
+  public function reportUrl(string $hash, ReachabilityReport $report): ?ReportUrl {
+    $url = $this->url($hash, $report);
+
+    return $url === NULL ? NULL : new ReportUrl(
+      report: $report,
+      hash: $hash,
+      url: $url,
+      remote: $this->graphUrls->resolve($url)[1] ?? NULL,
+    );
+  }
+
+  /**
    * Gets the origins of a URL that have the use of a report, such as the media items of the URL.
    *
    * @return list<string>

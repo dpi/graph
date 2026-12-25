@@ -15,6 +15,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Template\Attribute;
 use Drupal\Core\Url;
 use Drupal\graph\Pinto;
+use Drupal\graph\Settings\GraphConnection;
 use Drupal\graph\Settings\GraphConnections;
 use Drupal\graph\Settings\GraphNamespaces;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -70,10 +71,8 @@ final class GraphNamespacesForm extends ConfigFormBase {
    * @phpstan-param CreateFailure|null $failed
    * @phpstan-return array<string, mixed>
    */
-  public function buildForm(array $form, FormStateInterface $form_state, ?string $connection = NULL, ?array $failed = NULL): array {
-    if ($connection === NULL || !\in_array($connection, $this->connections->names(), TRUE)) {
-      throw new NotFoundHttpException();
-    }
+  public function buildForm(array $form, FormStateInterface $form_state, ?GraphConnection $connection = NULL, ?array $failed = NULL): array {
+    $connection = $connection->name ?? throw new NotFoundHttpException();
     $form['#connection'] = $connection;
     $chosen = $this->chosen($connection);
     $dsn = $this->connections->dsnNamespace($connection);

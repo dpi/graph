@@ -32,6 +32,9 @@ services:
   Drupal\graph\Permissions\GraphPermissions: ~
 
   Drupal\graph\Settings\GraphConnections: ~
+  Drupal\graph\Routing\GraphConnectionEnhancer:
+    tags:
+      - { name: route_enhancer }
   Drupal\graph\Settings\GraphNamespaces: ~
   Drupal\graph\Settings\GraphSettings: ~
   Drupal\graph\Settings\GraphRevisions: ~

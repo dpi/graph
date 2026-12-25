@@ -39,6 +39,8 @@ use function Safe\mkdir;
 #[Attributes\CoversClass(Export\Csv\CsvFormat::class)]
 #[Attributes\CoversClass(Export\Xlsx\XlsxFormat::class)]
 #[Attributes\CoversClass(Export\ExportRoutes::class)]
+#[Attributes\CoversClass(Export\FormatConverter::class)]
+#[Attributes\CoversClass(Export\ReportControllerConverter::class)]
 #[Attributes\CoversClass(Export\Controller\ExportController::class)]
 #[Attributes\CoversClass(ExportLocalActions::class)]
 #[Attributes\CoversClass(Reports\Controller\FileReportControllerBase::class)]
@@ -141,6 +143,29 @@ final class ReportExportTest extends KernelTestBase {
       self::assertSame('access file audit reports', $export->getRequirement('_permission'), $name);
       self::assertSame(\basename($page->getPath()), $export->getDefault('filename'), $name);
     }
+
+    // The router gives the export controller the export format and the controller of the report page, as objects.
+    $match = $this->container->get('router.no_access_checks')->match('/admin/reports/file-audit/orphaned-files/export/xlsx');
+    self::assertInstanceOf(Export\Xlsx\XlsxFormat::class, $match['format']);
+    self::assertInstanceOf(Reports\OrphanedFiles\Controller\OrphanedFilesController::class, $match['report']);
+    self::assertSame('orphaned-files', $match['filename']);
+
+    $export = $routes->getRouteByName('auditfiles.orphaned_files' . Export\ExportRoutes::ROUTE_SUFFIX);
+    $formats = $this->container->get(Export\FormatConverter::class);
+    self::assertInstanceOf(Export\FormatConverter::class, $formats);
+    self::assertTrue($formats->applies(['type' => Export\FormatConverter::class], 'format', $export));
+    self::assertFalse($formats->applies(['type' => Export\ReportControllerConverter::class], 'format', $export));
+    self::assertInstanceOf(Export\Csv\CsvFormat::class, $formats->convert('csv', [], 'format', []));
+    self::assertNull($formats->convert('pdf', [], 'format', []));
+
+    // A class that is not the controller of a report page is not converted.
+    $controllers = $this->container->get(Export\ReportControllerConverter::class);
+    self::assertInstanceOf(Export\ReportControllerConverter::class, $controllers);
+    self::assertTrue($controllers->applies(['type' => Export\ReportControllerConverter::class], 'report', $export));
+    self::assertFalse($controllers->applies(['type' => Export\FormatConverter::class], 'report', $export));
+    self::assertInstanceOf(Reports\DiskFiles\Controller\DiskFilesController::class, $controllers->convert(Reports\DiskFiles\Controller\DiskFilesController::class, [], 'report', []));
+    self::assertNull($controllers->convert(Export\Controller\ExportController::class, [], 'report', []));
+    self::assertNull($controllers->convert(NULL, [], 'report', []));
 
     $actions = $this->container->get('plugin.manager.menu.local_action');
     $appearsOn = [];

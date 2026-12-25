@@ -10,14 +10,19 @@ use Dpi\Graph\Id;
 use Dpi\Graph\Props;
 use Drupal\graph\Controller\GraphConnectionsController;
 use Drupal\graph\Form\GraphNamespacesForm;
+use Drupal\graph\Routing\GraphConnectionEnhancer;
+use Drupal\graph\Settings\GraphConnection;
+use Drupal\graph\Settings\GraphConnections;
 use Drupal\graph\Settings\GraphNamespaces;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\graph\Traits\Neo4jAdapterTrait;
+use Drupal\Tests\user\Traits\UserCreationTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\HttpKernel\HttpKernelInterface;
 
 /**
  * Tests the namespaces table on the Namespaces page of a connection.
@@ -27,12 +32,15 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 #[CoversClass(GraphConnectionsController::class)]
 #[CoversClass(GraphNamespacesForm::class)]
+#[CoversClass(GraphConnectionEnhancer::class)]
+#[CoversClass(GraphConnections::class)]
 #[CoversClass(GraphNamespaces::class)]
 #[Group('graph')]
 #[RunTestsInSeparateProcesses]
 final class GraphNamespacesTableTest extends KernelTestBase {
 
   use Neo4jAdapterTrait;
+  use UserCreationTrait;
 
   private const CONNECTIONS = [
     'neo4j' => 'bolt://neo4j:secret@nowhere.invalid:7687',
@@ -70,7 +78,7 @@ final class GraphNamespacesTableTest extends KernelTestBase {
     $this->config('graph.settings')->set('namespaces', [['connection' => 'drupal', 'namespace' => 'defined_only']])->save();
     $this->graph(self::TEST_NAMESPACE)->ensureSchema();
 
-    $form = $this->container->get('form_builder')->getForm(GraphNamespacesForm::class, 'drupal');
+    $form = $this->container->get('form_builder')->getForm(GraphNamespacesForm::class, $this->connection('drupal'));
     // Tests on MySQL and PostgreSQL share one database, so the table can contain namespaces of other tests. The row
     // count comes from the namespaces of the form.
     $namespaces = $form['#namespaces'];
@@ -115,15 +123,15 @@ final class GraphNamespacesTableTest extends KernelTestBase {
     $graph->upsertNode(Id\NodeId::of('b'), Props\NodeProps::of());
     $graph->connect(Id\NodeId::of('a'), Id\NodeId::of('b'), Props\EdgeProps::of());
 
-    $build = $this->controller()->counts('drupal', self::TEST_NAMESPACE);
+    $build = $this->controller()->counts($this->connection('drupal'), self::TEST_NAMESPACE);
     $html = $this->render($build);
     self::assertMatchesRegularExpression('~-nodes">2</span>.*-edges">1</span>~s', (string) $html);
 
-    $build = $this->controller()->counts('drupal');
+    $build = $this->controller()->counts($this->connection('drupal'));
     $html = $this->render($build);
     self::assertMatchesRegularExpression('~-nodes">0</span>.*-edges">0</span>~s', (string) $html);
 
-    $build = $this->controller()->counts('neo4j');
+    $build = $this->controller()->counts($this->connection('neo4j'));
     $html = $this->render($build);
     self::assertStringContainsString('Unknown', (string) $html);
   }
@@ -170,11 +178,89 @@ final class GraphNamespacesTableTest extends KernelTestBase {
   }
 
   /**
+   * Tests that a route of a connection gives the controller the connection, not the name.
+   *
+   * A route without the default of the enhancer is not changed. The name of a connection that does not exist is
+   * removed, so the controller gets no connection.
+   */
+  public function testConnectionEnhancer(): void {
+    $enhancer = $this->container->get(GraphConnectionEnhancer::class);
+    self::assertInstanceOf(GraphConnectionEnhancer::class, $enhancer);
+    $request = Request::create('/');
+
+    $defaults = $enhancer->enhance([GraphConnectionEnhancer::PARAMETER => 'connection', 'connection' => 'drupal'], $request);
+    self::assertInstanceOf(GraphConnection::class, $defaults['connection']);
+    self::assertSame('drupal', $defaults['connection']->name);
+    self::assertSame($this->container->get(GraphConnections::class)->scheme('drupal'), $defaults['connection']->scheme);
+
+    self::assertArrayNotHasKey('connection', $enhancer->enhance([GraphConnectionEnhancer::PARAMETER => 'connection', 'connection' => 'nowhere'], $request));
+    self::assertSame(['connection' => 'drupal'], $enhancer->enhance(['connection' => 'drupal'], $request));
+
+    // Each route of a connection has the default, and the router gives the request the connection.
+    $router = $this->container->get('router.no_access_checks');
+    foreach (['namespaces', 'counts'] as $page) {
+      $match = $router->match('/admin/config/graph/connections/drupal/' . $page);
+      self::assertInstanceOf(GraphConnection::class, $match['connection'], $page);
+      self::assertSame('drupal', $match['connection']->name, $page);
+      self::assertArrayNotHasKey('connection', $router->match('/admin/config/graph/connections/nowhere/' . $page), $page);
+    }
+    $routes = $this->container->get('router.route_provider');
+    foreach (['namespaces', 'namespace_counts', 'namespace_create', 'namespace_empty', 'namespace_delete'] as $name) {
+      self::assertSame('connection', $routes->getRouteByName('graph.connections.' . $name)->getDefault(GraphConnectionEnhancer::PARAMETER), $name);
+    }
+
+    // The Namespaces page of a connection that does not exist is not found, also for the title of the page.
+    $this->expectException(NotFoundHttpException::class);
+    $this->container->get('form_builder')->getForm(GraphNamespacesForm::class, $this->connection('nowhere'));
+  }
+
+  /**
    * A connection that does not exist is not found.
    */
   public function testUnknownConnection(): void {
-    $this->expectException(NotFoundHttpException::class);
-    $this->controller()->counts('nowhere');
+    self::assertNull($this->connection('nowhere'));
+    $controller = $this->controller();
+    $calls = [
+      'counts' => static fn(): array => $controller->counts(NULL),
+      'createNamespace' => static fn(): array => $controller->createNamespace(Request::create('/', 'POST', ['new-namespace' => self::TEST_NAMESPACE]), NULL),
+      'emptyNamespace' => static fn(): array => $controller->emptyNamespace(Request::create('/', 'POST'), NULL),
+      'deleteNamespace' => static fn(): array => $controller->deleteNamespace(Request::create('/', 'POST', ['namespace' => self::TEST_NAMESPACE]), NULL),
+    ];
+    foreach ($calls as $operation => $call) {
+      try {
+        $call();
+        self::fail($operation . ' answers for a connection that does not exist.');
+      }
+      catch (NotFoundHttpException) {
+      }
+    }
+    // Nothing was created.
+    self::assertNotContains(self::TEST_NAMESPACE, $this->graph(NULL)->namespaces());
+  }
+
+  /**
+   * Tests the responses of the routes of a connection that does not exist.
+   *
+   * A user with the permission gets a 404. A user without the permission gets a 403 for every connection name, so the
+   * response does not say which connections the site has.
+   */
+  public function testUnknownConnectionResponses(): void {
+    $this->installEntitySchema('user');
+    $kernel = $this->container->get('http_kernel');
+    self::assertInstanceOf(HttpKernelInterface::class, $kernel);
+    $status = static fn(string $path): int => $kernel->handle(Request::create('/admin/config/graph/connections/' . $path))->getStatusCode();
+
+    $this->setUpCurrentUser([], ['administer graph']);
+    foreach (['namespaces', 'counts'] as $page) {
+      self::assertSame(200, $status('drupal/' . $page), $page);
+      self::assertSame(404, $status('nowhere/' . $page), $page);
+    }
+
+    $this->setUpCurrentUser([], []);
+    foreach (['namespaces', 'counts'] as $page) {
+      self::assertSame(403, $status('drupal/' . $page), $page);
+      self::assertSame(403, $status('nowhere/' . $page), $page);
+    }
   }
 
   /**
@@ -192,6 +278,13 @@ final class GraphNamespacesTableTest extends KernelTestBase {
     self::assertSame('\\' . GraphNamespacesForm::class, $routes->getRouteByName('graph.connections.namespaces')->getDefault('_form'));
   }
 
+  /**
+   * Gets a connection by name, as a route of the connection gives the connection to the controller.
+   */
+  private function connection(string $name): ?GraphConnection {
+    return $this->container->get(GraphConnections::class)->get($name);
+  }
+
   private function controller(): GraphConnectionsController {
     return GraphConnectionsController::create(\Drupal::getContainer());
   }
@@ -200,7 +293,7 @@ final class GraphNamespacesTableTest extends KernelTestBase {
    * Renders the Namespaces page of a connection.
    */
   private function table(string $connection): string {
-    $form = $this->container->get('form_builder')->getForm(GraphNamespacesForm::class, $connection);
+    $form = $this->container->get('form_builder')->getForm(GraphNamespacesForm::class, $this->connection($connection));
     return (string) $this->render($form);
   }
 
@@ -208,7 +301,7 @@ final class GraphNamespacesTableTest extends KernelTestBase {
    * Posts a namespace to an operation on the drupal connection, and renders the table in the response.
    */
   private function post(string $operation, string $namespace): string {
-    $build = $this->controller()->{$operation}(Request::create('/', 'POST', [$operation === 'createNamespace' ? 'new-namespace' : 'namespace' => $namespace]), 'drupal');
+    $build = $this->controller()->{$operation}(Request::create('/', 'POST', [$operation === 'createNamespace' ? 'new-namespace' : 'namespace' => $namespace]), $this->connection('drupal'));
     return (string) $this->render($build);
   }
 

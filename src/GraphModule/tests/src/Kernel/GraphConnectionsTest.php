@@ -277,7 +277,7 @@ final class GraphConnectionsTest extends KernelTestBase {
     $graph = $this->adapters()->get('drupal')->withNamespace('connections_test');
     try {
       $graph->ensureSchema();
-      $drupal = $this->container->get('form_builder')->getForm(GraphNamespacesForm::class, 'drupal');
+      $drupal = $this->container->get('form_builder')->getForm(GraphNamespacesForm::class, $this->container->get(GraphConnections::class)->get('drupal'));
     }
     finally {
       $graph->drop();
@@ -288,7 +288,7 @@ final class GraphConnectionsTest extends KernelTestBase {
     self::assertSame('Default', (string) $drupal['namespaces']['chosen'][GraphNamespacesForm::id('drupal', NULL)]['name']['label']['#plain_text']);
     self::assertFalse($drupal['namespaces']['unreachable']['#access']);
 
-    $neo4j = $this->container->get('form_builder')->getForm(GraphNamespacesForm::class, 'neo4j');
+    $neo4j = $this->container->get('form_builder')->getForm(GraphNamespacesForm::class, $this->container->get(GraphConnections::class)->get('neo4j'));
     self::assertSame([NULL, 'staging'], \array_values($neo4j['#namespaces']));
     self::assertSame(GraphNamespacesForm::id('neo4j', 'staging'), $neo4j['namespaces']['chosen']['#default_value']);
     self::assertTrue($neo4j['namespaces']['unreachable']['#access']);
@@ -313,7 +313,7 @@ final class GraphConnectionsTest extends KernelTestBase {
     self::assertSame('staging', $this->container->get(GraphConnections::class)->dsnNamespace('sqlite'));
     self::assertNull($this->container->get(GraphConnections::class)->dsnNamespace('drupal'));
     self::assertMatchesRegularExpression('#<td>sqlite</td>\s*<td>[^<]*</td>\s*<td>Default \(staging, from the DSN\)</td>#', $this->connectionsHtml());
-    $sqlite = $this->container->get('form_builder')->getForm(GraphNamespacesForm::class, 'sqlite');
+    $sqlite = $this->container->get('form_builder')->getForm(GraphNamespacesForm::class, $this->container->get(GraphConnections::class)->get('sqlite'));
     self::assertSame('Default (staging, from the DSN)', (string) $sqlite['namespaces']['chosen'][GraphNamespacesForm::id('sqlite', NULL)]['name']['label']['#plain_text']);
   }
 
@@ -419,7 +419,7 @@ final class GraphConnectionsTest extends KernelTestBase {
    */
   private function submitNamespace(string $connection, ?string $namespace, bool $valid = TRUE): array {
     $form_state = (new FormState())->setValues(['chosen' => GraphNamespacesForm::id($connection, $namespace)]);
-    $form_state->addBuildInfo('args', [$connection]);
+    $form_state->addBuildInfo('args', [$this->container->get(GraphConnections::class)->get($connection)]);
     $this->container->get('form_builder')->submitForm(GraphNamespacesForm::class, $form_state);
     if ($valid) {
       self::assertSame([], $form_state->getErrors());
