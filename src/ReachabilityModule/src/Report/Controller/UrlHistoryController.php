@@ -36,13 +36,12 @@ final readonly class UrlHistoryController implements ContainerInjectionInterface
    * @phpstan-return array<string, mixed>
    *
    * @throws \Symfony\Component\HttpKernel\Exception\NotFoundHttpException
-   *   When the URL is not a URL of the report.
+   *   When the URL has no history in the report.
    *
    * @see \Drupal\reachability\Routing\ReportRouteEnhancer
+   * @see \Drupal\reachability\Routing\ReportUrlValueResolver
    */
-  public function __invoke(Reports\ReachabilityReport $report, ?Reports\ReportUrl $url = NULL): array {
-    $url ??= throw new NotFoundHttpException();
-
+  public function __invoke(Reports\ReachabilityReport $report, Reports\ReportUrl $url): array {
     return $this->view->build($report, $url->hash, Url::fromRoute(HistoryRoutes::route($report), ['hash' => $url->hash])) ?? throw new NotFoundHttpException();
   }
 

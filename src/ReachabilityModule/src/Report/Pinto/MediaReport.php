@@ -61,8 +61,8 @@ final class MediaReport implements Reports\ReportPageInterface, RefinableCacheab
    *   Whether a filter selects the URLs, for the text of an empty table.
    * @param bool $revisions
    *   Whether the table has the Revisions column (UrlReportTable::showsRevisions()).
-   * @param \Closure(\Drupal\reachability\Report\UrlEntry): (int|null)|null $uses
-   *   Counts what uses the media items of a URL, or NULL to count the media items.
+   * @param \Closure(\Drupal\reachability\Report\UrlEntry): (\Drupal\reachability\Report\UsedByCount|null)|null $uses
+   *   Counts what uses a URL as media, or NULL to count the origins of the URL.
    * @param array<string, mixed> $templates
    *   The templates of the panels that load (UrlReportTable::panelTemplates()).
    */
@@ -81,13 +81,13 @@ final class MediaReport implements Reports\ReportPageInterface, RefinableCacheab
       $rows[] = [
         Reports\UrlReportTable::lastStatus($entry),
         Reports\UrlReportTable::url($entry, graph: FALSE),
-        Reports\UrlReportTable::origins($entry->origins),
+        Reports\UrlReportTable::mediaItems($entry),
         Reports\UrlReportTable::text($entry->provider),
         ...($revisions ? [Reports\UrlReportTable::revisions($entry->revisions)] : []),
         Reports\UrlReportTable::lastFetched($entry, $dateFormatter, $now),
-        Reports\UrlReportTable::count(Reports\ReachabilityReport::Media, $entry, $count),
+        Reports\UrlReportTable::count(Reports\ReachabilityReport::Media, $entry, $count?->uses),
       ];
-      $rows[] = Reports\UrlReportTable::panels(Reports\ReachabilityReport::Media, $entry, $revisions, $count);
+      $rows[] = Reports\UrlReportTable::panels(Reports\ReachabilityReport::Media, $entry, $revisions, $count?->rows);
     }
     $this->table = [
       '#type' => 'table',

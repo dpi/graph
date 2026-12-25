@@ -100,9 +100,15 @@ final readonly class ExportTable {
    * A single origin links to the origin page, or else to the graph page of the origin, as on the report page. Several
    * origins are the labels, one per line, without links.
    *
+   * $more is a last line after the labels, such as the number of uses without a media item. A value with the line has
+   * no link.
+   *
    * @phpstan-param list<\Drupal\reachability\Report\Origin> $origins
    */
-  public static function origins(array $origins): ExportLink|string {
+  public static function origins(array $origins, ?string $more = NULL): ExportLink|string {
+    if ($more !== NULL) {
+      return self::lines([...\array_map(static fn(Reports\Origin $origin): string => $origin->label, $origins), $more]);
+    }
     $url = \count($origins) === 1 ? $origins[0]->url ?? $origins[0]->graph : NULL;
     if ($url !== NULL) {
       return new ExportLink(

@@ -18,8 +18,8 @@ use Symfony\Component\HttpFoundation\Request;
  * parameter, such as the History route. The controller gets the URL as `$url` (ReportUrl).
  *
  * `url` is set only when the URL table has the hash with the use of the report. A route enhancer runs before the
- * access check of the route. So the controller, which runs after the access check, answers that an unknown hash is not
- * found. A user without the permission of the report gets the same answer for every hash.
+ * access check of the route. So the 404 of an unknown hash comes from ReportUrlValueResolver, which runs after the
+ * access check. A user without the permission of the report gets the same answer for every hash.
  *
  * @internal
  */

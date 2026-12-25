@@ -232,7 +232,7 @@ final readonly class GraphUrls {
   /**
    * Checks whether a node is the node of a media item.
    */
-  private static function isMediaItem(Id\NodeId $id): bool {
+  public static function isMediaItem(Id\NodeId $id): bool {
     try {
       return Bridge\Node\DrupalEntityNode::parse($id)->entityTypeId === 'media';
     }

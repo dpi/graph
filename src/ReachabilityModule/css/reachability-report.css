@@ -230,10 +230,19 @@
    The first column is what uses the URL, then the type, and the last column is the operations. The path, and the
    timing when there is one, share the width left over. A narrow screen scrolls the table sideways. */
 .reachability-used-by table { width: 100%; min-width: 44rem; table-layout: fixed; }
-.reachability-used-by th:first-child { width: 30%; }
-.reachability-used-by th:nth-child(2) { width: 22%; }
-.reachability-used-by th:last-child { width: 11rem; }
+.reachability-used-by thead th:first-child { width: 30%; }
+.reachability-used-by thead th:nth-child(2) { width: 22%; }
+.reachability-used-by thead th:last-child { width: 11rem; }
 .reachability-used-by td { overflow-wrap: anywhere; }
+/* In the Media report, the row of a media item is bold, and the rows of what uses the media item are indented under
+   the row. The uses without a media item follow a heading, which is as wide as the table. */
+.reachability-used-by__media-item > td:first-child { font-weight: 600; }
+.reachability-used-by__media-item > td:nth-child(3) { color: var(--admin-color-text-light, light-dark(#55565b, #b0b2b8)); font-style: italic; }
+.reachability-used-by__nested > td:first-child { padding-inline-start: 2.5rem; }
+.reachability-used-by__note > td { color: var(--admin-color-text-light, light-dark(#55565b, #b0b2b8)); }
+.reachability-used-by__heading > th { text-align: start; }
+/* In the Media item column, the number of uses without a media item is not a media item, so the text is lighter. */
+.reachability-without-media-item { color: var(--admin-color-text-light, light-dark(#55565b, #b0b2b8)); font-style: italic; }
 
 /**
  * A panel shows a skeleton while the panel loads: the layout of the panel, with a grey bar in place of each value.

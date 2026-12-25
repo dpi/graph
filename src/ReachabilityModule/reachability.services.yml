@@ -59,6 +59,7 @@ services:
   Drupal\reachability\Routing\ReportRoutes: ~
   Drupal\reachability\Routing\HistoryRoutes: ~
   Drupal\reachability\Routing\UrlFilterValueResolver: ~
+  Drupal\reachability\Routing\ReportUrlValueResolver: ~
   Drupal\reachability\Routing\ReportRouteEnhancer:
     tags:
       - { name: route_enhancer }

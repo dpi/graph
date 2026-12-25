@@ -106,19 +106,6 @@ final class GraphTabBuilder {
   }
 
   /**
-   * Builds the Used by section of a node without the rest of the tab.
-   *
-   * The search follows the edges in the revision state $revision, or every edge when $revision is NULL.
-   */
-  public function usedBy(Node\NodeInterface $subject, Preset $preset, ?Bridge\Revision\RevisionState $revision = NULL): UiPinto\GraphTabSection {
-    $perspective = $revision === NULL ? NULL : Bridge\Revision\Perspective::of($revision);
-    $usedBy = $this->searchUsedBy($subject, $preset, $perspective);
-    $this->entities->preload(...$usedBy);
-
-    return $this->table->usedBy($usedBy, $this->counter->usedBy($subject, $preset, $perspective), $subject);
-  }
-
-  /**
    * Searches for the nodes that use the subject, with the anchors, carriers and reach of the preset.
    */
   private function searchUsedBy(Node\NodeInterface $subject, Preset $preset, ?Bridge\Revision\Perspective $perspective): Bridge\Usage\UsageResult {

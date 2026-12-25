@@ -43,6 +43,9 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
  */
 #[Attributes\CoversClass(GraphUrls::class)]
 #[Attributes\CoversClass(Reports\EntityUrls::class)]
+#[Attributes\CoversClass(Reports\UrlUses::class)]
+#[Attributes\CoversClass(Reports\UsedByCount::class)]
+#[Attributes\CoversClass(Reports\UsedByTable::class)]
 #[Attributes\Group('reachability')]
 #[Attributes\RunTestsInSeparateProcesses]
 final class VideoEmbedFieldTest extends KernelTestBase {
@@ -162,6 +165,88 @@ final class VideoEmbedFieldTest extends KernelTestBase {
     self::assertStringContainsString('href="' . self::VIMEO . '"', $content);
     self::assertStringContainsString('reachability-status--warning', $content);
     self::assertStringContainsString('/admin/reports/reachability/media/history/' . $hash, $content);
+  }
+
+  /**
+   * Tests that the Media report shows a video of a field as a use without a media item.
+   *
+   * A page has the video in a field, and another page references that page. The Media item column has no media item,
+   * so the column has only the number of uses without a media item, without a link. The count is 1, for the page with
+   * the video. The Used by page lists that page under the heading of the uses without a media item, and does not list
+   * the page that references the page.
+   */
+  public function testMediaReport(): void {
+    $page = Node::create(['type' => 'page', 'title' => 'Talks', 'field_video' => self::VIDEO]);
+    $page->save();
+    Node::create(['type' => 'page', 'title' => 'Schedule', 'field_related' => $page])->save();
+    $this->sync();
+    $hash = TrackedUrl::hash(self::VIDEO);
+
+    $this->setUpCurrentUser([], ['access content', 'view media', 'access reachability media report']);
+    $report = (string) $this->request('/admin/reports/reachability/media')->getContent();
+    self::assertMatchesRegularExpression('#<span class="reachability-value reachability-without-media-item" title="[^"]+">1 use without a media item</span>#', $report);
+    self::assertStringNotContainsString('>Talks</a>', $report);
+    self::assertStringContainsString('aria-label="Used by: 1"', $report);
+    // The skeleton of the Used by panel has the row of the heading and the row of the page.
+    self::assertStringContainsString('data-reachability-panel-template="reachability-panel-template-used-by" data-reachability-panel-rows="2"', $report);
+
+    $content = (string) $this->request('/admin/reports/reachability/media/used-by/' . $hash)->getContent();
+    self::assertMatchesRegularExpression('#<tr class="reachability-used-by__heading">\s*<th colspan="4" scope="colgroup">Without a media item</th>#', $content);
+    self::assertStringContainsString('>Talks</a>', $content);
+    self::assertStringNotContainsString('Schedule', $content);
+    self::assertStringNotContainsString('reachability-used-by__media-item', $content);
+    // The path is the field of the video.
+    self::assertStringContainsString('graph-path', $content);
+
+    // The export has the same value as the column.
+    $entries = $this->container->get(Reports\UrlReport::class)->entries(Reports\ReachabilityReport::Media, new Reports\UrlFilter());
+    self::assertSame([], $entries->entries[0]->mediaItems());
+    self::assertSame('1 use without a media item', (string) $entries->entries[0]->withoutMediaItemLabel());
+  }
+
+  /**
+   * Tests that the Used by page keeps the uses of a media item apart from the uses without a media item.
+   *
+   * A page has the video in a field. A media item is of the same video, and another page uses the media item. The
+   * Media item column lists the media item, then the number of uses without a media item. The Used by page is one
+   * table. The row of the media item is marked as a media item, and the page that uses the media item is under that
+   * row. The page with the video in a field is after the heading of the uses without a media item.
+   */
+  public function testUsedByWithMediaItem(): void {
+    FieldStorageConfig::create(['field_name' => 'field_media', 'entity_type' => 'node', 'type' => 'entity_reference', 'settings' => ['target_type' => 'media']])->save();
+    FieldConfig::create(['field_name' => 'field_media', 'entity_type' => 'node', 'bundle' => 'page', 'label' => 'Media'])->save();
+    Node::create(['type' => 'page', 'title' => 'Talks', 'field_video' => self::VIDEO])->save();
+    $type = $this->createMediaType('oembed:video', ['id' => 'remote_video', 'queue_thumbnail_downloads' => TRUE]);
+    $video = Media::create(['bundle' => 'remote_video', 'name' => 'Keynote', (string) $type->getSource()->getSourceFieldDefinition($type)?->getName() => self::VIDEO]);
+    $video->save();
+    Node::create(['type' => 'page', 'title' => 'Embeds', 'field_media' => $video])->save();
+    $unused = Media::create(['bundle' => 'remote_video', 'name' => 'Spare', (string) $type->getSource()->getSourceFieldDefinition($type)?->getName() => self::VIDEO]);
+    $unused->save();
+    $this->sync();
+    $hash = TrackedUrl::hash(self::VIDEO);
+
+    $this->setUpCurrentUser([], ['access content', 'view media', 'access reachability media report']);
+    $report = (string) $this->request('/admin/reports/reachability/media')->getContent();
+    self::assertMatchesRegularExpression('#>Keynote</a>.*>Spare</a>.*>1 use without a media item</span>#s', $report);
+    // The count is the page that uses the media item, and the page with the video in a field.
+    self::assertStringContainsString('aria-label="Used by: 2"', $report);
+    // The skeleton of the Used by panel has the six rows of the Used by table.
+    self::assertStringContainsString('data-reachability-panel-template="reachability-panel-template-used-by" data-reachability-panel-rows="6"', $report);
+
+    $content = (string) $this->request('/admin/reports/reachability/media/used-by/' . $hash)->getContent();
+    self::assertSame(1, \substr_count($content, '<table'));
+    self::assertMatchesRegularExpression(
+      '#<tr class="reachability-used-by__media-item">(?:(?!</tr>).)*>Keynote</a>(?:(?!</tr>).)*Media item(?:(?!</tr>).)*</tr>\s*'
+      . '<tr class="reachability-used-by__nested">(?:(?!</tr>).)*>Embeds</a>(?:(?!</tr>).)*</tr>\s*'
+      . '<tr class="reachability-used-by__media-item">(?:(?!</tr>).)*>Spare</a>(?:(?!</tr>).)*</tr>\s*'
+      . '<tr class="reachability-used-by__nested reachability-used-by__note">\s*<td colspan="4">Nothing uses the media item.</td>\s*</tr>\s*'
+      . '<tr class="reachability-used-by__heading">(?:(?!</tr>).)*Without a media item(?:(?!</tr>).)*</tr>\s*'
+      . '<tr>(?:(?!</tr>).)*>Talks</a>#s',
+      $content,
+    );
+    self::assertSame(1, \substr_count($content, '>Talks</a>'));
+    self::assertSame(1, \substr_count($content, '>Embeds</a>'));
+    self::assertSame(6, \substr_count($content, '<tr') - 1);
   }
 
   /**

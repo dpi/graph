@@ -44,34 +44,37 @@ final class MediaController extends ReportControllerBase {
       now: \DateTimeImmutable::createFromTimestamp($this->time->getCurrentTime()),
       filtered: !$filter->isEmpty(),
       revisions: $this->table->showsRevisions(self::REPORT, $filter),
-      uses: $uses === NULL ? NULL : static fn(Reports\UrlEntry $entry): ?int => $uses[$entry] ?? NULL,
+      uses: $uses === NULL ? NULL : static fn(Reports\UrlEntry $entry): ?Reports\UsedByCount => $uses[$entry] ?? NULL,
       templates: $this->table->panelTemplates(),
     );
   }
 
   /**
-   * Counts what uses the media items of each URL of the page, each with the preset of the media item.
+   * Counts what uses each URL of the page as media.
+   *
+   * The uses of each media item are counted, with the preset of the media item. Any other origin uses the URL
+   * without a media item, such as a page with the video in a video embed field, and counts as 1.
    *
    * The counts are read before the table is built, so every row of the page has the same kind of count.
    *
    * @phpstan-param iterable<\Drupal\reachability\Report\UrlEntry> $entries
    *
-   * @return \WeakMap<\Drupal\reachability\Report\UrlEntry, int>|null
+   * @return \WeakMap<\Drupal\reachability\Report\UrlEntry, \Drupal\reachability\Report\UsedByCount>|null
    *   The counts, keyed by URL. NULL when the graph cannot be read, such as a graph never built, which has no schema.
-   *   The report then counts the media items of each URL, and the error is logged.
+   *   The report then counts the origins of each URL, and the error is logged.
    */
   private function uses(iterable $entries): ?\WeakMap {
-    /** @var \WeakMap<\Drupal\reachability\Report\UrlEntry, int> $uses */
+    /** @var \WeakMap<\Drupal\reachability\Report\UrlEntry, \Drupal\reachability\Report\UsedByCount> $uses */
     $uses = new \WeakMap();
     try {
       foreach ($entries as $entry) {
-        $count = 0;
-        foreach ($entry->origins as $origin) {
-          if ($origin->node !== NULL) {
-            $count += $this->counter->usedBy($origin->node, $this->presets->for($origin->node));
+        $mediaItems = [];
+        foreach ($entry->mediaItems() as $mediaItem) {
+          if ($mediaItem->node !== NULL) {
+            $mediaItems[] = $this->counter->usedBy($mediaItem->node, $this->presets->for($mediaItem->node));
           }
         }
-        $uses[$entry] = $count;
+        $uses[$entry] = Reports\UsedByCount::ofMedia($mediaItems, \count($entry->withoutMediaItem()));
       }
     }
     catch (\Exception $e) {

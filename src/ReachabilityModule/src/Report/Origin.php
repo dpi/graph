@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\reachability\Report;
 
+use Dpi\Graph\Id\NodeId;
 use Dpi\Graph\Node\NodeInterface;
 use Drupal\Core\Url;
+use Drupal\reachability\Url\GraphUrls;
 
 /**
  * An origin of a URL in a report: where the site uses the URL, such as the page that links to the URL.
@@ -33,6 +35,16 @@ final readonly class Origin {
     public ?Url $graph,
     public ?NodeInterface $node = NULL,
   ) {
+  }
+
+  /**
+   * Checks whether the origin is a media item.
+   *
+   * An origin of the Media report that is not a media item uses the URL as media without a media item. An example is
+   * a page with the video in a video embed field.
+   */
+  public function isMediaItem(): bool {
+    return NodeId::of($this->id) |> GraphUrls::isMediaItem(...);
   }
 
 }

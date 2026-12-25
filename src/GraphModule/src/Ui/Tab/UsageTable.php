@@ -6,12 +6,12 @@ namespace Drupal\graph\Ui\Tab;
 
 use Dpi\Graph\Bridge\Drupal as Bridge;
 use Dpi\Graph\Node;
+use Dpi\Graph\Props;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
 use Drupal\graph\Display\GraphEntities;
 use Drupal\graph\Settings\GraphFacets;
-use Drupal\graph\Settings\GraphProfiling;
 use Drupal\graph\Settings\GraphSettings;
 use Drupal\graph\Ui\Pinto as UiPinto;
 
@@ -94,9 +94,11 @@ final class UsageTable {
   /**
    * Gets the column headers. The Timing column is there with per row timings.
    *
-   * @phpstan-return list<\Drupal\Core\StringTranslation\TranslatableMarkup>
+   * $title is the header of the first column.
+   *
+   * @phpstan-return non-empty-list<\Drupal\Core\StringTranslation\TranslatableMarkup>
    */
-  private static function header(TranslatableMarkup $title, bool $perRow): array {
+  public static function header(TranslatableMarkup $title, bool $perRow): array {
     return [
       $title,
       new TranslatableMarkup('Type'),
@@ -107,15 +109,6 @@ final class UsageTable {
   }
 
   /**
-   * Gets the column headers of the Used by table for a profiling setting.
-   *
-   * @phpstan-return list<\Drupal\Core\StringTranslation\TranslatableMarkup>
-   */
-  public static function usedByHeader(GraphProfiling $profiling): array {
-    return self::header(new TranslatableMarkup('Used by'), $profiling->perRow());
-  }
-
-  /**
    * Builds the row of a usage, with the same columns as header().
    *
    * The row shows the node at the end of the usage, the type of that node, the path from the subject, and the
@@ -123,30 +116,45 @@ final class UsageTable {
    *
    * @phpstan-return list<array{data: mixed}>
    */
-  private function row(Bridge\Usage\Usage $usage, Node\NodeInterface $subject, bool $perRow): array {
-    $node = $usage->end->node;
-    $props = $usage->end->props;
+  public function row(Bridge\Usage\Usage $usage, Node\NodeInterface $subject, bool $perRow): array {
+    return $this->cells(
+      $usage->end,
+      $this->entities->path($usage, $subject),
+      $perRow ? \array_map($this->timings->line(...), $usage->timings) : NULL,
+    );
+  }
 
+  /**
+   * Builds the cells of the row of a node, with the same columns as header().
+   *
+   * The cells are the graph link and the label of the node, the type of the node, $path, $timing, and the operations
+   * of the node. The row has no Timing cell when $timing is NULL.
+   *
+   * @phpstan-param array<mixed> $path
+   * @phpstan-param array<mixed>|null $timing
+   * @phpstan-return list<array{data: mixed}>
+   */
+  public function cells(Node\NodeWithProps $node, array $path, ?array $timing): array {
     return [
-      ['data' => [$this->graphLink($node), $this->entities->link($node, $props)]],
-      ['data' => $this->entities->badge(['#markup' => $this->typeLabel($usage)], $this->entities->kind($node, $props))],
-      ['data' => $this->entities->path($usage, $subject)],
-      ...($perRow ? [['data' => \array_map($this->timings->line(...), $usage->timings)]] : []),
-      ['data' => ['#type' => 'operations', '#links' => $this->entities->operations($node)]],
+      ['data' => [$this->graphLink($node->node), $this->entities->link($node->node, $node->props)]],
+      ['data' => $this->entities->badge(['#markup' => $this->typeLabel($node->props)], $this->entities->kind($node->node, $node->props))],
+      ['data' => $path],
+      ...($timing === NULL ? [] : [['data' => $timing]]),
+      ['data' => ['#type' => 'operations', '#links' => $this->entities->operations($node->node)]],
     ];
   }
 
   /**
-   * Gets the label of the type of the node at the end of a usage.
+   * Gets the label of the type of a node.
    *
    * The label is the bundle and type, or the type only. A node without a `type`, such as a file on disk or a remote
    * resource, is labelled by the facets the node matches (GraphFacets::nodeLabel()).
    */
-  private function typeLabel(Bridge\Usage\Usage $usage): \Stringable|string {
-    $props = Bridge\Props\DrupalNodeProps::of($usage->end->props);
+  private function typeLabel(Props\NodePropsInterface $nodeProps): \Stringable|string {
+    $props = Bridge\Props\DrupalNodeProps::of($nodeProps);
     $type = $props->type ?? '';
     if ($type === '') {
-      return $this->facets->nodeLabel($usage->end->props);
+      return $this->facets->nodeLabel($nodeProps);
     }
 
     $bundle = $props->bundle ?? '';
