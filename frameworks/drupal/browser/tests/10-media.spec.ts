@@ -53,3 +53,9 @@ for (const url of videos) {
     await new Editor(page).addRemoteVideo(url);
   });
 }
+
+// An inline frame (Media Inline Frame module): a page of another site, shown in a frame. A venue shows the seating plan
+// (11-venues). The graph has the page as a link of the media item.
+test('Add the inline frame Babbage Hall seating plan', async ({ page }) => {
+  await new Editor(page).addInlineFrame('Babbage Hall seating plan', 'https://plans.example.org/babbage-hall/seating');
+});

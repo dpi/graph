@@ -26,6 +26,23 @@ test('Embed media and content in rich text', async ({ page }) => {
       { content: 'Grace Hopper' },
       { media: 'grace', type: 'Headshot' },
     ], speakers);
+    // URLs of other sites, embedded with URL Embed (<drupal-url>). The Vimeo video is also a recording of the Opening
+    // keynote (12-events), so the graph has one node of the video.
+    const elsewhere = await editor.addParagraph('Sections', 'Text');
+    await editor.richText('Text', [
+      'Seen elsewhere.',
+      { html: '<drupal-url data-embed-url="https://player.vimeo.com/video/900000010"></drupal-url>' },
+      { html: '<drupal-url data-embed-url="https://social.example.org/@falkor/posts/1"></drupal-url>' },
+    ], elsewhere);
+    // URLs of other sites, embedded with CKEditor Media Embed (<oembed>), in the format without an editor
+    // (03-text-formats).
+    const shared = await editor.addParagraph('Sections', 'Text');
+    await editor.textFormat('Source HTML', shared);
+    await editor.richText('Text', [
+      { html: '<p>Shared by the speakers.</p>' },
+      { html: '<figure class="media"><oembed url="https://www.youtube.com/watch?v=GraphEmbed1"></oembed></figure>' },
+      { html: '<figure class="media"><oembed url="https://social.example.org/@falkor/posts/2"></oembed></figure>' },
+    ], shared);
   });
 
   // The Rich text filters render every embed, so none is left as written.

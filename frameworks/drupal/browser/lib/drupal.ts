@@ -174,6 +174,19 @@ export class Drupal {
     await this.expectStatus(`Added text format ${name}.`);
   }
 
+  /** Adds a text format without a text editor, with the named filters enabled and no role. */
+  async addTextFormat(name: string, options: { filters: string[] }) {
+    const page = this.page;
+    await page.goto('/admin/config/content/formats/add');
+    await page.getByRole('textbox', { name: named('Name') }).fill(name);
+    await this.waitForMachineName();
+    for (const filter of options.filters) {
+      await page.getByRole('checkbox', { name: filter, exact: true }).check();
+    }
+    await page.getByRole('button', { name: 'Save configuration' }).locator('visible=true').first().click();
+    await this.expectStatus(`Added text format ${name}.`);
+  }
+
   /**
    * Configures the Embed media filter of a text format, by format machine name.
    *

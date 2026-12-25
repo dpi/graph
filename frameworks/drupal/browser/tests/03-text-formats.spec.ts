@@ -12,12 +12,17 @@ test('Add a Rich text format with CKEditor 5', async ({ page }) => {
   await drupal.addCkeditorFormat('Rich text', {
     roles: ['Authenticated user'],
     // With uploads disabled, the Image button inserts images by URL (hotlinking).
-    buttons: ['Link', 'Bulleted list', 'Numbered list', 'Image', 'Drupal media', 'Embed content', 'Embed webform', 'Source'],
+    // Url Embed is last, so the Source button stays clear of the sidebar handle of the admin theme, which covers the
+    // end of a full toolbar row.
+    buttons: ['Link', 'Bulleted list', 'Numbered list', 'Image', 'Drupal media', 'Embed content', 'Embed webform', 'Source', 'Url Embed'],
     filters: [
       'Limit allowed HTML tags and correct faulty HTML',
       'Restrict images to this site',
       'Embed media',
       'Display embedded entities',
+      // URL Embed renders <drupal-url>, which the Url Embed button lets the editor keep. The element is written with
+      // the Source button (13-embeds). The graph_dev module renders a placeholder, so nothing is fetched.
+      'Display embedded URLs',
     ],
   });
   await drupal.configureSourceEditing('rich_text', [
@@ -30,4 +35,13 @@ test('Add a Rich text format with CKEditor 5', async ({ page }) => {
     '<object data type>',
     '<embed src type>',
   ].join(' '));
+});
+
+// CKEditor Media Embed renders <oembed>. The toolbar button of the module needs a CKEditor 5 library built for the
+// CKEditor 5 version of core, which the site does not install. So the element is written in a format without an
+// editor (13-embeds). The name sorts after Rich text, so formatted text fields still default to Rich text. The
+// people of the build are administrators, who can use every format. The graph_dev module renders a placeholder, so
+// nothing is fetched.
+test('Add a Source HTML format without an editor', async ({ page }) => {
+  await new Drupal(page).addTextFormat('Source HTML', { filters: ['Convert Oembed tags to media embeds'] });
 });

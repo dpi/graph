@@ -194,6 +194,16 @@ export class Editor {
     await expect(page.getByRole('status', { name: 'Status message' })).toContainText('has been created');
   }
 
+  /** Adds an Inline frame media item (Media Inline Frame module), by name and the URL of the page in the frame. */
+  async addInlineFrame(name: string, url: string) {
+    const page = this.page;
+    await page.goto('/media/add/inline_frame');
+    await page.getByRole('textbox', { name: named('Name') }).fill(name);
+    await this.iframe('Inline Frame URL', { url, title: name });
+    await this.save();
+    await expect(page.getByRole('status', { name: 'Status message' })).toContainText('has been created');
+  }
+
   /**
    * Replaces the URL of a remote video media item, by name, in a new revision saved in a moderation state.
    *
@@ -237,6 +247,17 @@ export class Editor {
     await scope.getByRole('textbox', { name: named(label) })
       .or(scope.getByRole('spinbutton', { name: named(label) }))
       .fill(value);
+  }
+
+  /**
+   * Chooses the text format of the empty formatted text field in a scope, such as a format without an editor.
+   *
+   * The scope has one formatted text field, such as a Text paragraph. In a format without an editor, richText() fills
+   * the field with the HTML as written.
+   */
+  async textFormat(format: string, scope: Scope) {
+    await scope.getByRole('combobox', { name: named('Text format') }).selectOption({ label: format });
+    await expect(scope.getByRole('textbox', { name: /Rich Text Editor/ })).toHaveCount(0);
   }
 
   /** Empties a formatted text field in CKEditor, so richText() replaces the text of an earlier revision. */
@@ -712,6 +733,19 @@ export class Editor {
       }
       await field.getByRole('textbox').nth(i).fill(url);
     }
+  }
+
+  /**
+   * Fills an iframe field (Iframe module) with the URL of the page in the frame.
+   *
+   * The widget needs a width and a height with the URL.
+   */
+  async iframe(label: string, frame: { url: string; title: string; width?: string; height?: string }, scope: Scope = this.page) {
+    const field = scope.locator('.field--type-iframe').filter({ hasText: label });
+    await field.getByRole('textbox', { name: named('Iframe URL') }).fill(frame.url);
+    await field.getByRole('textbox', { name: named('Iframe Title') }).fill(frame.title);
+    await field.getByRole('textbox', { name: named('Iframe Width') }).fill(frame.width ?? '100%');
+    await field.getByRole('textbox', { name: named('Iframe Height') }).fill(frame.height ?? '400');
   }
 
   /**

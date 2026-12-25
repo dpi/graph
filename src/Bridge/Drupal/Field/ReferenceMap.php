@@ -42,7 +42,9 @@ use Drupal\user\EntityOwnerInterface;
  * since the sections are separate nodes. So are the formatted text fields of
  * each bundle (TextItemBase), since the HTML may link to files on disk, the
  * link fields (LinkItemInterface), and the fields of the Video Embed Field
- * module (VIDEO_EMBED_TYPE).
+ * module (VIDEO_EMBED_TYPE). The fields of the YouTube Field module
+ * (YOUTUBE_TYPE) and of the Iframe module (IFRAME_TYPE) are found by field
+ * type (urlFields()).
  */
 final class ReferenceMap
 {
@@ -69,6 +71,22 @@ final class ReferenceMap
      * The `value` of each item is the URL of a video.
      */
     public const VIDEO_EMBED_TYPE = 'video_embed_field';
+
+    /**
+     * The field type of the YouTube Field module.
+     *
+     * The `input` of each item is the URL of a video, and the `video_id` is
+     * the id of that video.
+     */
+    public const YOUTUBE_TYPE = 'youtube';
+
+    /**
+     * The field type of the Iframe module.
+     *
+     * The `url` of each item is the uri of the page in the iframe, stored as
+     * a link field stores a uri.
+     */
+    public const IFRAME_TYPE = 'iframe';
 
     /**
      * The properties of a formatted text item that may contain HTML.
@@ -105,6 +123,12 @@ final class ReferenceMap
      */
     private array $videoEmbedFields = [];
 
+    /**
+     * @var array<string, list<UrlField>>
+     *   keyed "field_type:entity_type:bundle"
+     */
+    private array $urlFields = [];
+
     public function __construct(
         private readonly EntityFieldManagerInterface $entityFieldManager,
         private readonly EntityTypeManagerInterface $entityTypeManager,
@@ -120,7 +144,7 @@ final class ReferenceMap
      */
     public function reset(): void
     {
-        $this->fields = $this->layoutFields = $this->textFields = $this->linkFields = $this->videoEmbedFields = [];
+        $this->fields = $this->layoutFields = $this->textFields = $this->linkFields = $this->videoEmbedFields = $this->urlFields = [];
     }
 
     /**
@@ -161,6 +185,19 @@ final class ReferenceMap
     public function videoEmbedFields(string $entityTypeId, string $bundle): array
     {
         return $this->videoEmbedFields[$entityTypeId . ':' . $bundle] ??= $this->buildVideoEmbedFields($entityTypeId, $bundle);
+    }
+
+    /**
+     * Gets the fields of one field type whose items each contain one URL.
+     *
+     * @param string $fieldType
+     *   YOUTUBE_TYPE or IFRAME_TYPE
+     *
+     * @return list<UrlField>
+     */
+    public function urlFields(string $entityTypeId, string $bundle, string $fieldType): array
+    {
+        return $this->urlFields[$fieldType . ':' . $entityTypeId . ':' . $bundle] ??= $this->buildUrlFields($entityTypeId, $bundle, $fieldType);
     }
 
     /**
@@ -303,6 +340,25 @@ final class ReferenceMap
         foreach ($this->entityFieldManager->getFieldDefinitions($entityTypeId, $bundle) as $name => $definition) {
             if (self::VIDEO_EMBED_TYPE === $definition->getType()) {
                 $fields[] = new VideoEmbedField((string) $name, $definition->isTranslatable());
+            }
+        }
+
+        return $fields;
+    }
+
+    /**
+     * @return list<UrlField>
+     */
+    private function buildUrlFields(string $entityTypeId, string $bundle, string $fieldType): array
+    {
+        if (!$this->entityTypeManager->getDefinition($entityTypeId) instanceof ContentEntityTypeInterface) {
+            return [];
+        }
+
+        $fields = [];
+        foreach ($this->entityFieldManager->getFieldDefinitions($entityTypeId, $bundle) as $name => $definition) {
+            if ($fieldType === $definition->getType()) {
+                $fields[] = new UrlField((string) $name, $definition->isTranslatable());
             }
         }
 
