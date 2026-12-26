@@ -8,30 +8,26 @@ use Drupal\Core\Config\BootstrapConfigStorageFactory;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\DependencyInjection\ServiceModifierInterface;
 use Drupal\Core\DependencyInjection\ServiceProviderInterface;
-use Drupal\reachability\DependencyInjection\ReportsPass;
 use Drupal\reachability\DependencyInjection\RunTransportsPass;
 use Drupal\reachability\Report\ReachabilityReport;
-use Drupal\reachability\Routing\ReportUrlValueResolver;
-use Drupal\reachability\Routing\UrlFilterValueResolver;
 use Drupal\reachability\Run\ReachabilityRunCommand;
-use League\Csv\Writer;
-use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
-use Symfony\Component\DependencyInjection\Reference;
+use Drupal\reachability\Ui\ReachabilityUiPass;
+use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 
 /**
- * Registers the enabled reports, the report export and the run command.
+ * Registers the UI, the enabled reports and the run command.
  *
- * The enabled reports (ReachabilityReport::ENABLED) are read from the bootstrap config storage. ReportsPass removes the
- * controller service of each disabled report.
+ * These settings are read from the bootstrap config storage as the container is built:
+ * - whether the UI is enabled.
+ * - the enabled reports (ReachabilityReport::ENABLED).
+ * - whether the run command is available.
+ *
+ * Saving any of these settings rebuilds the container (ReportsSubscriber).
+ *
+ * ReachabilityUiPass removes the UI services when the UI is disabled. With the UI disabled, the module syncs and
+ * fetches the URLs, and has the settings page and the commands.
  *
  * The run command is removed unless the run-command setting is TRUE.
- *
- * The report export (ReportExporter) is defined with each format whose library is installed. Without a format, the
- * reports have no export.
- *
- * The argument resolver of the site resolves the report filter of a controller (UrlFilterValueResolver), and the URL
- * of a report (ReportUrlValueResolver).
  *
  * @internal
  */
@@ -43,74 +39,46 @@ final class ReachabilityServiceProvider implements ServiceProviderInterface, Ser
   public const RUN_COMMAND = 'reachability.run_command';
 
   public function register(ContainerBuilder $container): void {
-    $container->addCompilerPass(new ReportsPass());
+    // The UI. The UI services are removed or registered after the graph module registers the graph UI services
+    // (priority 10), before the core passes collect tagged services and hooks, and before Pinto collects theme objects
+    // (priority 0). The UI hooks are registered after the core HookCollectorPass collects the hooks.
+    $container->addCompilerPass(ReachabilityUiPass::services(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 5);
+    $container->addCompilerPass(ReachabilityUiPass::hooks(), PassConfig::TYPE_BEFORE_OPTIMIZATION, -10);
     $container->addCompilerPass(new RunTransportsPass(), priority: RunTransportsPass::PRIORITY);
-    self::registerExport($container);
-    try {
-      $settings = BootstrapConfigStorageFactory::get()->read('reachability.settings');
-    }
-    catch (\Exception) {
-      // No config storage yet (installing).
-      $settings = NULL;
-    }
-    $container->setParameter(ReachabilityReport::ENABLED, ReachabilityReport::enabledBySettings($settings));
-    $container->setParameter(self::RUN_COMMAND, \is_array($settings) && ($settings['run-command'] ?? FALSE) === TRUE);
+    $container->setParameter(ReachabilityReport::ENABLED, ReachabilityReport::enabledBySettings(self::settings()));
+    $container->setParameter(self::RUN_COMMAND, self::fromConfig('run-command') === TRUE);
   }
 
   public function alter(ContainerBuilder $container): void {
     if ($container->getParameter(self::RUN_COMMAND) !== TRUE) {
       $container->removeDefinition(ReachabilityRunCommand::class);
     }
-    self::addValueResolvers($container);
   }
 
   /**
-   * Adds the resolvers of the report filter and of the URL of a report to the argument resolver of the site.
+   * Gets a value from reachability.settings, as saved on the settings page.
    *
-   * The resolvers are a list in the second argument of the argument resolver (`core.services.yml`). The two resolvers
-   * are added before the resolver of default values, so a filter parameter with a default gets the filter of the
-   * request.
+   * NULL is returned when there is no config yet, for example while installing.
    */
-  private static function addValueResolvers(ContainerBuilder $container): void {
-    $definition = $container->getDefinition('http_kernel.controller.argument_resolver');
-    $resolvers = $definition->getArgument(1);
-    if (!\is_array($resolvers)) {
-      return;
-    }
-    $resolvers = \array_values($resolvers);
-    $default = \array_find_key($resolvers, static fn(mixed $resolver): bool => $resolver instanceof Reference && (string) $resolver === 'argument_resolver.default');
-    \array_splice($resolvers, $default ?? \count($resolvers), 0, [new Reference(UrlFilterValueResolver::class), new Reference(ReportUrlValueResolver::class)]);
-    $definition->setArgument(1, $resolvers);
+  public static function fromConfig(string $key): mixed {
+    $settings = self::settings();
+
+    return \is_array($settings) ? $settings[$key] ?? NULL : NULL;
   }
 
   /**
-   * Defines the exporter, the export formats, the format converter, the export routes and the export controller.
+   * Reads reachability.settings from the bootstrap config storage.
    *
-   * Each format is defined when the format library is installed. Without a format, nothing is defined.
-   *
-   * A library counts as installed when ContainerBuilder::willBeAvailable() returns TRUE, the same check as the Symfony
-   * FrameworkBundle. The library class must exist, and Composer must install the library as more than a dev
-   * dependency, unless the reachability module is the root project.
+   * @return mixed
+   *   The config, or NULL when there is no config storage yet, for example while installing.
    */
-  private static function registerExport(ContainerBuilder $container): void {
-    $formats = [];
-    if (ContainerBuilder::willBeAvailable('league/csv', Writer::class, ['drupal/reachability'])) {
-      $formats[] = Export\Csv\CsvFormat::class;
+  private static function settings(): mixed {
+    try {
+      return BootstrapConfigStorageFactory::get()->read('reachability.settings');
     }
-    if (ContainerBuilder::willBeAvailable('phpoffice/phpspreadsheet', Spreadsheet::class, ['drupal/reachability'])) {
-      $formats[] = Export\Xlsx\XlsxFormat::class;
+    catch (\Exception) {
+      return NULL;
     }
-    if ($formats === []) {
-      return;
-    }
-
-    foreach ($formats as $format) {
-      $container->register($format, $format)->addTag(Export\ReportExporter::FORMAT_TAG);
-    }
-    $container->register(Export\ReportExporter::class, Export\ReportExporter::class)->setArguments([new TaggedIteratorArgument(Export\ReportExporter::FORMAT_TAG)]);
-    $container->register(Export\FormatConverter::class, Export\FormatConverter::class)->setArguments([new Reference(Export\ReportExporter::class)])->addTag('paramconverter');
-    $container->register(Export\ExportRoutes::class, Export\ExportRoutes::class)->setArguments([new Reference(Export\ReportExporter::class)])->addTag('event_subscriber');
-    $container->register(Export\Controller\ExportController::class, Export\Controller\ExportController::class)->setAutowired(TRUE)->setPublic(TRUE);
   }
 
 }

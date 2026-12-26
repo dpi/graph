@@ -4,23 +4,3 @@ reachability.settings:
   parent: graph.admin_config
   route_name: reachability.settings
   weight: 20
-
-reachability.reports:
-  title: 'Reachability'
-  description: 'The URLs of other sites that the site uses, by how the site uses each URL.'
-  parent: system.admin_reports
-  route_name: reachability.reports
-
-reachability.links:
-  title: 'Links'
-  description: 'The URLs of other sites that content links to, such as a link field or a link in text.'
-  parent: reachability.reports
-  route_name: reachability.links
-  weight: 0
-
-reachability.media:
-  title: 'Media'
-  description: 'The URLs of other sites that remote media is of, such as a YouTube or Vimeo video or another oEmbed URL.'
-  parent: reachability.reports
-  route_name: reachability.media
-  weight: 1

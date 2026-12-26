@@ -2,6 +2,9 @@ reachability.settings:
   type: config_object
   label: 'Reachability settings'
   mapping:
+    ui:
+      type: boolean
+      label: "Whether the UI beyond the settings page is enabled: the reports, the exports, the history of a URL, and the Reachability tabs and operations, unless reachability.ui sets it. Built into the container"
     graph:
       type: string
       nullable: true

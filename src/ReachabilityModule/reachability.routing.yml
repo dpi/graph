@@ -5,27 +5,3 @@ reachability.settings:
     _title: 'Reachability settings'
   requirements:
     _permission: 'administer reachability'
-
-reachability.reports:
-  path: '/admin/reports/reachability'
-  defaults:
-    _controller: '\Drupal\system\Controller\SystemController::systemAdminMenuBlockPage'
-    _title: 'Reachability'
-  requirements:
-    _permission: 'access reachability links report+access reachability media report'
-
-reachability.links:
-  path: '/admin/reports/reachability/links'
-  defaults:
-    _controller: '\Drupal\reachability\Report\Controller\LinksController'
-    _title: 'Links'
-  requirements:
-    _permission: 'access reachability links report'
-
-reachability.media:
-  path: '/admin/reports/reachability/media'
-  defaults:
-    _controller: '\Drupal\reachability\Report\Controller\MediaController'
-    _title: 'Media'
-  requirements:
-    _permission: 'access reachability media report'

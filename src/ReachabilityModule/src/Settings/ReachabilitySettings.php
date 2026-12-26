@@ -53,6 +53,15 @@ final readonly class ReachabilitySettings {
   }
 
   /**
+   * Checks whether the UI beyond the settings page is enabled, as chosen on the settings page.
+   *
+   * The reachability.ui parameter overrides the choice (ReachabilityUiPass).
+   */
+  public function uiEnabled(): bool {
+    return $this->config()->get('ui') !== FALSE;
+  }
+
+  /**
    * Gets the id of the graph the URLs are read from.
    *
    * Returns NULL when the setting is empty, for the default graph (graph.settings default-graph).

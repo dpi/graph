@@ -1,3 +1,4 @@
+ui: true
 graph: null
 sync-interval: 86400
 fetch-interval: 86400
