@@ -142,6 +142,7 @@ final class GraphStatusTest extends KernelTestBase {
       'graph.connections',
       'graph.listeners',
       'graph.entities',
+      'graph.menus',
       'graph.file_systems',
     ], \array_keys($section));
 

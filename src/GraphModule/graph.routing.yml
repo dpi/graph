@@ -128,6 +128,16 @@ graph.entities:
   requirements:
     _permission: 'administer graph'
 
+# The Menus page, only when a graph has the menu source (GraphMenus::access()).
+graph.menus:
+  path: '/admin/config/graph/menus'
+  defaults:
+    _form: '\Drupal\graph\Form\GraphMenusForm'
+    _title: 'Graph menus'
+  requirements:
+    _permission: 'administer graph'
+    _custom_access: 'Drupal\graph\Settings\GraphMenus::access'
+
 graph.file_systems:
   path: '/admin/config/graph/file-systems'
   defaults:

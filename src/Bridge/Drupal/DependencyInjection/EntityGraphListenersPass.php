@@ -212,6 +212,12 @@ final class EntityGraphListenersPass implements CompilerPassInterface
                 $source->setArgument('$namespaces', new Reference(Bridge\Source\EntityGraphDispatcherLocator::class));
             }
         }
+        if ($container->hasDefinition(Bridge\Source\MenuGraphSource::class)) {
+            $source = $container->getDefinition(Bridge\Source\MenuGraphSource::class);
+            if (!\array_key_exists('$namespaces', $source->getArguments())) {
+                $source->setArgument('$namespaces', new Reference(Bridge\Source\EntityGraphDispatcherLocator::class));
+            }
+        }
     }
 
     /**

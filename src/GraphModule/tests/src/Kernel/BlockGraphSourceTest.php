@@ -347,7 +347,7 @@ final class BlockGraphSourceTest extends KernelTestBase {
    * menu once.
    */
   public function testSeparateSources(): void {
-    $menuSource = $this->container->get(Bridge\Source\MenuGraphSource::class);
+    $menuSource = $this->menuSource();
     $menuGraph = $this->newGraph();
     Source\GraphSourceLoader::load($menuSource, $menuGraph);
     self::assertSame(Id\NodeId::list(['drupal:config:menu:main', 'drupal:menu-link:graph_test.team']), $menuGraph->algorithm(Algorithm\FewestHops\FewestHops::class)->find(new Algorithm\FewestHops\FewestHopsQuery(

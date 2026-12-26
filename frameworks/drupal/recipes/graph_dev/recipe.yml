@@ -92,6 +92,10 @@ config:
           - 'https://graph.ddev.site/'
           - 'http://web/'
           - 'http://localhost/'
+        # The site graph reads the menus that the pages of the site are in.
+        source-settings.drupal-menus.menus:
+          - main
+          - footer
     # A graph records no past revisions unless told to. The File audit graph records past revisions here, so the File
     # audit reports can count Past (14-audit-revision-states).
     graph.graph.auditfiles:
