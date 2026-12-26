@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Drupal\reachability\Plugin\Menu\LocalAction;
 
 use Drupal\Core\DependencyInjection\AutowiredInstanceTrait;
-use Drupal\Core\Form\FormBuilderInterface;
 use Drupal\Core\Menu\LocalActionDefault;
 use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\Core\Routing\RouteProviderInterface;
 use Drupal\reachability\Report\UrlFilter;
+use Drupal\reachability\Routing\UrlFilterValueResolver;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 
@@ -64,7 +64,7 @@ final class ExportLocalAction extends LocalActionDefault {
     $format = $this->getRouteParameters($route_match)['format'] ?? NULL;
     if (\is_string($format)) {
       $options['attributes']['id'] = self::ID_PREFIX . $format;
-      if ($this->requestStack->getCurrentRequest()?->headers->has(FormBuilderInterface::HTMX_REQUEST) === TRUE) {
+      if ($this->requestStack->getCurrentRequest()?->headers->has(UrlFilterValueResolver::HTMX_HEADER) === TRUE) {
         $options['attributes']['data-hx-swap-oob'] = 'true';
       }
     }
@@ -73,7 +73,7 @@ final class ExportLocalAction extends LocalActionDefault {
   }
 
   public function getCacheContexts(): array {
-    return [...parent::getCacheContexts(), 'headers:' . FormBuilderInterface::HTMX_REQUEST, ...\array_map(static fn(string $key): string => 'url.query_args:' . $key, UrlFilter::KEYS)];
+    return [...parent::getCacheContexts(), 'headers:' . UrlFilterValueResolver::HTMX_HEADER, ...\array_map(static fn(string $key): string => 'url.query_args:' . $key, UrlFilter::KEYS)];
   }
 
 }

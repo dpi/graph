@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\reachability\Routing;
 
 use Drupal\Core\EventSubscriber\MainContentViewSubscriber;
-use Drupal\Core\Form\FormBuilderInterface;
 use Drupal\reachability\Report\UrlFilter;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Controller\ValueResolverInterface;
@@ -24,6 +23,11 @@ use Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadata;
  * @internal
  */
 final readonly class UrlFilterValueResolver implements ValueResolverInterface {
+
+  /**
+   * The header that htmx adds to each request.
+   */
+  public const string HTMX_HEADER = 'HX-Request';
 
   /**
    * The URL query keys that htmx adds to a GET request.
@@ -48,7 +52,7 @@ final readonly class UrlFilterValueResolver implements ValueResolverInterface {
     if ($argument->getType() !== UrlFilter::class || $argument->isVariadic()) {
       return [];
     }
-    if ($request->headers->has(FormBuilderInterface::HTMX_REQUEST)) {
+    if ($request->headers->has(self::HTMX_HEADER)) {
       $query = $request->query->all();
       foreach (UrlFilter::KEYS as $key) {
         if (($query[$key] ?? NULL) === '') {
