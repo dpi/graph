@@ -1,0 +1,12 @@
+# The settings of a source, for graph.settings and for a graph. A module that adds settings for a source defines
+# graph.source_settings.SOURCE, where SOURCE is the name of the source.
+graph.source_settings.drupal-menus:
+  type: mapping
+  label: 'The settings of the menu source'
+  mapping:
+    menus:
+      type: sequence
+      label: 'The menus the menu source reads: an empty list for no menus'
+      sequence:
+        type: string
+        label: 'A menu, by id'

@@ -38,6 +38,11 @@ graph.entities:
   route_name: graph.entities
   base_route: graph.status
   weight: 25
+graph.menus:
+  title: 'Menus'
+  route_name: graph.menus
+  base_route: graph.status
+  weight: 27
 graph.file_systems:
   title: 'File systems'
   route_name: graph.file_systems
