@@ -77,13 +77,13 @@
         <kbd class="graph-map__key" aria-hidden="true"></kbd>
       </label>
       {% if expandEnabled %}
-        {{ _self.button('expand', 'e', 'Expand'|t, disabled = true) }}
+        {{ _self.button('expand', 'e', 'Expand'|t, disabled: true) }}
       {% endif %}
       <div class="graph-map__view">
         {{ _self.button('focus', '.', focus_label) }}
         {{ _self.button('fit', '0', 'Fit'|t) }}
         {{ _self.button('reset', 'backspace', 'Reset'|t) }}
-        {{ _self.button('fullscreen', 'f', 'Fullscreen'|t, hidden = true, pressed = 'false') }}
+        {{ _self.button('fullscreen', 'f', 'Fullscreen'|t, hidden: true, pressed: 'false') }}
       </div>
     </div>
   </div>
