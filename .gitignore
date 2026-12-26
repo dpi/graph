@@ -9,3 +9,4 @@ bench/results/
 .phpunit.result.cache
 var/
 frameworks/drupal/browser/.pnpm-store
+node_modules/

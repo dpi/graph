@@ -1,5 +1,6 @@
 /.gitattributes export-ignore
 /.gitlab-ci.yml export-ignore
+/assets export-ignore
 /.twig-cs-fixer.dist.php export-ignore
 /ide-twig.json export-ignore
 /patches export-ignore
@@ -8,3 +9,5 @@
 
 # GitLab collapses the diffs of generated files in merge requests.
 /patches/*.patch gitlab-generated
+/css/*.css gitlab-generated
+/js/*.js gitlab-generated

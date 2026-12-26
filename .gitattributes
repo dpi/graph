@@ -2,3 +2,7 @@
 *.patch linguist-generated=true
 frameworks/drupal/patches.lock.json linguist-generated=true
 frameworks/drupal/composer.lock linguist-generated=true
+assets/pnpm-lock.yaml linguist-generated=true
+# The compiled scripts and stylesheets of the Drupal modules. The sources are in the assets folder of each module.
+src/*/js/*.js linguist-generated=true
+src/*/css/*.css linguist-generated=true

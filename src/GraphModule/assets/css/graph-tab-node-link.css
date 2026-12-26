@@ -1,0 +1,10 @@
+/* The icon before each node listed, linking to its own graph. Padding gives the
+ * 16px icon a 32px touch target; negative margins keep it from moving the row
+ * or the label beside it. */
+.graph-node-link {
+  display: inline-flex;
+  padding: 0.5rem;
+  margin-block: -0.5rem;
+  margin-inline: -0.5rem -0.125rem;
+  vertical-align: middle;
+}
