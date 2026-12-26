@@ -15,6 +15,9 @@ test('Create the event Opening keynote', async ({ page }) => {
     // Recordings in a video embed field. The first video is also a remote video media item (10-media), written another
     // way, so the graph has one node of the video, with the event and the media item as origins.
     await editor.videos('Recordings', ['https://youtu.be/GraphDemo01', 'https://vimeo.com/900000010']);
+    // The trailer in a YouTube field. The video is also a remote video media item (10-media), written another way, so
+    // the graph has one node of the video.
+    await editor.type('Trailer', 'https://youtu.be/GraphDemo02');
     const intro = await editor.addParagraph('Body', 'Text');
     await editor.richText('Text', 'Welcome to the conference.\nWe open with two pioneers of computing.', intro);
     const image = await editor.addParagraph('Body', 'Image');
@@ -35,6 +38,7 @@ test('Create the event Compilers workshop', async ({ page }) => {
     await editor.pick('Track', 'Hands-on');
     await editor.pickMany('Topics', ['Compilers', 'Programming languages']);
     await editor.videos('Recordings', ['https://www.youtube.com/watch?v=GraphVideo1&t=90s']);
+    await editor.type('Trailer', 'https://www.youtube.com/watch?v=GraphTrail1');
     const text = await editor.addParagraph('Body', 'Text');
     await editor.richText('Text', 'Write a tiny compiler in an afternoon.', text);
   });

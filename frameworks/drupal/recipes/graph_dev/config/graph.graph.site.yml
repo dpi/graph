@@ -25,6 +25,10 @@ listeners:
   - s3fs-files
   - remote-media
   - video-embed-field
+  - youtube-field
+  - iframe-field
+  - url-embed
+  - ckeditor-media-embed
   - linked-remote
   - canonical-url
   - path-alias

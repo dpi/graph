@@ -31,9 +31,14 @@ test('Add fields to content types, including references between them', async ({ 
     // Rich text on a moderated type, so a link in text to a file is in one revision state only
     // (14-audit-revision-states, the Broken file links report of the File audit).
     await drupal.addField(venue, { label: 'Directions', group: 'Formatted text', type: 'Long text' });
+    // A page of another site in a frame, in a field of the Iframe module. The graph and the Reachability Links report
+    // have the venue as the origin of the page.
+    await drupal.addField(venue, { label: 'Map', group: 'Iframe' });
+    // An inline frame media item (05-media-types), so the page in the frame has the media item as the origin.
+    await drupal.addField(venue, { label: 'Seating plan', group: 'Media', targets: ['Inline frame'] });
   });
 
-  await test.step('Event: date, venue and speakers references, paragraph body, recordings', async () => {
+  await test.step('Event: date, venue and speakers references, paragraph body, recordings, trailer', async () => {
     await drupal.addField(event, { label: 'Date', group: 'Date and time', type: 'Datetime', required: true });
     await drupal.addField(event, { label: 'Venue', group: 'Reference', type: 'Content', targets: ['Venue'] });
     await drupal.addField(event, { label: 'Speakers', group: 'Reference', type: 'Content', targets: ['Person'], unlimited: true });
@@ -41,6 +46,9 @@ test('Add fields to content types, including references between them', async ({ 
     // The videos of the event, in a field of the Video Embed Field module: each value is the URL of a video, with no
     // media item. The graph and the Reachability Media report have the event as the origin of each video.
     await drupal.addField(event, { label: 'Recordings', group: 'Video Embed', unlimited: true });
+    // The trailer of the event, in a field of the YouTube Field module: the value is the URL of a video, and the
+    // module keeps the id of the video.
+    await drupal.addField(event, { label: 'Trailer', group: 'YouTube video' });
   });
 
   await test.step('Landing page: paragraph sections, featured events, related content and media, useful links and a banner', async () => {

@@ -16,6 +16,11 @@ for (const [title, address, capacity, photo, floorPlan] of venues) {
       await editor.type('Capacity', capacity);
       await editor.chooseMedia('Photos', photo);
       await editor.chooseMedia('Floor plan', floorPlan);
+      if (title === 'Babbage Hall') {
+        // A map of another site in an iframe field, and the inline frame media item of the seating plan (10-media).
+        await editor.iframe('Map', { url: 'https://maps.example.org/embed?venue=babbage-hall', title: 'Map of Babbage Hall' });
+        await editor.chooseMedia('Seating plan', 'Babbage Hall seating plan');
+      }
     });
   });
 }

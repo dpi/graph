@@ -10,6 +10,8 @@ test('Add media types', async ({ page }) => {
   await test.step('Remote video', () => drupal.addMediaType('Remote video', 'Remote video', 'A YouTube or Vimeo video.'));
   await test.step('Document', () => drupal.addMediaType('Document', 'File', 'A PDF for the organisers: floor plans, agreements.'));
   await test.step('Sponsor logo', () => drupal.addMediaType('Sponsor logo', 'Image', 'The logo of a sponsor of the conference.'));
+  // The Inline frame source of the Media Inline Frame module. The source field is a field of the Iframe module.
+  await test.step('Inline frame', () => drupal.addMediaType('Inline frame', 'Inline frame', 'A page of another site shown in a frame, such as a seating plan.'));
 });
 
 // Headshots are stored in a bucket through Flysystem (the fly:// scheme of the graph_dev recipe, on RustFS). Images are

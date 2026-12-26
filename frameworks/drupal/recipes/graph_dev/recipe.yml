@@ -21,6 +21,11 @@ install:
   - embed
   - entity_embed
   - video_embed_field
+  - youtube
+  - iframe
+  - media_iframe
+  - url_embed
+  - ckeditor_media_embed
   - dynamic_entity_reference
   - webform
   - webform_ui

@@ -62,8 +62,10 @@ final class Relation
     /**
      * A media entity to the remote resource the media shows
      * (RemoteMediaListener), with the media source `field`. Also an entity to
-     * the video of a video embed field (VideoEmbedFieldListener), with the
-     * `field`.
+     * the video of a video embed field (VideoEmbedFieldListener) or of a
+     * YouTube field (YoutubeFieldListener), with the `field`. Also an entity
+     * to a URL that formatted text embeds (UrlEmbedListener,
+     * CkeditorMediaEmbedListener), with the text field as `field`.
      */
     public const REMOTE_MEDIA = 'remote-media';
 
