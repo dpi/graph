@@ -13,6 +13,7 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\RevisionableStorageInterface;
 use Drupal\Core\Entity\TranslatableRevisionableStorageInterface;
 use Drupal\graph\Entity\Graph;
+use Drupal\graph\Settings\GraphSourceSettings;
 use Drupal\layout_builder\Entity\LayoutBuilderEntityViewDisplay;
 use Drupal\layout_builder\Field\LayoutSectionItemList;
 use Drupal\layout_builder\Plugin\SectionStorage\OverridesSectionStorage;
@@ -445,11 +446,13 @@ final class RevisionStatesTest extends LiveGraphTestBase {
   public function testNotRecorded(): void {
     $graph = Graph::load('site');
     self::assertInstanceOf(Graph::class, $graph);
-    $graph->setEntitySettings(Bridge\Source\EntitySettings::of(Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current, Bridge\Revision\RevisionState::Future)))->save();
+    $this->container->get(GraphSourceSettings::class)
+      ->set($graph, Bridge\Source\EntityGraphSource::class, new Bridge\Source\EntitySettings(revisions: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current, Bridge\Revision\RevisionState::Future)))
+      ->save();
     $this->container->get('kernel')->rebuildContainer();
     $locator = $this->container->get(Bridge\Source\EntityGraphDispatcherLocator::class);
     self::assertInstanceOf(Bridge\Source\EntityGraphDispatcherLocator::class, $locator);
-    $settings = $locator->entitySettings('drupal', NULL);
+    $settings = $locator->sourceSettings(Bridge\Source\EntityGraphSource::class, 'drupal', NULL);
     self::assertFalse($settings->records(Bridge\Revision\RevisionState::Past));
 
     $source = $this->container->get(Bridge\Source\EntityGraphSource::class)->withEntitySettings($settings);
@@ -476,13 +479,13 @@ final class RevisionStatesTest extends LiveGraphTestBase {
     $page->set('field_related', NULL)->setNewRevision();
     $page->save();
 
-    $source = $this->container->get(Bridge\Source\EntityGraphSource::class)->withEntitySettings(Bridge\Source\EntitySettings::of());
+    $source = $this->container->get(Bridge\Source\EntityGraphSource::class)->withEntitySettings(new Bridge\Source\EntitySettings());
     self::assertSame(['current', 'future'], $source->entitySettings()->revisions->values());
     $manifest = $source->manifest(Bridge\Entity\EntityId::fromEntity($this->page));
     self::assertNull($manifest->edge(self::nodeId($this->page), self::nodeId($this->article)), 'The replaced reference is not recorded');
     self::assertNull($manifest->node(self::nodeId($this->page))?->get('hasPast'));
 
-    $recorded = $source->withEntitySettings(Bridge\Source\EntitySettings::of(Bridge\Revision\RevisionStates::all()))->manifest(Bridge\Entity\EntityId::fromEntity($this->page));
+    $recorded = $source->withEntitySettings(new Bridge\Source\EntitySettings(revisions: Bridge\Revision\RevisionStates::all()))->manifest(Bridge\Entity\EntityId::fromEntity($this->page));
     self::assertNotNull($recorded->edge(self::nodeId($this->page), self::nodeId($this->article)), 'Recorded when the settings have Past');
   }
 

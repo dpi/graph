@@ -207,7 +207,7 @@ final class AuthorshipTest extends KernelTestBase {
 
     // The manifest records every revision state, the same as the graph that was built.
     $manifest = $this->container->get(Bridge\Source\EntityGraphSource::class)
-      ->withEntitySettings(Bridge\Source\EntitySettings::of(Bridge\Revision\RevisionStates::all()))
+      ->withEntitySettings(new Bridge\Source\EntitySettings(revisions: Bridge\Revision\RevisionStates::all()))
       ->manifest(Bridge\Entity\EntityId::fromEntity($article));
     $references = [];
     foreach ($manifest->edges() as $edge => $edgeProps) {

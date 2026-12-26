@@ -182,7 +182,6 @@ final class GraphServiceProvider implements ServiceProviderInterface, CompilerPa
           connection: $graph['connection'],
           namespace: \is_string($graph['namespace'] ?? NULL) && $graph['namespace'] !== '' ? $graph['namespace'] : NULL,
           listeners: \is_array($graph['listeners'] ?? NULL) ? \array_filter($graph['listeners'], 'is_string') |> \array_values(...) : [],
-          entities: Bridge\Source\EntitySettings::fromArray(\is_array($graph['entities'] ?? NULL) ? $graph['entities'] : []),
           sources: \array_filter((\is_array($graph['source-settings'] ?? NULL) ? $graph['source-settings'] : []) + $defaultSettings, 'is_array'),
         );
       }

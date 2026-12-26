@@ -61,8 +61,6 @@ final class EntityGraphDispatcherLocator
      * @param ContainerInterface $dispatchers
      *   the dispatchers of the namespaces that have a separate dispatcher, by
      *   key()
-     * @param EntitySettingsByNamespace $entitySettings
-     *   the entity settings of each namespace, by key()
      * @param array<string, array<string, array<mixed>>> $sourceSettings
      *   the settings of each source for each namespace, by key() and then by
      *   source name, as arrays (SourceSettingsSerializer::normalize())
@@ -73,7 +71,6 @@ final class EntityGraphDispatcherLocator
     public function __construct(
         private readonly EventDispatcherInterface $default,
         private readonly ContainerInterface $dispatchers,
-        private readonly EntitySettingsByNamespace $entitySettings,
         private readonly array $sourceSettings = [],
         private readonly ?SourceSettingsSerializer $serializer = null,
     ) {
@@ -112,17 +109,6 @@ final class EntityGraphDispatcherLocator
     }
 
     /**
-     * Gets the entity settings of the namespace that in() is running work for.
-     *
-     * Gets the default settings when in() is not running, or when the namespace
-     * has no settings.
-     */
-    public function currentEntitySettings(): EntitySettings
-    {
-        return null === $this->currentKey ? EntitySettings::of() : $this->entitySettings->get($this->currentKey);
-    }
-
-    /**
      * Gets the settings of a source for the namespace that in() is running
      * work for.
      *
@@ -140,22 +126,44 @@ final class EntityGraphDispatcherLocator
      */
     public function currentSourceSettings(string $source): SourceSettingsInterface
     {
-        $settings = null === $this->currentKey ? [] : $this->sourceSettings[$this->currentKey][Source\AsGraphSource::nameOf($source)] ?? [];
-
-        return ($this->serializer ?? SourceSettingsSerializer::create())->denormalize($source, $settings);
+        return $this->settingsOf($source, $this->currentKey);
     }
 
     /**
-     * Gets the entity settings of a namespace of a connection.
+     * Gets the settings of a source for a namespace of a connection.
      *
-     * Gets the default settings when the namespace has no settings.
+     * Gets the default settings of the source when the namespace has no
+     * settings for the source.
      *
+     * @template TSettings of SourceSettingsInterface
+     *
+     * @param class-string<ConfigurableSourceInterface<TSettings>> $source
      * @param string|null $namespace
      *   null for the default namespace of the connection
+     *
+     * @return TSettings
      */
-    public function entitySettings(string $connection, ?string $namespace): EntitySettings
+    public function sourceSettings(string $source, string $connection, ?string $namespace): SourceSettingsInterface
     {
-        return $this->entitySettings->get(self::key($connection, $namespace));
+        return $this->settingsOf($source, self::key($connection, $namespace));
+    }
+
+    /**
+     * Makes the settings of a source for a namespace key().
+     *
+     * @template TSettings of SourceSettingsInterface
+     *
+     * @param class-string<ConfigurableSourceInterface<TSettings>> $source
+     * @param string|null $key
+     *   null for the default settings of the source
+     *
+     * @return TSettings
+     */
+    private function settingsOf(string $source, ?string $key): SourceSettingsInterface
+    {
+        $settings = null === $key ? [] : $this->sourceSettings[$key][Source\AsGraphSource::nameOf($source)] ?? [];
+
+        return ($this->serializer ?? SourceSettingsSerializer::create())->denormalize($source, $settings);
     }
 
     /**

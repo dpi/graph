@@ -100,11 +100,12 @@ config:
     # audit reports can count Past (14-audit-revision-states).
     graph.graph.auditfiles:
       setProperties:
-        entities:
-          revisions:
-            - past
-            - current
-            - future
+        source-settings:
+          drupal-entities:
+            revisions:
+              - past
+              - current
+              - future
     s3fs.settings:
       simpleConfigUpdate:
         bucket: graph-s3fs

@@ -10,3 +10,19 @@ graph.source_settings.drupal-menus:
       sequence:
         type: string
         label: 'A menu, by id'
+graph.source_settings.drupal-entities:
+  type: mapping
+  label: 'The settings of the entity source'
+  mapping:
+    revisions:
+      type: sequence
+      label: 'The revision states the graph records: past, current and future. The current state is always recorded. Default: current and future'
+      sequence:
+        type: string
+        label: 'A revision state'
+        constraints:
+          Choice:
+            choices:
+              - past
+              - current
+              - future

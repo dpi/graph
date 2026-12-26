@@ -16,27 +16,17 @@ use Dpi\Graph\Bridge\Drupal as Bridge;
 /**
  * The settings of EntityGraphSource for one namespace of a connection.
  *
- * The settings say which revision states the graph records. The current
- * state is always recorded.
- *
- * The container stores the settings of each namespace in
- * EntitySettingsByNamespace.
+ * The entity settings say which revision states the graph records. The
+ * current state is always recorded.
  */
-final readonly class EntitySettings
+final readonly class EntitySettings implements SourceSettingsInterface
 {
     /**
-     * The key of the revision states in toArray().
+     * The revision states that the graph records.
      */
-    public const REVISIONS = 'revisions';
-
-    private function __construct(
-        public Bridge\Revision\RevisionStates $revisions,
-    ) {
-    }
+    public Bridge\Revision\RevisionStates $revisions;
 
     /**
-     * Makes the settings.
-     *
      * The current state is recorded whether or not $revisions has the
      * current state.
      *
@@ -46,26 +36,10 @@ final readonly class EntitySettings
      *   $revisions has the past state, because every past revision of an
      *   entity is then loaded each time the entity is collected.
      */
-    public static function of(?Bridge\Revision\RevisionStates $revisions = null): self
+    public function __construct(?Bridge\Revision\RevisionStates $revisions = null)
     {
         $revisions ??= Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Future);
-
-        return new self(revisions: $revisions->with(Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current)));
-    }
-
-    /**
-     * Makes the settings from the array of toArray().
-     *
-     * When the `revisions` key is missing, the current and future states are
-     * recorded.
-     *
-     * @param array<mixed> $settings
-     */
-    public static function fromArray(array $settings): self
-    {
-        $revisions = $settings[self::REVISIONS] ?? null;
-
-        return self::of(is_iterable($revisions) ? Bridge\Revision\RevisionStates::fromValues($revisions) : null);
+        $this->revisions = $revisions->with(Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current));
     }
 
     /**
@@ -74,15 +48,5 @@ final readonly class EntitySettings
     public function records(Bridge\Revision\RevisionState $state): bool
     {
         return $this->revisions->has($state);
-    }
-
-    /**
-     * Gets the settings as an array, to store in the container.
-     *
-     * @return array{revisions: list<string>}
-     */
-    public function toArray(): array
-    {
-        return [self::REVISIONS => $this->revisions->values()];
     }
 }

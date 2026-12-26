@@ -94,7 +94,7 @@ trait GraphStoreTrait {
   protected function build(array $entityTypeIds = ['file', 'media', 'node', 'paragraph', 'user'], array $sources = GraphSources::OWN): Bridge\Source\EntityGraphSource {
     $entities = $this->container->get(Bridge\Source\EntityGraphSource::class)
       ->withEntityTypes($entityTypeIds)
-      ->withEntitySettings(Bridge\Source\EntitySettings::of(Bridge\Revision\RevisionStates::all()));
+      ->withEntitySettings(new Bridge\Source\EntitySettings(revisions: Bridge\Revision\RevisionStates::all()));
     foreach ($sources as $class) {
       $source = match ($class) {
         Bridge\Source\EntityGraphSource::class => $entities,
