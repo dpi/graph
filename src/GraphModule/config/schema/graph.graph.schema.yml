@@ -43,6 +43,11 @@ graph.graph.*:
                   - past
                   - current
                   - future
+    source-settings:
+      type: sequence
+      label: 'The settings of the sources of the graph, by source name. The settings of a source replace the default settings of the source (graph.settings source-settings). A source that is not listed uses the default settings. Built into the container'
+      sequence:
+        type: graph.source_settings.[%key]
     updates:
       type: string
       label: 'How the graph is kept up to date: live (as content is saved) or seed (only when seeded)'

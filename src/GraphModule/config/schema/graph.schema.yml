@@ -104,6 +104,11 @@ graph.settings:
       sequence:
         type: uri
         label: 'An absolute base URL, such as https://example.com/'
+    source-settings:
+      type: sequence
+      label: 'The default settings of the sources, by source name: the settings of a source for a graph that has no settings for the source. Built into the container'
+      sequence:
+        type: graph.source_settings.[%key]
     button-style:
       type: string
       label: "How the module's buttons show what they do: icon, text (a label) or icon-text (both)"

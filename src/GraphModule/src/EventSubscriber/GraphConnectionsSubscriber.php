@@ -32,10 +32,8 @@ final readonly class GraphConnectionsSubscriber implements EventSubscriberInterf
       return;
     }
     $config = $event->getConfig();
-    // The features, connection or namespace of a graph decide the features enabled for each graph namespace. Adding or
-    // deleting a graph changes all three.
     if (\str_starts_with($config->getName(), 'graph.graph.')) {
-      if ($event->isChanged('listeners') || $event->isChanged('connection') || $event->isChanged('namespace')) {
+      if ($event->isChanged('listeners') || $event->isChanged('connection') || $event->isChanged('namespace') || $event->isChanged('source-settings')) {
         $this->kernel->invalidateContainer();
       }
       return;
@@ -48,7 +46,7 @@ final readonly class GraphConnectionsSubscriber implements EventSubscriberInterf
       $this->kernel->rebuildContainer();
       $this->kernel->getContainer()->get('router.builder')->rebuild();
     }
-    elseif ($config->isNew() || $event->isChanged('default-graph') || $event->isChanged('default-connection') || $event->isChanged('connection-namespaces')) {
+    elseif ($config->isNew() || $event->isChanged('default-graph') || $event->isChanged('default-connection') || $event->isChanged('connection-namespaces') || $event->isChanged('source-settings')) {
       $this->kernel->invalidateContainer();
     }
   }

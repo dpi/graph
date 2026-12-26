@@ -63,6 +63,7 @@ use Drupal\graph\Sync\GraphUpdates;
     'sources',
     'listeners',
     'entities',
+    'source-settings',
     'updates',
   ],
 )]
@@ -120,6 +121,20 @@ final class Graph extends ConfigEntityBase {
    * How the graph is kept up to date, a GraphUpdates enum value.
    */
   protected string $updates = GraphUpdates::Seed->value;
+
+  /**
+   * Sets the default of the source settings.
+   *
+   * The source settings (`source-settings`) are the settings of the sources of the graph, as arrays by source name. A
+   * source in the array replaces the default settings of the source for the graph. A source that is not in the array
+   * uses the default settings. GraphSourceSettings reads and sets the source settings as objects.
+   *
+   * @phpstan-param array<string, mixed> $values
+   * @phpstan-param string $entity_type
+   */
+  public function __construct(array $values, $entity_type) {
+    parent::__construct($values + ['source-settings' => []], $entity_type);
+  }
 
   public function connection(): string {
     return $this->connection;

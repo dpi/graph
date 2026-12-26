@@ -28,6 +28,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder as SymfonyContainerBu
  * - the namespace of each connection.
  * - whether the UI is enabled.
  * - the features of each graph.
+ * - the source settings of each graph.
  *
  * Saving any of these settings rebuilds the container (GraphConnectionsSubscriber).
  *
@@ -170,6 +171,10 @@ final class GraphServiceProvider implements ServiceProviderInterface, CompilerPa
       return [];
     }
 
+    // A graph uses the default settings of each source that the graph has no settings for.
+    $defaultSettings = self::fromConfig('source-settings');
+    $defaultSettings = \is_array($defaultSettings) ? $defaultSettings : [];
+
     $namespaces = [];
     foreach ($graphs as $graph) {
       if (\is_string($graph['connection'] ?? NULL) && $graph['connection'] !== '') {
@@ -178,6 +183,7 @@ final class GraphServiceProvider implements ServiceProviderInterface, CompilerPa
           namespace: \is_string($graph['namespace'] ?? NULL) && $graph['namespace'] !== '' ? $graph['namespace'] : NULL,
           listeners: \is_array($graph['listeners'] ?? NULL) ? \array_filter($graph['listeners'], 'is_string') |> \array_values(...) : [],
           entities: Bridge\Source\EntitySettings::fromArray(\is_array($graph['entities'] ?? NULL) ? $graph['entities'] : []),
+          sources: \array_filter((\is_array($graph['source-settings'] ?? NULL) ? $graph['source-settings'] : []) + $defaultSettings, 'is_array'),
         );
       }
     }
