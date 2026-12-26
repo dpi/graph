@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Dpi\Graph\Bridge\Drupal\Source;
 
+use Dpi\Graph\Source;
 use Psr\Container\ContainerInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -62,11 +63,19 @@ final class EntityGraphDispatcherLocator
      *   key()
      * @param EntitySettingsByNamespace $entitySettings
      *   the entity settings of each namespace, by key()
+     * @param array<string, array<string, array<mixed>>> $sourceSettings
+     *   the settings of each source for each namespace, by key() and then by
+     *   source name, as arrays (SourceSettingsSerializer::normalize())
+     * @param SourceSettingsSerializer|null $serializer
+     *   makes the settings of a source from the array. When null, the
+     *   serializer of SourceSettingsSerializer::create() is used.
      */
     public function __construct(
         private readonly EventDispatcherInterface $default,
         private readonly ContainerInterface $dispatchers,
         private readonly EntitySettingsByNamespace $entitySettings,
+        private readonly array $sourceSettings = [],
+        private readonly ?SourceSettingsSerializer $serializer = null,
     ) {
         $this->current = $default;
     }
@@ -111,6 +120,29 @@ final class EntityGraphDispatcherLocator
     public function currentEntitySettings(): EntitySettings
     {
         return null === $this->currentKey ? EntitySettings::of() : $this->entitySettings->get($this->currentKey);
+    }
+
+    /**
+     * Gets the settings of a source for the namespace that in() is running
+     * work for.
+     *
+     * The settings are an object of the settings class of the source. For
+     * example, the settings of MenuGraphSource are MenuSettings.
+     *
+     * Gets the default settings of the source when in() is not running, or
+     * when the namespace has no settings for the source.
+     *
+     * @template TSettings of SourceSettingsInterface
+     *
+     * @param class-string<ConfigurableSourceInterface<TSettings>> $source
+     *
+     * @return TSettings
+     */
+    public function currentSourceSettings(string $source): SourceSettingsInterface
+    {
+        $settings = null === $this->currentKey ? [] : $this->sourceSettings[$this->currentKey][Source\AsGraphSource::nameOf($source)] ?? [];
+
+        return ($this->serializer ?? SourceSettingsSerializer::create())->denormalize($source, $settings);
     }
 
     /**

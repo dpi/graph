@@ -17,6 +17,7 @@
         "symfony/event-dispatcher": "^7.4 || ^8.0",
         "symfony/event-dispatcher-contracts": "^3.5",
         "symfony/filesystem": "^7.4 || ^8.0",
+        "symfony/serializer": "^7.4 || ^8.0",
         "symfony/stopwatch": "^7.4 || ^8.0",
         "thecodingmachine/safe": "^3.4"
     },

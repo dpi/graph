@@ -17,4 +17,5 @@ default-connection: ~
 connection-namespaces: {}
 namespaces: []
 base-urls: []
+source-settings: {}
 button-style: icon-text

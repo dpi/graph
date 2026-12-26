@@ -42,6 +42,7 @@ services:
   Drupal\graph\Settings\EventListener\PresetEntitiesListener: ~
   Drupal\graph\Usage\UsageCounter: ~
   Drupal\graph\Settings\GraphSources: ~
+  Drupal\graph\Settings\GraphSourceSettings: ~
   Drupal\graph\Settings\GraphFacets: ~
   Drupal\graph\Settings\PropsSuggestions: ~
 

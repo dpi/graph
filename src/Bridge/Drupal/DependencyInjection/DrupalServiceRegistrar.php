@@ -109,6 +109,11 @@ final class DrupalServiceRegistrar
             ->setFactory([Bridge\File\DrupalFileUrls::class, 'create'])
             ->setArguments([new Reference('stream_wrapper_manager'), new Reference(Source\FileSystem\FileSystems::class), new Reference('router.request_context')]));
 
+        // Converts the settings of a source to and from the array in config.
+        self::define($container, Bridge\Source\SourceSettingsSerializer::class, (new Definition(Bridge\Source\SourceSettingsSerializer::class))
+            ->setFactory([Bridge\Source\SourceSettingsSerializer::class, 'create'])
+            ->setPublic(true));
+
         self::define($container, Bridge\Source\EntityGraphSource::class, self::autowired(Bridge\Source\EntityGraphSource::class)
             ->setArgument('$entityMemoryCache', new Reference('entity.memory_cache', ContainerInterface::NULL_ON_INVALID_REFERENCE)));
         // Caches the filtered text of formatted text fields, when the site has

@@ -129,6 +129,7 @@ final class EntityGraphListenersPass implements CompilerPassInterface
         $dispatchers = [];
         $enabled = [];
         $entitySettings = [];
+        $sourceSettings = [];
         foreach ($this->namespaces as $namespace) {
             $key = $namespace->key();
             $dispatchers[$key] = self::DISPATCHER . '.' . $key;
@@ -136,6 +137,9 @@ final class EntityGraphListenersPass implements CompilerPassInterface
             if (null !== $namespace->entities) {
                 $entitySettings[$key] = $namespace->entities;
             }
+            // When two entries have the same namespace, the settings of a
+            // source come from the last entry that has the source.
+            $sourceSettings[$key] = $namespace->sources + ($sourceSettings[$key] ?? []);
             // Public, the same as the site dispatcher.
             $container->setDefinition($dispatchers[$key], (new Definition(EventDispatcher::class))->setPublic(true));
         }
@@ -187,6 +191,8 @@ final class EntityGraphListenersPass implements CompilerPassInterface
                     (new Definition(Bridge\Source\EntitySettingsByNamespace::class))
                         ->setFactory([Bridge\Source\EntitySettingsByNamespace::class, 'unserialize'])
                         ->setArguments([Bridge\Source\EntitySettingsByNamespace::of($entitySettings)->serialize()]),
+                    $sourceSettings,
+                    new Reference(Bridge\Source\SourceSettingsSerializer::class),
                 ])
                 ->setPublic(true));
         }
