@@ -226,6 +226,7 @@ final class GraphTab {
       '#header' => [new TranslatableMarkup('Key'), new TranslatableMarkup('Value')],
       '#rows' => $rows,
       '#empty' => $empty,
+      '#attributes' => ['class' => ['graph-properties']],
     ];
     if ($caption !== NULL) {
       $table['#caption'] = $caption;

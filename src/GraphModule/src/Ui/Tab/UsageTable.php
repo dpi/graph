@@ -81,6 +81,7 @@ final class UsageTable {
         '#header' => self::header($title, $perRow),
         '#rows' => $rows,
         '#empty' => $empty,
+        '#attributes' => ['class' => ['graph-usages']],
       ],
       took: $usages->search === NULL ? NULL : \number_format((float) $usages->totalMs(), 2),
       // The connection that was searched, when the store knows.

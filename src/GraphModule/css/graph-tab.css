@@ -128,6 +128,145 @@
   min-width: 0;
 }
 
+/* The width of a section, not of the window, decides how the tables are arranged. The container is the section and not
+ * the column, because the margins inside a container do not collapse with the margins outside. */
+.graph-tab-row__column > details {
+  container: graph-tab-block / inline-size;
+}
+
 .graph-tab-row__column > :first-child {
   margin-block-start: 0;
+}
+
+/* A narrow section, such as a section in one of two columns. */
+@container graph-tab-block (width < 56rem) {
+  /* The admin theme's box around a table is inside the box of the section, so the box only takes width. */
+  .graph-tab-row__column > details .layer-wrapper {
+    padding: 0;
+    border: 0;
+    background: none;
+    /* The admin theme's dark mode sets the shadow with a more specific selector. */
+    box-shadow: none !important;
+  }
+
+  /* The admin theme's background and scroll shadows. In dark mode, the background is a lighter box with square corners. */
+  .graph-tab-row__column > details .table-scroll-wrapper,
+  .graph-properties :is(thead, thead tr, th) {
+    background: none;
+    box-shadow: none;
+  }
+
+  .graph-usages,
+  .graph-properties {
+    margin-block: 0;
+  }
+
+  /* Each usage is an entry, not a row of narrow cells: the node, then the type and the path under the node, with the
+   * operations at the end. The cells are in the order of UsageTable::header(). */
+  .graph-usages,
+  .graph-usages tbody {
+    display: block;
+  }
+
+  .graph-usages thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .graph-usages tbody tr {
+    display: grid;
+    grid-template-columns: fit-content(50%) minmax(0, 1fr) auto;
+    gap: 0.5rem 0.75rem;
+    align-items: baseline;
+    height: auto;
+    padding: 1rem 0.5rem;
+  }
+
+  .graph-usages tbody td {
+    grid-column: 1 / 3;
+    height: auto;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .graph-usages tbody td:nth-child(2) {
+    grid-column: 1;
+  }
+
+  .graph-usages tbody td:nth-child(3) {
+    grid-column: 2;
+  }
+
+  .graph-usages tbody td:last-child:not(:first-child) {
+    grid-row: 1 / span 2;
+    grid-column: 3;
+    align-self: center;
+  }
+
+  /* The text of a table without usages. */
+  .graph-usages tbody td:only-child {
+    grid-column: 1 / -1;
+  }
+
+  .graph-usages .graph-timing {
+    font-size: 0.8125em;
+    opacity: 0.75;
+  }
+
+  /* The values are exact, so a value has no hyphens that the graph does not store. */
+  .graph-properties {
+    hyphens: manual;
+  }
+
+  /* A long value wraps, instead of making the table scroll. The keys stay whole. */
+  .graph-properties :is(td:last-child, caption) {
+    overflow-wrap: anywhere;
+  }
+
+  /* The id of an edge is in line with the cells, and apart from the table before. */
+  .graph-properties caption {
+    padding: 0.5rem;
+    font-weight: 600;
+  }
+
+  .graph-properties :is(th, td) {
+    height: auto;
+    padding: 0.625rem 0.5rem;
+  }
+
+  /* The keys take the same width in each table, so the values of the tables line up. A longer key widens the column. */
+  .graph-properties :is(th, td):first-child:not(:only-child) {
+    width: 9rem;
+  }
+
+  .graph-tab-row__column > details .layer-wrapper + .layer-wrapper {
+    margin-block-start: 2rem;
+  }
+
+  /* The end of the section, or the total, follows the last row without a rule between. */
+  .graph-usages tbody tr:last-child,
+  .graph-properties tbody tr:last-child,
+  .graph-properties tbody tr:last-child td {
+    border-block-end: 0;
+  }
+
+  .graph-total {
+    margin-block: 0.5rem 0;
+    padding-inline: 0.5rem;
+  }
+}
+
+/* A section too narrow for the type and the path side by side. */
+@container graph-tab-block (width < 40rem) {
+  .graph-usages tbody td:is(:nth-child(2), :nth-child(3)) {
+    grid-column: 1 / 3;
+  }
+
+  .graph-usages tbody td:last-child:not(:first-child) {
+    grid-column: 3;
+  }
 }

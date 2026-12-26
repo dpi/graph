@@ -26,6 +26,9 @@
  * button: the key alone presses the control while the map has the focus (the canvas, clicked or tabbed to, or a
  * control). ? shows each control's key, and each button's label when it shows only its icon; ? again or Escape hides them.
  *
+ * The buttons that change the view (Focus, Fit, Reset and Fullscreen) are in a group. In a narrow column, the group is a
+ * strip of icons over a corner of the canvas (graph-tab-map.css).
+ *
  * @see \Drupal\graph\Ui\Pinto\GraphMap
  */
 #}
@@ -44,6 +47,12 @@
   htmx: '\\Drupal\\Core\\Template\\Attribute',
   revision: 'string',
 } %}
+{% macro button(name, key, label, disabled = false, hidden = false, pressed = null) %}
+  <button type="button" class="button button--small graph-map__button graph-map__{{ name }}" data-graph-map-{{ name }} data-graph-map-key="{{ key }}" title="{{ label }}"{% if pressed %} aria-pressed="{{ pressed }}"{% endif %}{% if disabled %} disabled{% endif %}{% if hidden %} hidden{% endif %}>
+    <span class="graph-map__icon" aria-hidden="true"></span>
+    <span class="graph-map__label"><span class="graph-map__text">{{ label }}</span><kbd class="graph-map__key" aria-hidden="true"></kbd></span>
+  </button>
+{% endmacro %}
 {% set focus_label = 'Focus on @label'|t({'@label': label}) %}
 <section{{ htmx }} class="graph-map" data-graph-map{% if softNavigation %} data-soft-navigation{% endif %} data-endpoint="{{ endpoint }}" data-subject="{{ subject }}" data-hops="{{ hops }}" data-expand="{{ expand }}" data-max-hops="{{ maxHops }}" data-max-nodes="{{ maxNodes }}" data-layout="{{ layout }}" data-button-style="{{ buttonStyle }}" data-revision="{{ revision }}" aria-label="{{ 'Map of what is around it'|t }}">
   <div class="graph-map__toolbar">
@@ -67,18 +76,15 @@
         <input type="number" class="form-element form-element--type-number form-element--extrasmall" min="1" max="{{ maxHops }}" value="{{ expand }}" data-graph-map-step>
         <kbd class="graph-map__key" aria-hidden="true"></kbd>
       </label>
-      {% for button in [
-        {name: 'expand', key: 'e', label: 'Expand'|t, disabled: true},
-        {name: 'focus', key: '.', label: focus_label},
-        {name: 'fit', key: '0', label: 'Fit'|t},
-        {name: 'reset', key: 'backspace', label: 'Reset'|t},
-        {name: 'fullscreen', key: 'f', label: 'Fullscreen'|t, pressed: 'false', hidden: true},
-      ]|filter(button => button.name != 'expand' or expandEnabled) %}
-        <button type="button" class="button button--small graph-map__button graph-map__{{ button.name }}" data-graph-map-{{ button.name }} data-graph-map-key="{{ button.key }}" title="{{ button.label }}"{% if button.pressed %} aria-pressed="{{ button.pressed }}"{% endif %}{% if button.disabled %} disabled{% endif %}{% if button.hidden %} hidden{% endif %}>
-          <span class="graph-map__icon" aria-hidden="true"></span>
-          <span class="graph-map__label"><span class="graph-map__text">{{ button.label }}</span><kbd class="graph-map__key" aria-hidden="true"></kbd></span>
-        </button>
-      {% endfor %}
+      {% if expandEnabled %}
+        {{ _self.button('expand', 'e', 'Expand'|t, disabled = true) }}
+      {% endif %}
+      <div class="graph-map__view">
+        {{ _self.button('focus', '.', focus_label) }}
+        {{ _self.button('fit', '0', 'Fit'|t) }}
+        {{ _self.button('reset', 'backspace', 'Reset'|t) }}
+        {{ _self.button('fullscreen', 'f', 'Fullscreen'|t, hidden = true, pressed = 'false') }}
+      </div>
     </div>
   </div>
   <div class="graph-map__canvas" data-graph-map-canvas tabindex="0" aria-label="{{ 'Map'|t }}">
