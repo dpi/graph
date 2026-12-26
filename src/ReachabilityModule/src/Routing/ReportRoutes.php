@@ -4,49 +4,70 @@ declare(strict_types=1);
 
 namespace Drupal\reachability\Routing;
 
-use Drupal\Core\Routing\RouteSubscriberBase;
+use Drupal\Core\Routing\RouteBuildEvent;
 use Drupal\Core\Routing\RoutingEvents;
 use Drupal\reachability\Report\EnabledReports;
 use Drupal\reachability\Report\ReachabilityReport;
-use Symfony\Component\Routing\RouteCollection;
+use Drupal\system\Controller\SystemController;
+use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\Routing\Route;
 
 /**
- * Removes the routes of disabled report pages (EnabledReports).
+ * Adds the routes of the enabled report pages (EnabledReports), and of the page that lists the reports.
+ *
+ * The subscriber is removed when the UI is disabled (ReachabilityUiPass), so with the UI disabled there are no report
+ * routes. HistoryRoutes and ExportRoutes add a route for each report route, later in the route build.
  *
  * @internal
  */
-final class ReportRoutes extends RouteSubscriberBase {
+final readonly class ReportRoutes implements EventSubscriberInterface {
 
   /**
    * The route of the page that lists the reports.
    */
   public const OVERVIEW = 'reachability.reports';
 
+  /**
+   * The path of the page that lists the reports. The path of each report is under this path.
+   */
+  private const PATH = '/admin/reports/reachability';
+
   public function __construct(
-    private readonly EnabledReports $reports,
+    private EnabledReports $reports,
   ) {
   }
 
   public static function getSubscribedEvents(): array {
-    // Runs before ExportRoutes, which has the default priority.
-    return [RoutingEvents::ALTER => ['onAlterRoutes', 10]];
+    return [RoutingEvents::DYNAMIC => 'onDynamicRoutes'];
   }
 
-  protected function alterRoutes(RouteCollection $collection): void {
+  public function onDynamicRoutes(RouteBuildEvent $event): void {
     $enabled = $this->reports->all();
-    foreach (ReachabilityReport::cases() as $report) {
-      if (!\in_array($report, $enabled, TRUE)) {
-        $collection->remove($report->route());
-      }
-    }
     if ($enabled === []) {
-      $collection->remove(self::OVERVIEW);
+      return;
     }
-    else {
+
+    $collection = $event->getRouteCollection();
+    $collection->add(self::OVERVIEW, new Route(
+      path: self::PATH,
+      defaults: [
+        '_controller' => SystemController::class . '::systemAdminMenuBlockPage',
+        '_title' => 'Reachability',
+      ],
       // A user with the permission of any enabled report can see the overview.
-      \array_map(static fn(ReachabilityReport $report): string => $report->permission(), $enabled)
-          |> (static fn($x) => \implode('+', $x))
-          |> (static fn($x) => $collection->get(self::OVERVIEW)?->setRequirement(key: '_permission', regex: $x,));
+      requirements: ['_permission' => \implode('+', \array_map(static fn(ReachabilityReport $report): string => $report->permission(), $enabled))],
+    ));
+    foreach ($enabled as $report) {
+      $collection->add($report->route(), new Route(
+        path: self::PATH . '/' . $report->value,
+        defaults: [
+          // The leading backslash makes the class resolver call create() of the controller, which adds the filter form
+          // builder. Without the backslash, the class resolver returns the service.
+          '_controller' => '\\' . $report->controller(),
+          '_title' => $report->label()->getUntranslatedString(),
+        ],
+        requirements: ['_permission' => $report->permission()],
+      ));
     }
   }
 

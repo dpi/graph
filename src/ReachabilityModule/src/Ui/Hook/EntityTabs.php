@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Drupal\reachability\Hook;
+namespace Drupal\reachability\Ui\Hook;
 
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\EntityInterface;

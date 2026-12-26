@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Drupal\reachability\Pinto;
+namespace Drupal\reachability\Ui\Pinto;
 
 use Drupal\reachability\Report\Pinto as ReportPinto;
 use Pinto\Attribute\Definition;

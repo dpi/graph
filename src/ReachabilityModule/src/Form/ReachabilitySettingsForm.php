@@ -16,6 +16,8 @@ use Drupal\graph\Settings\GraphRevisions;
 use Drupal\reachability\Report\ReachabilityReport;
 use Drupal\reachability\Settings\ReachabilitySettings;
 use Drupal\reachability\Settings\ReachabilityTabStatus;
+use Drupal\reachability\Ui\ReachabilityUiPass;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * The reachability settings.
@@ -39,6 +41,8 @@ final class ReachabilitySettingsForm extends ConfigFormBase {
     TypedConfigManagerInterface $typedConfigManager,
     protected readonly DateFormatterInterface $dateFormatter,
     protected readonly ReachabilitySettings $settings,
+    #[Autowire(param: ReachabilityUiPass::SET_BY_PARAMETER)]
+    protected readonly bool $uiSetByParameter = FALSE,
   ) {
     parent::__construct($configFactory, $typedConfigManager);
   }
@@ -59,6 +63,27 @@ final class ReachabilitySettingsForm extends ConfigFormBase {
    * @phpstan-return array<string, mixed>
    */
   public function buildForm(array $form, FormStateInterface $form_state): array {
+    $form['ui'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Enable the UI'),
+      '#description' => $this->uiSetByParameter
+        ? $this->t('Disabled by the <code>reachability.ui</code> container parameter, which overrides this setting.')
+        : $this->t('Disables the reports, exports, and tabs. When disabled, URLs are still synced and fetched, and this settings page and the commands are still available.'),
+      '#disabled' => $this->uiSetByParameter,
+    ];
+    // A container parameter overrides the setting, so the disabled field saves nothing.
+    if ($this->uiSetByParameter) {
+      $form['ui']['#default_value'] = $this->settings->uiEnabled();
+    }
+    else {
+      $form['ui']['#config_target'] = new ConfigTarget(
+        'reachability.settings',
+        'ui',
+        fromConfig: static fn(?bool $enabled): bool => $enabled ?? TRUE,
+        toConfig: static fn(int|string|bool $enabled): bool => (bool) $enabled,
+      );
+    }
+
     $graphs = ['' => $this->t('Default graph')];
     foreach (Graph::loadMultiple() as $id => $graph) {
       $graphs[$id] = $graph->label();

@@ -28,7 +28,6 @@ use Drupal\media\MediaInterface;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\node\NodeInterface;
-use Drupal\reachability\DependencyInjection\ReportsPass;
 use Drupal\reachability\EventSubscriber\ReportsSubscriber;
 use Drupal\reachability\Export;
 use Drupal\reachability\Fetch\Fetches;
@@ -39,9 +38,6 @@ use Drupal\reachability\Fetch\FetchRedirects;
 use Drupal\reachability\Fetch\FetchResult;
 use Drupal\reachability\Form\ReachabilitySettingsForm;
 use Drupal\reachability\Form\ReportFilterForm;
-use Drupal\reachability\Hook\EntityTabs;
-use Drupal\reachability\Hook\ReportLinks;
-use Drupal\reachability\Hook\TabStatus;
 use Drupal\reachability\Plugin\Menu\LocalAction\ExportLocalAction;
 use Drupal\reachability\Plugin\Menu\LocalTask\ReachabilityLocalTask;
 use Drupal\reachability\Report as Reports;
@@ -54,6 +50,10 @@ use Drupal\reachability\Settings\ReachabilitySettings;
 use Drupal\reachability\Settings\ReachabilityTabStatus;
 use Drupal\reachability\Sync\UrlSync;
 use Drupal\reachability\Sync\UrlSyncResult;
+use Drupal\reachability\Ui\Hook\EntityTabs;
+use Drupal\reachability\Ui\Hook\ReportLinks;
+use Drupal\reachability\Ui\Hook\TabStatus;
+use Drupal\reachability\Ui\ReachabilityUiPass;
 use Drupal\reachability\Url\GraphUrls;
 use Drupal\reachability\Url\TrackedUrl;
 use Drupal\reachability\Url\TrackedUrls;
@@ -108,7 +108,7 @@ use function Safe\unlink;
 #[Attributes\CoversClass(ReportUrlValueResolver::class)]
 #[Attributes\CoversClass(UrlFilterValueResolver::class)]
 #[Attributes\CoversClass(Export\FormatConverter::class)]
-#[Attributes\CoversClass(ReportsPass::class)]
+#[Attributes\CoversClass(ReachabilityUiPass::class)]
 #[Attributes\CoversClass(ReportRoutes::class)]
 #[Attributes\CoversClass(HistoryRoutes::class)]
 #[Attributes\CoversClass(Reports\UrlHistories::class)]

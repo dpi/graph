@@ -1,14 +1,2 @@
-reachability.links:
-  title: 'Links'
-  route_name: reachability.links
-  base_route: reachability.links
-  weight: 0
-
-reachability.media:
-  title: 'Media'
-  route_name: reachability.media
-  base_route: reachability.links
-  weight: 1
-
 reachability.history:
   deriver: Drupal\reachability\Plugin\Derivative\HistoryLocalTasks

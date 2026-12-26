@@ -1,3 +1,6 @@
+parameters:
+  reachability.ui: true
+
 services:
   _defaults:
     autowire: true
@@ -53,6 +56,8 @@ services:
     tags:
       - { name: console.command }
 
+  # The UI services. ReachabilityUiPass removes each when the UI is disabled, and the controller of each disabled
+  # report.
   Drupal\reachability\Report\EnabledReports: ~
   Drupal\reachability\Report\UrlReport: ~
   Drupal\reachability\Report\UrlReportTable: ~
@@ -77,6 +82,11 @@ services:
   Drupal\reachability\Report\Controller\GraphNodeHistoryController: ~
   Drupal\reachability\Report\EntityUrls: ~
   Drupal\reachability\Report\Controller\EntityReachabilityController: ~
+  # The UI hooks. The classes are outside src/Hook, so ReachabilityUiPass adds the hooks when the UI is enabled.
+  Drupal\reachability\Ui\Hook\EntityTabs: ~
+  Drupal\reachability\Ui\Hook\MediaOperations: ~
+  Drupal\reachability\Ui\Hook\ReportLinks: ~
+  Drupal\reachability\Ui\Hook\TabStatus: ~
 
   # sm registers the message handlers in src/Messenger (#[AsMessageHandler]), and sm_scheduler the schedules
   # (#[AsSchedule]).
