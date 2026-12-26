@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Dpi\Graph\Bridge\Drupal\Source;
 
+use Dpi\Graph\Bridge\Drupal as Bridge;
 use Symfony\Component\Serializer\Normalizer\BackedEnumNormalizer;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
@@ -35,11 +36,12 @@ final readonly class SourceSettingsSerializer
     }
 
     /**
-     * Makes the serializer with the Symfony normalizers for objects and enums.
+     * Makes the serializer with the normalizers for objects, enums and
+     * revision states.
      */
     public static function create(): self
     {
-        return new self(serializer: new Serializer([new BackedEnumNormalizer(), new PropertyNormalizer(nameConverter: new HyphenCaseNameConverter())]));
+        return new self(serializer: new Serializer([new BackedEnumNormalizer(), new Bridge\Revision\RevisionStatesNormalizer(), new PropertyNormalizer(nameConverter: new HyphenCaseNameConverter())]));
     }
 
     /**

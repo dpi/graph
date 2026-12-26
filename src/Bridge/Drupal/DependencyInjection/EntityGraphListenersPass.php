@@ -128,15 +128,11 @@ final class EntityGraphListenersPass implements CompilerPassInterface
         // namespace enables the listeners of both entries.
         $dispatchers = [];
         $enabled = [];
-        $entitySettings = [];
         $sourceSettings = [];
         foreach ($this->namespaces as $namespace) {
             $key = $namespace->key();
             $dispatchers[$key] = self::DISPATCHER . '.' . $key;
             $enabled[$key] = [...$enabled[$key] ?? [], ...$namespace->listeners];
-            if (null !== $namespace->entities) {
-                $entitySettings[$key] = $namespace->entities;
-            }
             // When two entries have the same namespace, the settings of a
             // source come from the last entry that has the source.
             $sourceSettings[$key] = $namespace->sources + ($sourceSettings[$key] ?? []);
@@ -186,11 +182,6 @@ final class EntityGraphListenersPass implements CompilerPassInterface
                 ->setArguments([
                     new Reference(self::DISPATCHER),
                     new Reference(self::NAMESPACE_DISPATCHERS),
-                    // The container cannot hold objects, so the settings are
-                    // stored as a string and rebuilt by the factory.
-                    (new Definition(Bridge\Source\EntitySettingsByNamespace::class))
-                        ->setFactory([Bridge\Source\EntitySettingsByNamespace::class, 'unserialize'])
-                        ->setArguments([Bridge\Source\EntitySettingsByNamespace::of($entitySettings)->serialize()]),
                     $sourceSettings,
                     new Reference(Bridge\Source\SourceSettingsSerializer::class),
                 ])

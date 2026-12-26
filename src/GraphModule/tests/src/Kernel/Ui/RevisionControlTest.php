@@ -12,6 +12,7 @@ use Drupal\Core\Form\FormState;
 use Drupal\graph\Entity\Graph;
 use Drupal\graph\Form\GraphEntitiesForm;
 use Drupal\graph\Settings\GraphRevisions;
+use Drupal\graph\Settings\GraphSourceSettings;
 use Drupal\graph\Ui\Controller\GraphController;
 use Drupal\graph\Ui\Controller\GraphNeighborhoodController;
 use Drupal\graph\Ui\GraphTabAccess;
@@ -178,7 +179,8 @@ final class RevisionControlTest extends GraphTabTestBase {
    */
   public function testRecorded(): void {
     $graph = Graph::create(['id' => 'site', 'label' => 'Site', 'connection' => 'drupal']);
-    $graph->setEntitySettings(Bridge\Source\EntitySettings::of(Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current, Bridge\Revision\RevisionState::Future)))->save();
+    $settings = $this->container->get(GraphSourceSettings::class);
+    $settings->set($graph, Bridge\Source\EntityGraphSource::class, new Bridge\Source\EntitySettings(revisions: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Current, Bridge\Revision\RevisionState::Future)))->save();
     $this->config('graph.settings')->set('default-graph', 'site')->save();
     $control = $this->container->get(GraphRevisions::class);
     self::assertFalse($control->defaultGraphStates()->has(Bridge\Revision\RevisionState::Past));
@@ -187,7 +189,7 @@ final class RevisionControlTest extends GraphTabTestBase {
     self::assertSame(Bridge\Revision\RevisionState::Future, $control->fromQuery('future'));
     self::assertSame([Bridge\Revision\RevisionState::Current, Bridge\Revision\RevisionState::Future], \array_column($this->tab(Bridge\Revision\RevisionState::Current)->control->options ?? [], 'state'));
 
-    $graph->setEntitySettings(Bridge\Source\EntitySettings::of(Bridge\Revision\RevisionStates::none()))->save();
+    $settings->set($graph, Bridge\Source\EntityGraphSource::class, new Bridge\Source\EntitySettings(revisions: Bridge\Revision\RevisionStates::none()))->save();
     self::assertNull($this->tab(Bridge\Revision\RevisionState::Current)->control, 'Current only: no control');
   }
 
@@ -209,25 +211,63 @@ final class RevisionControlTest extends GraphTabTestBase {
   }
 
   /**
-   * Tests that the Entities page saves the revision states that each graph records, and always saves Current.
+   * Tests that the Entities page saves the default revision states, and the revision states of a customised graph.
+   *
+   * Current is always saved. The entity settings of a graph are removed when the graph is no longer customised.
    */
   public function testEntitiesForm(): void {
-    $graph = Graph::create(['id' => 'site', 'label' => 'Site', 'connection' => 'drupal']);
-    $graph->save();
-    self::assertSame(['current', 'future'], $graph->entitySettings()->toArray()['revisions'], 'A new graph records no past revisions');
+    $settings = $this->container->get(GraphSourceSettings::class);
+    Graph::create(['id' => 'site', 'label' => 'Site', 'connection' => 'drupal'])->save();
+    $states = static fn (?Bridge\Source\EntitySettings $entities): ?array => $entities?->revisions->values();
+    self::assertSame(['current', 'future'], $states($settings->default(Bridge\Source\EntityGraphSource::class)), 'No past revisions are recorded by default');
+    self::assertNull($settings->of($this->graph(), Bridge\Source\EntityGraphSource::class), 'A new graph uses the default entity settings');
 
-    $form_state = (new FormState())->setValues(['revisions' => [
-      'past' => ['site' => 0],
-      'current' => ['site' => 0],
-      'future' => ['site' => 1],
-    ]]);
+    // The default states. NULL unchecks a checkbox when a form is submitted from code.
+    $this->submitEntities(['past' => 1, 'current' => NULL, 'future' => NULL], NULL);
+    self::assertSame(['past', 'current'], $states($settings->default(Bridge\Source\EntityGraphSource::class)), 'Current cannot be turned off');
+    self::assertSame(['drupal-entities' => ['revisions' => ['past', 'current']]], $this->config('graph.settings')->get('source-settings'));
+    self::assertNull($settings->of($this->graph(), Bridge\Source\EntityGraphSource::class));
+    $this->assertConfigSchemaByName('graph.settings');
+
+    // The states of a customised graph replace the default states.
+    $this->submitEntities(['past' => 1, 'current' => NULL, 'future' => NULL], ['past' => NULL, 'current' => NULL, 'future' => 1]);
+    self::assertSame(['current', 'future'], $states($settings->of($this->graph(), Bridge\Source\EntityGraphSource::class)));
+    self::assertSame(['drupal-entities' => ['revisions' => ['current', 'future']]], $this->config('graph.graph.site')->get('source-settings'));
+    self::assertSame(['past', 'current'], $states($settings->default(Bridge\Source\EntityGraphSource::class)));
+    $this->assertConfigSchemaByName('graph.graph.site');
+
+    // A graph that is no longer customised uses the default states.
+    $this->submitEntities(['past' => 1, 'current' => NULL, 'future' => NULL], NULL);
+    self::assertNull($settings->of($this->graph(), Bridge\Source\EntityGraphSource::class));
+    self::assertSame([], $this->config('graph.graph.site')->get('source-settings'));
+  }
+
+  /**
+   * Submits the Entities page.
+   *
+   * @param array<string, int|null> $default
+   *   The value of the box of each default revision state, keyed by state.
+   * @param array<string, int|null>|null $site
+   *   The value of the box of each revision state of the `site` graph, keyed by state. NULL for a graph that is not
+   *   customised.
+   */
+  private function submitEntities(array $default, ?array $site): void {
+    $form_state = (new FormState())->setValues([
+      'revisions' => $default,
+      'graphs' => ['site' => ['override' => $site === NULL ? NULL : 1, 'revisions' => $site ?? ['past' => NULL, 'current' => NULL, 'future' => NULL]]],
+    ]);
     $this->container->get('form_builder')->submitForm(GraphEntitiesForm::class, $form_state);
     self::assertSame([], $form_state->getErrors());
+  }
 
+  /**
+   * Loads the `site` graph.
+   */
+  private function graph(): Graph {
     $graph = Graph::load('site');
     self::assertInstanceOf(Graph::class, $graph);
-    self::assertSame(['current', 'future'], $graph->entitySettings()->toArray()['revisions'], 'Current cannot be turned off');
-    $this->assertConfigSchemaByName('graph.graph.site');
+
+    return $graph;
   }
 
   /**

@@ -9,19 +9,28 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Htmx\Htmx;
-use Drupal\Core\Url;
 use Drupal\graph\Entity\Graph;
 use Drupal\graph\Settings\GraphRevisions;
+use Drupal\graph\Settings\GraphSourceSettings;
 
 /**
- * Shows the Entities page, where the entity settings of each graph are edited.
+ * Shows the Entities page, where the entity settings are edited.
+ *
+ * The page is a table with a row per setting. The first column has the default entity settings, which apply to every
+ * graph. Each graph has a column, and can be customised with entity settings that replace the default entity settings.
  *
  * @internal
  */
 final class GraphEntitiesForm extends FormBase {
 
+  /**
+   * The key of the table row that has the box that customises each graph.
+   */
+  private const CUSTOMISE = 'customise_row';
+
   public function __construct(
     protected readonly EntityTypeManagerInterface $entityTypeManager,
+    protected readonly GraphSourceSettings $sourceSettings,
   ) {
   }
 
@@ -35,25 +44,69 @@ final class GraphEntitiesForm extends FormBase {
    */
   public function buildForm(array $form, FormStateInterface $form_state): array {
     $graphs = $this->graphs();
-    if ($graphs === []) {
-      $this->messenger()->addWarning($this->t('Entity settings are set per graph. <a href=":add">Add a graph</a> to continue.', [
-        ':add' => Url::fromRoute('entity.graph.add_form')->toString(),
-      ]));
-    }
+    $default = $this->sourceSettings->default(Bridge\Source\EntityGraphSource::class);
 
+    // The checkbox columns come first, then the setting column.
+    $form['revisions'] = [
+      '#type' => 'table',
+      '#caption' => $this->t('Revisions'),
+      '#header' => [
+        'default' => $this->t('Default'),
+        ...\array_map(static fn (Graph $graph): string => (string) ($graph->label() ?? $graph->id()), $graphs),
+        'option' => $this->t('Revision'),
+      ],
+    ];
+
+    // The first row has the box that customises each graph.
     $rows = [];
-    foreach (Bridge\Revision\RevisionState::cases() as $state) {
-      $rows[$state->value] = [
-        'label' => GraphRevisions::label($state),
-        'description' => GraphRevisions::description($state),
-        'checked' => static fn (Graph $graph): bool => $graph->entitySettings()->records($state),
-        'locked' => $state === Bridge\Revision\RevisionState::Current,
+    $customised = [];
+    $rows[self::CUSTOMISE]['default'] = [];
+    foreach ($graphs as $graphId => $graph) {
+      $customised[$graphId] = $this->sourceSettings->of($graph, Bridge\Source\EntityGraphSource::class);
+      $rows[self::CUSTOMISE][$graphId] = [
+        '#type' => 'checkbox',
+        '#title' => $this->t('Customise the entity settings of %graph', ['%graph' => $graph->label() ?? $graphId]),
+        '#title_display' => 'invisible',
+        '#default_value' => $customised[$graphId] !== NULL,
+        '#parents' => ['graphs', $graphId, 'override'],
       ];
     }
-    $form['revisions'] = $this->matrix($graphs, $this->t('Revisions'), $this->t('Revision'), $rows);
+    $rows[self::CUSTOMISE]['option'] = $this->labelled(
+      $this->t('Customise'),
+      $this->t('The entity settings chosen for a customised graph replace the default entity settings for the graph.'),
+    );
+
+    foreach (Bridge\Revision\RevisionState::cases() as $state) {
+      // Current is always recorded, so the box is checked and cannot be unchecked.
+      $locked = $state === Bridge\Revision\RevisionState::Current;
+      $rows[$state->value]['default'] = [
+        '#type' => 'checkbox',
+        '#title' => $this->t('%option by default', ['%option' => GraphRevisions::label($state)]),
+        '#title_display' => 'invisible',
+        '#default_value' => $locked || $default->records($state),
+        '#disabled' => $locked,
+        '#parents' => ['revisions', $state->value],
+      ];
+      foreach ($graphs as $graphId => $graph) {
+        $rows[$state->value][$graphId] = [
+          '#type' => 'checkbox',
+          '#title' => $this->t('%option for %graph', ['%option' => GraphRevisions::label($state), '%graph' => $graph->label() ?? $graphId]),
+          '#title_display' => 'invisible',
+          '#default_value' => $locked || ($customised[$graphId] ?? $default)->records($state),
+          '#disabled' => $locked,
+          '#parents' => ['graphs', $graphId, 'revisions', $state->value],
+          // The box of a graph that is not customised cannot be changed.
+          '#states' => $locked ? [] : [
+            'disabled' => [':input[name="graphs[' . $graphId . '][override]"]' => ['checked' => FALSE]],
+          ],
+        ];
+      }
+      $rows[$state->value]['option'] = $this->labelled(GraphRevisions::label($state), GraphRevisions::description($state));
+    }
+    $form['revisions'] += $rows;
     $form['revisions_help'] = [
       '#type' => 'item',
-      '#description' => $this->t('The revisions of each entity the graph records. Current is always recorded. An entity that is not published has no current revision. A revision of an embedded entity, such as a paragraph, gets the states of the host revisions that use the embedded revision. Recording past revisions reads every revision of every entity, which makes seeding slower on a site with long histories. Seed the graph again after saving.'),
+      '#description' => $this->t('The revisions of each entity the graph records. The default applies to every graph that is not customised. Current is always recorded. An entity that is not published has no current revision. A revision of an embedded entity, such as a paragraph, gets the states of the host revisions that use the embedded revision. Recording past revisions reads every revision of every entity, which makes seeding slower on a site with long histories. Seed the graph again after saving.'),
     ];
 
     $form['actions'] = ['#type' => 'actions'];
@@ -61,7 +114,6 @@ final class GraphEntitiesForm extends FormBase {
       '#type' => 'submit',
       '#value' => $this->t('Save'),
       '#button_type' => 'primary',
-      '#access' => $graphs !== [],
     ];
 
     // Changing a checkbox submits the form, the same as the Save button. The messages in the response replace the
@@ -82,33 +134,37 @@ final class GraphEntitiesForm extends FormBase {
    * @phpstan-param array<mixed> $form
    */
   public function submitForm(array &$form, FormStateInterface $form_state): void {
-    $checked = (array) $form_state->getValue('revisions');
-    $changed = FALSE;
-    foreach ($this->graphs() as $graphId => $graph) {
-      $before = $graph->entitySettings();
-      $states = [];
-      foreach (Bridge\Revision\RevisionState::cases() as $state) {
-        $row = $checked[$state->value] ?? [];
-        if (\is_array($row) && !empty($row[$graphId])) {
-          $states[] = $state;
-        }
-      }
-      $after = Bridge\Source\EntitySettings::of(Bridge\Revision\RevisionStates::of(...$states));
-      if ($after->toArray() === $before->toArray()) {
-        continue;
-      }
+    $graphs = $this->graphs();
+    $before = \array_map($this->used(...), $graphs);
 
+    $changed = FALSE;
+    $default = self::chosen($form_state->getValue('revisions'));
+    if ($default->revisions->values() !== $this->sourceSettings->default(Bridge\Source\EntityGraphSource::class)->revisions->values()) {
+      $this->sourceSettings->setDefault(Bridge\Source\EntityGraphSource::class, $default);
+      $changed = TRUE;
+    }
+    foreach ($graphs as $graphId => $graph) {
+      $values = $form_state->getValue(['graphs', $graphId]);
+      $values = \is_array($values) ? $values : [];
+      $settings = empty($values['override']) ? NULL : self::chosen($values['revisions'] ?? []);
+      if ($settings?->revisions->values() !== $this->sourceSettings->of($graph, Bridge\Source\EntityGraphSource::class)?->revisions->values()) {
+        $this->sourceSettings->set($graph, Bridge\Source\EntityGraphSource::class, $settings)->save();
+        $changed = TRUE;
+      }
+    }
+
+    // Say what each graph records now, whether the default or the graph changed.
+    foreach ($graphs as $graphId => $graph) {
+      $after = $this->used($graph);
       $label = $graph->label() ?? $graphId;
       foreach (Bridge\Revision\RevisionState::cases() as $state) {
-        if ($after->records($state) && !$before->records($state)) {
+        if ($after->records($state) && !$before[$graphId]->records($state)) {
           $this->messenger()->addStatus($this->t('%graph now records %state revisions.', ['%graph' => $label, '%state' => GraphRevisions::label($state)]));
         }
-        elseif (!$after->records($state) && $before->records($state)) {
+        elseif (!$after->records($state) && $before[$graphId]->records($state)) {
           $this->messenger()->addStatus($this->t('%graph no longer records %state revisions.', ['%graph' => $label, '%state' => GraphRevisions::label($state)]));
         }
       }
-      $graph->setEntitySettings($after)->save();
-      $changed = TRUE;
     }
 
     // The container keeps the graphs as built until the next rebuild.
@@ -121,72 +177,39 @@ final class GraphEntitiesForm extends FormBase {
   }
 
   /**
-   * Builds a table of checkboxes, a column per graph and a row per option.
-   *
-   * The header has two rows. The first row has one cell above all the graph columns, which says that the columns are
-   * graphs. The second row has the label of each graph. The checkbox columns come first, then the option column. A
-   * locked option is checked and cannot be unchecked.
-   *
-   * @param array<string, \Drupal\graph\Entity\Graph> $graphs
-   *   The graphs, keyed by id.
-   * @param \Drupal\Core\StringTranslation\TranslatableMarkup $caption
-   *   The caption of the table.
-   * @param \Drupal\Core\StringTranslation\TranslatableMarkup $option
-   *   The header of the option column.
-   * @param array<string, array{label: \Stringable, description: \Stringable, checked: \Closure(\Drupal\graph\Entity\Graph): bool, locked: bool}> $options
-   *   The rows, keyed by option.
-   *
-   * @phpstan-return array<string|int, mixed>
+   * Gets the entity settings that a graph uses: the entity settings of the graph, or else the default.
    */
-  private function matrix(array $graphs, \Stringable $caption, \Stringable $option, array $options): array {
-    $table = [
-      '#type' => 'table',
-      '#caption' => $caption,
-      '#header' => ($graphs === [] ? [] : [
-        'graphs' => ['data' => $this->t('Graphs'), 'colspan' => \count($graphs), 'scope' => 'colgroup'],
-      ]) + [
-        'option' => $option,
-      ],
-      '#empty' => $this->t('There is nothing to choose.'),
-    ];
-    $rows = [];
-    if ($graphs !== []) {
-      foreach ($graphs as $graphId => $graph) {
-        $rows['graphs'][$graphId] = [
-          '#wrapper_attributes' => ['header' => TRUE, 'scope' => 'col'],
-          '#plain_text' => (string) ($graph->label() ?? $graphId),
-        ];
-      }
-      $rows['graphs']['option'] = ['#wrapper_attributes' => ['header' => TRUE]];
-    }
-    foreach ($options as $key => $row) {
-      foreach ($graphs as $graphId => $graph) {
-        $rows[$key][$graphId] = [
-          '#type' => 'checkbox',
-          '#title' => $this->t('%option for %graph', ['%option' => $row['label'], '%graph' => $graph->label() ?? $graphId]),
-          '#title_display' => 'invisible',
-          '#default_value' => $row['locked'] || $row['checked']($graph),
-          '#disabled' => $row['locked'],
-        ];
-      }
-      // The label and the description are block elements, so the label is above the description.
-      $rows[$key]['option'] = [
-        'label' => [
-          '#type' => 'html_tag',
-          '#tag' => 'div',
-          '#attributes' => ['class' => ['form-item__label']],
-          'text' => ['#plain_text' => (string) $row['label']],
-        ],
-        'description' => [
-          '#type' => 'html_tag',
-          '#tag' => 'div',
-          '#attributes' => ['class' => ['form-item__description']],
-          'text' => ['#plain_text' => (string) $row['description']],
-        ],
-      ];
-    }
+  private function used(Graph $graph): Bridge\Source\EntitySettings {
+    return $this->sourceSettings->of($graph, Bridge\Source\EntityGraphSource::class) ?? $this->sourceSettings->default(Bridge\Source\EntityGraphSource::class);
+  }
 
-    return $table + $rows;
+  /**
+   * Gets the entity settings with the revision states that are checked in the submitted checkboxes, keyed by state.
+   */
+  private static function chosen(mixed $value): Bridge\Source\EntitySettings {
+    return new Bridge\Source\EntitySettings(revisions: Bridge\Revision\RevisionStates::fromValues(\array_keys(\array_filter(\is_array($value) ? $value : []))));
+  }
+
+  /**
+   * Builds a label above a description, for a cell of the table.
+   *
+   * @phpstan-return array<string, mixed>
+   */
+  private function labelled(\Stringable $label, \Stringable $description): array {
+    return [
+      'label' => [
+        '#type' => 'html_tag',
+        '#tag' => 'div',
+        '#attributes' => ['class' => ['form-item__label']],
+        'text' => ['#plain_text' => (string) $label],
+      ],
+      'description' => [
+        '#type' => 'html_tag',
+        '#tag' => 'div',
+        '#attributes' => ['class' => ['form-item__description']],
+        'text' => ['#plain_text' => (string) $description],
+      ],
+    ];
   }
 
   /**

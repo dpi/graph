@@ -24,6 +24,7 @@ final readonly class GraphRevisions {
   public function __construct(
     private ConfigFactoryInterface $configFactory,
     private EntityTypeManagerInterface $entityTypeManager,
+    private GraphSourceSettings $sourceSettings,
   ) {
   }
 
@@ -37,7 +38,11 @@ final readonly class GraphRevisions {
     $id = $this->configFactory->get('graph.settings')->get('default-graph');
     $graph = \is_string($id) && $id !== '' ? $this->entityTypeManager->getStorage('graph')->load($id) : NULL;
 
-    return ($graph instanceof Graph ? $graph->entitySettings() : Bridge\Source\EntitySettings::of(Bridge\Revision\RevisionStates::all()))->revisions;
+    if (!$graph instanceof Graph) {
+      return Bridge\Revision\RevisionStates::all();
+    }
+
+    return ($this->sourceSettings->of($graph, Bridge\Source\EntityGraphSource::class) ?? $this->sourceSettings->default(Bridge\Source\EntityGraphSource::class))->revisions;
   }
 
   /**

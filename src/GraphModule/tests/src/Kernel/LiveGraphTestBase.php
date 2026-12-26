@@ -26,6 +26,7 @@ use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\graph\Entity\Graph;
 use Drupal\graph\Settings\GraphSources;
+use Drupal\graph\Settings\GraphSourceSettings;
 use Drupal\graph\Sync\GraphUpdates;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\language\Entity\ConfigurableLanguage;
@@ -162,7 +163,7 @@ abstract class LiveGraphTestBase extends KernelTestBase {
 
     $site = Graph::create(['id' => 'site', 'label' => 'Site', 'connection' => 'drupal', 'updates' => GraphUpdates::Live->value]);
     // The graph records every revision state, past revisions included, so the tests can read each state.
-    $site->setEntitySettings(EntitySettings::of(RevisionStates::all()));
+    $this->container->get(GraphSourceSettings::class)->set($site, EntityGraphSource::class, new EntitySettings(revisions: RevisionStates::all()));
     $site->setSources($this->container->get(GraphSources::class)->own())->save();
     // The graph enables the features enabled by default, in the rebuilt container.
     $this->container->get('kernel')->rebuildContainer();
@@ -405,7 +406,9 @@ abstract class LiveGraphTestBase extends KernelTestBase {
    * The entities are loaded with the entity settings of the `site` graph.
    */
   private function seed(GraphStoreInterface $graph): void {
-    $settings = Graph::load('site')?->entitySettings();
+    $site = Graph::load('site');
+    self::assertInstanceOf(Graph::class, $site);
+    $settings = $this->container->get(GraphSourceSettings::class)->of($site, EntityGraphSource::class);
     foreach (GraphSources::OWN as $class) {
       $source = $this->container->get($class);
       GraphSourceLoader::load($source instanceof EntityGraphSource ? $source->withEntitySettings($settings) : $source, $graph);

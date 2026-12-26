@@ -27,22 +27,6 @@ graph.graph.*:
       sequence:
         type: string
         label: 'A feature, by id'
-    entities:
-      type: mapping
-      label: 'The entity settings of the graph'
-      mapping:
-        revisions:
-          type: sequence
-          label: 'The revision states the graph records: past, current and future. The current state is always recorded. Default: current and future'
-          sequence:
-            type: string
-            label: 'A revision state'
-            constraints:
-              Choice:
-                choices:
-                  - past
-                  - current
-                  - future
     source-settings:
       type: sequence
       label: 'The settings of the sources of the graph, by source name. The settings of a source replace the default settings of the source (graph.settings source-settings). A source that is not listed uses the default settings. Built into the container'

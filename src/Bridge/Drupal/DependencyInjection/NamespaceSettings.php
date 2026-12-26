@@ -26,11 +26,9 @@ final readonly class NamespaceSettings
      * @param list<string> $listeners
      *   the ids of the listeners enabled for the namespace
      *   (EntityGraphListenersPass::LISTENER_CLASSES)
-     * @param Bridge\Source\EntitySettings|null $entities
-     *   the entity settings of the namespace, or null for the default settings
      * @param array<string, array<mixed>> $sources
      *   the settings of each source for the namespace, by source name, such
-     *   as `drupal-menus`, as arrays (SourceSettingsSerializer::normalize()).
+     *   as `drupal-entities`, as arrays (SourceSettingsSerializer::normalize()).
      *   A source that is not in the array uses the default settings of the
      *   source.
      */
@@ -38,7 +36,6 @@ final readonly class NamespaceSettings
         public string $connection,
         public ?string $namespace,
         public array $listeners = [],
-        public ?Bridge\Source\EntitySettings $entities = null,
         public array $sources = [],
     ) {
     }

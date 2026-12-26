@@ -78,14 +78,13 @@ final class RevisionStatesTest extends TestCase
      */
     public function testEntitySettings(): void
     {
-        self::assertSame(['revisions' => ['current', 'future']], Bridge\Source\EntitySettings::of()->toArray());
-        self::assertSame(['revisions' => ['current', 'future']], Bridge\Source\EntitySettings::fromArray([])->toArray(), 'Missing: current and future');
-        self::assertSame(['revisions' => ['past', 'current', 'future']], Bridge\Source\EntitySettings::of(Bridge\Revision\RevisionStates::all())->toArray());
-        $settings = Bridge\Source\EntitySettings::fromArray(['revisions' => ['future']]);
-        self::assertSame(['revisions' => ['current', 'future']], $settings->toArray());
+        self::assertSame(['current', 'future'], new Bridge\Source\EntitySettings()->revisions->values());
+        self::assertSame(['past', 'current', 'future'], new Bridge\Source\EntitySettings(revisions: Bridge\Revision\RevisionStates::all())->revisions->values());
+        $settings = new Bridge\Source\EntitySettings(revisions: Bridge\Revision\RevisionStates::of(Bridge\Revision\RevisionState::Future));
+        self::assertSame(['current', 'future'], $settings->revisions->values());
         self::assertTrue($settings->records(Bridge\Revision\RevisionState::Current));
         self::assertFalse($settings->records(Bridge\Revision\RevisionState::Past));
-        self::assertSame(['revisions' => ['current']], Bridge\Source\EntitySettings::fromArray(['revisions' => []])->toArray());
+        self::assertSame(['current'], new Bridge\Source\EntitySettings(revisions: Bridge\Revision\RevisionStates::none())->revisions->values());
     }
 
     /**

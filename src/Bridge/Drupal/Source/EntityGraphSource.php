@@ -40,13 +40,15 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  * edge may only point at a node that exists, and a target can come later than
  * the entity that references the target. manifest() collects one entity as a
  * chunk of one (EntityGraphSync).
+ *
+ * @implements ConfigurableSourceInterface<EntitySettings>
  */
 #[Source\AsGraphSource(
     name: 'drupal-entities',
     label: 'Content entities',
     description: 'Every content entity of every type, not only nodes: media, users, taxonomy terms, files, block content and the rest, the references between them, and their URLs.',
 )]
-final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Source\Facet\FacetProviderInterface, Source\StepSourceInterface
+final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Source\Facet\FacetProviderInterface, Source\StepSourceInterface, ConfigurableSourceInterface
 {
     use Sync\FromManifests;
 
@@ -129,7 +131,7 @@ final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Sour
 
     /**
      * The entity settings to use, or null to use the settings of the current
-     * namespace (EntityGraphDispatcherLocator::currentEntitySettings()).
+     * namespace (EntityGraphDispatcherLocator::currentSourceSettings()).
      */
     private ?EntitySettings $settings = null;
 
@@ -138,7 +140,7 @@ final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Sour
     /**
      * @param EntityGraphDispatcherLocator|null $namespaces
      *   the entity settings of each namespace. When null, the default
-     *   settings are used (EntitySettings::of()).
+     *   settings are used (EntitySettings).
      */
     public function __construct(
         private readonly EntityTypeManagerInterface $entityTypeManager,
@@ -151,6 +153,11 @@ final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Sour
         private readonly ?EntityGraphDispatcherLocator $namespaces = null,
     ) {
         $this->revisions = new Bridge\Revision\RevisionResolver($entityTypeManager, $ids);
+    }
+
+    public static function settingsClass(): string
+    {
+        return EntitySettings::class;
     }
 
     /**
@@ -173,7 +180,7 @@ final class EntityGraphSource implements Bridge\Sync\OriginSourceInterface, Sour
      */
     public function entitySettings(): EntitySettings
     {
-        return $this->settings ?? $this->namespaces?->currentEntitySettings() ?? EntitySettings::of();
+        return $this->settings ?? $this->namespaces?->currentSourceSettings(self::class) ?? new EntitySettings();
     }
 
     /**

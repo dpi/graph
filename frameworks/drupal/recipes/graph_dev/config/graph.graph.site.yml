@@ -37,9 +37,10 @@ listeners:
   - link-field
   - front-page
   - missing-entities
-entities:
-  revisions:
-    - past
-    - current
-    - future
+source-settings:
+  drupal-entities:
+    revisions:
+      - past
+      - current
+      - future
 updates: live
