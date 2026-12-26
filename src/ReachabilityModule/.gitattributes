@@ -1,5 +1,6 @@
 /.gitattributes export-ignore
 /.gitlab-ci.yml export-ignore
+/assets export-ignore
 /.twig-cs-fixer.dist.php export-ignore
 /ide-twig.json export-ignore
 /patches export-ignore
@@ -7,3 +8,5 @@
 /tests export-ignore
 
 /patches/*.patch gitlab-generated
+/css/*.css gitlab-generated
+/js/*.js gitlab-generated

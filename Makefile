@@ -26,6 +26,23 @@ fix-twig:
 	cd frameworks/drupal && vendor/bin/twig-cs-fixer fix --config=web/modules/custom/auditfiles/.twig-cs-fixer.dist.php
 	cd frameworks/drupal && vendor/bin/twig-cs-fixer fix --config=web/modules/custom/reachability/.twig-cs-fixer.dist.php
 
+# Compiles the scripts and stylesheets of the Drupal modules (build.mjs). The compiled files are committed.
+.PHONY: assets assets-watch assets-fix assets-check
+assets: node_modules
+	pnpm run build
+assets-watch: node_modules
+	pnpm run watch
+# Formats the sources, applies the safe lint fixes, and compiles.
+assets-fix: node_modules
+	pnpm run fix
+# Checks the types, the lint rules and the format of the sources, and fails when a compiled file is stale.
+assets-check: node_modules
+	pnpm run check
+
+node_modules: package.json pnpm-lock.yaml
+	pnpm install --frozen-lockfile
+	@touch node_modules
+
 code-coverage-local:
 	XDEBUG_MODE=coverage vendor/bin/phpunit --coverage-html coverage-html
 

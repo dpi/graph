@@ -1,0 +1,273 @@
+/* The Graph tab: each section's total, a quiet note under its table. */
+.graph-total {
+  margin-block-start: 0.25rem;
+  font-size: 0.875em;
+  font-style: italic;
+  text-align: end;
+  opacity: 0.75;
+}
+
+/* Badges: what each node is, by colour, in the Type column and on paths. Each kind sets its own three colours, light
+ * and dark: light-dark() follows the page's colour scheme, which Gin makes dark in dark mode (and in auto, when the
+ * system is dark); a theme that sets none stays light. */
+.graph-badge {
+  --graph-badge-bg: light-dark(#eef0f3, #2b2e33);
+  --graph-badge-fg: light-dark(#3c4048, #d3d6dc);
+  --graph-badge-border: light-dark(#d5d9df, #44484f);
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.0625rem 0.5rem;
+  border: 1px solid var(--graph-badge-border);
+  /* Not a pill: a long badge (a base URL) wraps, and a pill's ends would bulge around its lines. */
+  border-radius: 0.5rem;
+  background: var(--graph-badge-bg);
+  color: var(--graph-badge-fg);
+  font-size: 0.8125em;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  vertical-align: baseline;
+}
+
+.graph-badge a {
+  color: inherit;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 0.15em;
+}
+
+.graph-badge a:hover,
+.graph-badge a:focus {
+  text-decoration-color: currentColor;
+}
+
+/* Content that stands on its own: a page, media, a term, a person. */
+.graph-badge--content {
+  --graph-badge-bg: light-dark(#e7f0fe, #1b2a45);
+  --graph-badge-fg: light-dark(#1849a9, #a8c8ff);
+  --graph-badge-border: light-dark(#c3d7fb, #2e4673);
+}
+
+/* Inside other content: a paragraph, an inline block, a Layout Builder section. */
+.graph-badge--embedded {
+  --graph-badge-bg: light-dark(#f3ecfd, #2d2340);
+  --graph-badge-fg: light-dark(#5b2a9e, #d4bcff);
+  --graph-badge-border: light-dark(#dccbf7, #4a3a69);
+}
+
+/* Configuration: a content type, a vocabulary, a menu, a block. */
+.graph-badge--config {
+  --graph-badge-bg: light-dark(#eef0f3, #2b2e33);
+  --graph-badge-fg: light-dark(#3c4048, #d3d6dc);
+  --graph-badge-border: light-dark(#d5d9df, #44484f);
+}
+
+/* A file in one of the site file systems. */
+.graph-badge--file {
+  --graph-badge-bg: light-dark(#fdf3df, #3a2e14);
+  --graph-badge-fg: light-dark(#7a4f00, #f3cf86);
+  --graph-badge-border: light-dark(#f2dca8, #5c4920);
+}
+
+/* Another site's page or video. */
+.graph-badge--remote {
+  --graph-badge-bg: light-dark(#e2f5f5, #14363a);
+  --graph-badge-fg: light-dark(#0b5d63, #8fdde3);
+  --graph-badge-border: light-dark(#b5e3e6, #22555b);
+}
+
+/* A URL of the site, at one of its base URLs. */
+.graph-badge--url {
+  --graph-badge-bg: light-dark(#e6f4ea, #18331f);
+  --graph-badge-fg: light-dark(#1e6b34, #9ad9aa);
+  --graph-badge-border: light-dark(#bfe3c8, #2a5233);
+}
+
+/* The front page. */
+.graph-badge--front {
+  --graph-badge-bg: light-dark(#fde8f1, #3d1c2c);
+  --graph-badge-fg: light-dark(#9c1f5c, #f6a8cc);
+  --graph-badge-border: light-dark(#f7c6dc, #613049);
+}
+
+/* A menu link or a theme region that is no entity. */
+.graph-badge--structure {
+  --graph-badge-bg: light-dark(#ebedfc, #22253f);
+  --graph-badge-fg: light-dark(#3a3f99, #b9beff);
+  --graph-badge-border: light-dark(#cdd1f6, #3b4070);
+}
+
+/* A path: the references (edges) between the nodes (badges), from the user to what it uses. A reference is no badge:
+ * its fields, in italics, with a dashed rule under them, so it reads as the link between two things, not a thing. */
+.graph-path {
+  line-height: 1.9;
+}
+
+.graph-path__edge {
+  border-block-end: 1px dashed light-dark(#9aa1ab, #6b717a);
+  color: light-dark(#4b5058, #b5bac2);
+  font-size: 0.875em;
+  font-style: italic;
+}
+
+.graph-path__separator {
+  color: light-dark(#8a9099, #7d838c);
+}
+
+/* The sections of the Graph tab. */
+.graph-tab-row {
+  margin-block-end: 1rem;
+}
+
+.graph-tab-row--columns-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.graph-tab-row__column {
+  min-width: 0;
+}
+
+/* The width of a section, not of the window, decides how the tables are arranged. The container is the section and not
+ * the column, because the margins inside a container do not collapse with the margins outside. */
+.graph-tab-row__column > details {
+  container: graph-tab-block / inline-size;
+}
+
+.graph-tab-row__column > :first-child {
+  margin-block-start: 0;
+}
+
+/* A narrow section, such as a section in one of two columns. */
+@container graph-tab-block (width < 56rem) {
+  /* The admin theme's box around a table is inside the box of the section, so the box only takes width. */
+  .graph-tab-row__column > details .layer-wrapper {
+    padding: 0;
+    border: 0;
+    background: none;
+    /* The admin theme's dark mode sets the shadow with a more specific selector. */
+    /* biome-ignore lint/complexity/noImportantStyles: The comment above has the reason. */
+    box-shadow: none !important;
+  }
+
+  /* The admin theme's background and scroll shadows. In dark mode, the background is a lighter box with square corners. */
+  .graph-tab-row__column > details .table-scroll-wrapper,
+  .graph-properties :is(thead, thead tr, th) {
+    background: none;
+    box-shadow: none;
+  }
+
+  .graph-usages,
+  .graph-properties {
+    margin-block: 0;
+  }
+
+  /* Each usage is an entry, not a row of narrow cells: the node, then the type and the path under the node, with the
+   * operations at the end. The cells are in the order of UsageTable::header(). */
+  .graph-usages,
+  .graph-usages tbody {
+    display: block;
+  }
+
+  .graph-usages thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .graph-usages tbody tr {
+    display: grid;
+    grid-template-columns: fit-content(50%) minmax(0, 1fr) auto;
+    gap: 0.5rem 0.75rem;
+    align-items: baseline;
+    height: auto;
+    padding: 1rem 0.5rem;
+  }
+
+  .graph-usages tbody td {
+    grid-column: 1 / 3;
+    height: auto;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .graph-usages tbody td:nth-child(2) {
+    grid-column: 1;
+  }
+
+  .graph-usages tbody td:nth-child(3) {
+    grid-column: 2;
+  }
+
+  .graph-usages tbody td:last-child:not(:first-child) {
+    grid-row: 1 / span 2;
+    grid-column: 3;
+    align-self: center;
+  }
+
+  /* The text of a table without usages. */
+  .graph-usages tbody td:only-child {
+    grid-column: 1 / -1;
+  }
+
+  .graph-usages .graph-timing {
+    font-size: 0.8125em;
+    opacity: 0.75;
+  }
+
+  /* The values are exact, so a value has no hyphens that the graph does not store. */
+  .graph-properties {
+    hyphens: manual;
+  }
+
+  /* A long value wraps, instead of making the table scroll. The keys stay whole. */
+  .graph-properties :is(td:last-child, caption) {
+    overflow-wrap: anywhere;
+  }
+
+  /* The id of an edge is in line with the cells, and apart from the table before. */
+  .graph-properties caption {
+    padding: 0.5rem;
+    font-weight: 600;
+  }
+
+  .graph-properties :is(th, td) {
+    height: auto;
+    padding: 0.625rem 0.5rem;
+  }
+
+  /* The keys take the same width in each table, so the values of the tables line up. A longer key widens the column. */
+  .graph-properties :is(th, td):first-child:not(:only-child) {
+    width: 9rem;
+  }
+
+  .graph-tab-row__column > details .layer-wrapper + .layer-wrapper {
+    margin-block-start: 2rem;
+  }
+
+  /* The end of the section, or the total, follows the last row without a rule between. */
+  .graph-usages tbody tr:last-child,
+  .graph-properties tbody tr:last-child,
+  .graph-properties tbody tr:last-child td {
+    border-block-end: 0;
+  }
+
+  .graph-total {
+    margin-block: 0.5rem 0;
+    padding-inline: 0.5rem;
+  }
+}
+
+/* A section too narrow for the type and the path side by side. */
+@container graph-tab-block (width < 40rem) {
+  .graph-usages tbody td:is(:nth-child(2), :nth-child(3)) {
+    grid-column: 1 / 3;
+  }
+
+  .graph-usages tbody td:last-child:not(:first-child) {
+    grid-column: 3;
+  }
+}

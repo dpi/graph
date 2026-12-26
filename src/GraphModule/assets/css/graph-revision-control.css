@@ -1,0 +1,108 @@
+/*
+ * Styles the revision control of the Graph tab: Past, Current and Future in a row of joined buttons. The button of the
+ * state on show looks pressed.
+ *
+ * The colours come from the admin theme. The --admin-color-* tokens of core's admin theme are tried first, then the
+ * variables of Gin and Claro, then fixed colours.
+ */
+.graph-revision-control {
+  --graph-revision-control-primary: var(
+    --admin-color-primary,
+    var(--gin-color-primary, var(--color-absolutezero, #003ecc))
+  );
+  --graph-revision-control-primary-soft: var(
+    --admin-color-primary-soft,
+    var(--gin-color-primary-light, light-dark(#e6ecf8, #2b2e33))
+  );
+  --graph-revision-control-on-primary: var(--admin-color-text-on-primary, var(--gin-color-button-text, #fff));
+  --graph-revision-control-link: var(--admin-color-link, var(--gin-color-primary, var(--color-link, #003ecc)));
+  --graph-revision-control-surface: var(--admin-color-bg-surface, var(--gin-bg-layer, light-dark(#fff, #1f2125)));
+  --graph-revision-control-border: var(--admin-color-border, var(--gin-border-color, light-dark(#c4c8ce, #4a4e55)));
+  --graph-revision-control-disabled-bg: var(--admin-color-bg-disabled, light-dark(#eaeaea, #313134));
+  --graph-revision-control-disabled-text: var(--admin-color-text-disabled, light-dark(#8a9099, #919191));
+  --graph-revision-control-disabled-border: var(--admin-color-border-disabled, light-dark(#d3d4d9, #555));
+  --graph-revision-control-focus: var(--admin-color-focus, var(--gin-color-focus, var(--color-focus, #26a769)));
+  --graph-revision-control-radius: var(--admin-radius-s, 0.375rem);
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-block: 0 1rem;
+}
+
+.graph-revision-control__label {
+  font-weight: 600;
+}
+
+.graph-revision-control__options {
+  display: inline-flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.graph-revision-control__item {
+  margin: 0;
+}
+
+.graph-revision-control__option {
+  display: inline-block;
+  padding: 0.25rem 0.875rem;
+  border: 1px solid var(--graph-revision-control-border);
+  background: var(--graph-revision-control-surface);
+  text-decoration: none;
+}
+
+/* Overrides the link colours of the admin theme, in every link state. */
+.graph-revision-control a.graph-revision-control__option:is(:link, :visited) {
+  color: var(--graph-revision-control-link);
+}
+
+.graph-revision-control__item + .graph-revision-control__item .graph-revision-control__option {
+  margin-inline-start: -1px;
+}
+
+.graph-revision-control__item:first-child .graph-revision-control__option {
+  border-start-start-radius: var(--graph-revision-control-radius);
+  border-end-start-radius: var(--graph-revision-control-radius);
+}
+
+.graph-revision-control__item:last-child .graph-revision-control__option {
+  border-start-end-radius: var(--graph-revision-control-radius);
+  border-end-end-radius: var(--graph-revision-control-radius);
+}
+
+.graph-revision-control a.graph-revision-control__option:hover {
+  background: var(--graph-revision-control-primary-soft);
+}
+
+.graph-revision-control a.graph-revision-control__option:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--graph-revision-control-focus);
+  outline-offset: 2px;
+}
+
+.graph-revision-control
+  .graph-revision-control__option.graph-revision-control__option--current:is(:link, :visited, :hover, :focus) {
+  position: relative;
+  border-color: var(--graph-revision-control-primary);
+  background: var(--graph-revision-control-primary);
+  color: var(--graph-revision-control-on-primary);
+}
+
+/* A state that does not apply to the entity is text, not a link. */
+.graph-revision-control__option--unavailable {
+  border-color: var(--graph-revision-control-disabled-border);
+  background: var(--graph-revision-control-disabled-bg);
+  color: var(--graph-revision-control-disabled-text);
+  cursor: not-allowed;
+}
+
+/* Shown while the tab loads in another state. */
+.graph-tab.htmx-request {
+  opacity: 0.6;
+  transition: opacity 0.2s 0.15s;
+}
