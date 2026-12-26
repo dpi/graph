@@ -225,6 +225,10 @@ final class SiteGraphTest extends KernelTestBase {
   public function testTypedProps(): void {
     $this->createPage('document', 'public://2026/10/brochure.pdf', 'brochure');
     $namespace = 'props_' . $this->databasePrefix;
+    // The graph of the namespace reads the main navigation and the footer, so the graph has the menu nodes.
+    Graph::create(['id' => 'props', 'label' => 'Props', 'connection' => 'drupal', 'namespace' => $namespace])->save();
+    $this->config('graph.settings')->set('source-settings.drupal-menus.menus', ['main', 'footer'])->save();
+    $this->container->get('kernel')->rebuildContainer();
     $store = $this->store('drupal', $namespace);
     $tester = new CommandTester($this->container->get(DrupalGraphLoadCommand::class));
     self::assertSame(0, $tester->execute(['connection' => 'drupal', '--namespace' => $namespace], ['decorated' => FALSE]), $tester->getDisplay());
@@ -371,7 +375,11 @@ final class SiteGraphTest extends KernelTestBase {
     // The site, then the same sources in the other order, into another graph.
     $other = $this->newGraph();
     foreach ([BlockGraphSource::class, MenuGraphSource::class, EntityGraphSource::class, DrupalFileSystemSource::class] as $source) {
-      GraphSourceLoader::load($source === EntityGraphSource::class ? $entitySource : $this->container->get($source), $other);
+      GraphSourceLoader::load(match ($source) {
+        EntityGraphSource::class => $entitySource,
+        MenuGraphSource::class => $this->menuSource(),
+        default => $this->container->get($source),
+      }, $other);
     }
 
     self::assertSame(self::everything($this->graph, TRUE), self::everything($other, TRUE));
@@ -379,7 +387,7 @@ final class SiteGraphTest extends KernelTestBase {
     self::assertSame(Origins::sorted([$file, NodeId::of($signed)]), self::everything($this->graph, TRUE)['nodes'][$signed][Origins::PROP]);
     // The main navigation and the footer come from the menu source.
     $menus = [];
-    foreach ($this->container->get(MenuGraphSource::class)->nodes() as $node => $props) {
+    foreach ($this->menuSource()->nodes() as $node => $props) {
       $menus[] = $node->id()->value;
     }
     self::assertSame(

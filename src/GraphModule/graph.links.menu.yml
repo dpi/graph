@@ -45,6 +45,12 @@ graph.entities:
   parent: graph.admin_config
   route_name: graph.entities
   weight: 25
+graph.menus:
+  title: 'Menus'
+  description: 'The menus the menu source reads, for every graph and for each graph.'
+  parent: graph.admin_config
+  route_name: graph.menus
+  weight: 27
 graph.file_systems:
   title: 'File systems'
   description: 'The file systems the graph has files from, and what each file system lists and leaves out.'

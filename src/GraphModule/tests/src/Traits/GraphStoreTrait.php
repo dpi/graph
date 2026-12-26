@@ -80,7 +80,8 @@ trait GraphStoreTrait {
    * Builds the graph from the entities the test created, one source at a time, the same as a seed.
    *
    * The sources are the files on disk, the entities, the menus and the block layout. The entities are loaded in every
-   * revision state, past revisions included, so the tests can read each state.
+   * revision state, past revisions included, so the tests can read each state. The main navigation and the footer are
+   * the menus read (menuSource()).
    *
    * @param list<string> $entityTypeIds
    *   The entity types to load.
@@ -95,12 +96,24 @@ trait GraphStoreTrait {
       ->withEntityTypes($entityTypeIds)
       ->withEntitySettings(Bridge\Source\EntitySettings::of(Bridge\Revision\RevisionStates::all()));
     foreach ($sources as $class) {
-      $source = $class === Bridge\Source\EntityGraphSource::class ? $entities : $this->container->get($class);
+      $source = match ($class) {
+        Bridge\Source\EntityGraphSource::class => $entities,
+        Bridge\Source\MenuGraphSource::class => $this->menuSource(),
+        default => $this->container->get($class),
+      };
       self::assertInstanceOf(Source\GraphSourceInterface::class, $source);
       Source\GraphSourceLoader::load($source, $this->graph);
     }
 
     return $entities;
+  }
+
+  /**
+   * Gets the menu source, set to read the main navigation and the footer.
+   */
+  protected function menuSource(): Bridge\Source\MenuGraphSource {
+    return $this->container->get(Bridge\Source\MenuGraphSource::class)
+      ->withMenuSettings(new Bridge\Source\MenuSettings(menus: ['main', 'footer']));
   }
 
   /**

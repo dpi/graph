@@ -22,7 +22,10 @@ use Drupal\Core\Menu\MenuTreeStorageInterface;
 use Drupal\system\MenuInterface;
 
 /**
- * The `drupal-menus` source: the main navigation and footer menus (MENUS).
+ * The `drupal-menus` source: the menus of the menu settings, and their links.
+ *
+ * The menu settings (MenuSettings) say which menus are read. No menu is read
+ * when the menu settings have no menus.
  *
  * The tree of links in each menu is read from the Drupal menu tree
  * (MenuTreeStorageInterface), so every link that Drupal renders is read.
@@ -32,6 +35,8 @@ use Drupal\system\MenuInterface;
  *
  * Each menu is one Manifest, with the menu node as the origin.
  *
+ * @implements ConfigurableSourceInterface<MenuSettings>
+ *
  * @phpstan-type MenuLinkDefinition array{id: string, menu_name: string, parent: string, route_name: ?string, route_parameters: ?array<string, mixed>, url: string, title: mixed, provider: string, enabled: int|string, metadata: ?array<string, mixed>}
  */
 #[Source\AsGraphSource(
@@ -39,7 +44,7 @@ use Drupal\system\MenuInterface;
     label: 'Menus',
     description: 'Menus and their links, to and from content.',
 )]
-final class MenuGraphSource implements Sync\ManifestSourceInterface
+final class MenuGraphSource implements Sync\ManifestSourceInterface, ConfigurableSourceInterface
 {
     use Sync\FromManifests;
 
@@ -59,21 +64,50 @@ final class MenuGraphSource implements Sync\ManifestSourceInterface
     public const CONTENT_PROVIDER = 'menu_link_content';
 
     /**
-     * The ids of the menus this source reads.
-     *
-     * @todo to be reworked.
-     *
-     * @var list<string>
-     *
-     * @internal
+     * The menu settings to use, or null to use the menu settings of the
+     * current namespace (EntityGraphDispatcherLocator::currentSourceSettings()).
      */
-    public const MENUS = ['main', 'footer'];
+    private ?MenuSettings $settings = null;
 
+    /**
+     * @param EntityGraphDispatcherLocator|null $namespaces
+     *   the settings of each source for each namespace. When null, no menu
+     *   is read unless withMenuSettings() sets the menu settings.
+     */
     public function __construct(
         private readonly EntityTypeManagerInterface $entityTypeManager,
         private readonly MenuTreeStorageInterface $tree,
         private readonly Bridge\Url\LinkUris $uris,
+        private readonly ?EntityGraphDispatcherLocator $namespaces = null,
     ) {
+    }
+
+    public static function settingsClass(): string
+    {
+        return MenuSettings::class;
+    }
+
+    /**
+     * Makes a copy that uses these menu settings for every namespace.
+     *
+     * @param MenuSettings|null $settings
+     *   null to use the menu settings of the current namespace
+     */
+    #[\NoDiscard]
+    public function withMenuSettings(?MenuSettings $settings): self
+    {
+        return clone($this, ['settings' => $settings]);
+    }
+
+    /**
+     * Gets the menu settings in use.
+     *
+     * These are the menu settings from withMenuSettings(), or else the menu
+     * settings of the current namespace.
+     */
+    public function menuSettings(): MenuSettings
+    {
+        return $this->settings ?? $this->namespaces?->currentSourceSettings(self::class) ?? new MenuSettings();
     }
 
     /**
@@ -151,14 +185,16 @@ final class MenuGraphSource implements Sync\ManifestSourceInterface
     }
 
     /**
-     * Loads the menus that this source reads (MENUS) and that exist.
+     * Loads the menus of the menu settings that exist.
      *
      * @return array<string, MenuInterface>
      *   keyed by menu id
      */
     private function menus(): array
     {
-        return $this->entityTypeManager->hasDefinition('menu') ? $this->entityTypeManager->getStorage('menu')->loadMultiple(static::MENUS) : [];
+        $ids = $this->menuSettings()->menus;
+
+        return [] !== $ids && $this->entityTypeManager->hasDefinition('menu') ? $this->entityTypeManager->getStorage('menu')->loadMultiple($ids) : [];
     }
 
     /**
