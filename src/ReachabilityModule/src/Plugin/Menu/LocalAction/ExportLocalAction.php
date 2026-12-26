@@ -9,6 +9,7 @@ use Drupal\Core\Menu\LocalActionDefault;
 use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\Core\Routing\RouteProviderInterface;
 use Drupal\reachability\Report\UrlFilter;
+use Drupal\reachability\Routing\UrlFilterValueResolver;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 
@@ -22,6 +23,11 @@ use Symfony\Component\HttpFoundation\RequestStack;
 final class ExportLocalAction extends LocalActionDefault {
 
   use AutowiredInstanceTrait;
+
+  /**
+   * The start of the HTML id of each action link. The export format id follows, such as `csv`.
+   */
+  private const string ID_PREFIX = 'reachability-export-';
 
   /**
    * @phpstan-param array<string, mixed> $configuration
@@ -53,12 +59,21 @@ final class ExportLocalAction extends LocalActionDefault {
     if (!$filter->isEmpty()) {
       $options['query'] = $filter->query() + $query;
     }
+    // A list of the filter form loads the filtered page with htmx, and replaces only the page canvas. An admin theme
+    // can show the actions outside the page canvas. So htmx also replaces each action link, which is found by the id.
+    $format = $this->getRouteParameters($route_match)['format'] ?? NULL;
+    if (\is_string($format)) {
+      $options['attributes']['id'] = self::ID_PREFIX . $format;
+      if ($this->requestStack->getCurrentRequest()?->headers->has(UrlFilterValueResolver::HTMX_HEADER) === TRUE) {
+        $options['attributes']['data-hx-swap-oob'] = 'true';
+      }
+    }
 
     return $options;
   }
 
   public function getCacheContexts(): array {
-    return [...parent::getCacheContexts(), ...\array_map(static fn(string $key): string => 'url.query_args:' . $key, UrlFilter::KEYS)];
+    return [...parent::getCacheContexts(), 'headers:' . UrlFilterValueResolver::HTMX_HEADER, ...\array_map(static fn(string $key): string => 'url.query_args:' . $key, UrlFilter::KEYS)];
   }
 
 }

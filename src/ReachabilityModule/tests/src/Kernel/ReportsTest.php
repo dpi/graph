@@ -439,6 +439,19 @@ final class ReportsTest extends KernelTestBase {
     self::assertStringContainsString('4xx Client error', $content);
     // Only the Links report has the redirected filter.
     self::assertStringContainsString('name="redirected"', $content);
+    // The text fields and the buttons are the first row of the filter. The lists are the second row, and a list that
+    // changes gets the page of the fields of the filter (htmx).
+    self::assertSame(1, \preg_match('/<div[^>]*reachability-report-filter__row[^>]*>(.*?)<div([^>]*reachability-report-filter__row[^>]*)>(.*?)<\/form>/s', $content, $rows));
+    self::assertStringContainsString('name="host"', $rows[1]);
+    self::assertStringContainsString('name="search"', $rows[1]);
+    self::assertStringContainsString('value="Filter"', $rows[1]);
+    self::assertStringNotContainsString('<select', $rows[1]);
+    self::assertStringContainsString('data-hx-get="/admin/reports/reachability/links"', $rows[2]);
+    self::assertStringContainsString('data-hx-trigger="change"', $rows[2]);
+    self::assertStringContainsString('.reachability-report-filter [name=&quot;host&quot;]', $rows[2]);
+    self::assertStringContainsString('name="status"', $rows[3]);
+    self::assertStringContainsString('name="redirected"', $rows[3]);
+    self::assertStringNotContainsString('type="text"', $rows[3]);
     // Each sortable column links to the page sorted by the column. The Links report has no Host or Provider column.
     foreach (['Status', 'Last fetched'] as $column) {
       self::assertStringContainsString('order=' . \rawurlencode($column), \str_replace('+', '%20', $content));
@@ -458,6 +471,16 @@ final class ReportsTest extends KernelTestBase {
     self::assertStringContainsString('No URL matches the filter.', $filtered);
     // Only the Media report filters by provider.
     self::assertStringNotContainsString('name="provider"', $filtered);
+    // A list that changes sends an htmx request with every field of the filter, and with the assets of the page. The
+    // response sets the page URL to the URL of the filter. The links of the page keep the order of the table, without
+    // the assets of the page and the fields without a value.
+    $htmx = $this->request('/admin/reports/reachability/links?host=&search=example&status=not-fetched&order=URL&sort=desc&ajax_page_state%5Blibraries%5D=eJxLz8lPSsxRL0nNS8wpyczP0y9ILUrMyczPS8xJLSrIL0rMyQEAzK0Lvw', ['HX-Request' => 'true']);
+    self::assertSame('/admin/reports/reachability/links?order=URL&sort=desc&search=example&status=not-fetched', $htmx->headers->get('HX-Push-Url'));
+    self::assertStringContainsString(self::PAGE, (string) $htmx->getContent());
+    self::assertStringNotContainsString('ajax_page_state', (string) $htmx->getContent());
+    self::assertStringNotContainsString('host=', (string) $htmx->getContent());
+    self::assertStringContainsString('data-hx-get="/admin/reports/reachability/links?order=URL&amp;sort=desc"', (string) $htmx->getContent());
+    self::assertFalse($this->request('/admin/reports/reachability/links?search=example')->headers->has('HX-Push-Url'));
 
     // The Export action has the filter of the page.
     $this->container->get('request_stack')->push(Request::create('/admin/reports/reachability/links', parameters: ['host' => 'elsewhere.org', 'page' => '2']));
@@ -465,6 +488,11 @@ final class ReportsTest extends KernelTestBase {
     self::assertInstanceOf(ExportLocalAction::class, $action);
     $options = $action->getOptions(new RouteMatch('reachability.links', new \Symfony\Component\Routing\Route('/admin/reports/reachability/links')));
     self::assertSame(['host' => 'elsewhere.org'], $options['query']);
+    // The action link has an id. Only the response to an htmx request replaces the link of the page.
+    self::assertSame(['id' => 'reachability-export-csv'], $options['attributes']);
+    $this->container->get('request_stack')->pop();
+    $this->container->get('request_stack')->push(Request::create('/admin/reports/reachability/links', server: ['HTTP_HX_REQUEST' => 'true']));
+    self::assertSame(['id' => 'reachability-export-csv', 'data-hx-swap-oob' => 'true'], $action->getOptions(new RouteMatch('reachability.links', new \Symfony\Component\Routing\Route('/admin/reports/reachability/links')))['attributes']);
     $this->container->get('request_stack')->pop();
 
     $this->setUpCurrentUser([], ['access reachability media report']);
@@ -1288,12 +1316,16 @@ final class ReportsTest extends KernelTestBase {
 
   /**
    * Handles a request to a path, as the current user.
+   *
+   * @phpstan-param array<string, string> $headers
    */
-  private function request(string $path): Response {
+  private function request(string $path, array $headers = []): Response {
     $kernel = $this->container->get('http_kernel');
     self::assertInstanceOf(HttpKernelInterface::class, $kernel);
+    $request = Request::create($path);
+    $request->headers->add($headers);
 
-    return $kernel->handle(Request::create($path));
+    return $kernel->handle($request);
   }
 
   /**

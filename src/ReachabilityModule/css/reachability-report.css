@@ -1,10 +1,15 @@
 /**
- * Lays out the filter form above a report table on one line: the fields, then the buttons, along the bottom edge of the
- * inputs. The form wraps on a narrow screen.
+ * Lays out the filter form above a report table in two rows. The first row has the text fields, then the buttons. The
+ * second row has the lists. The fields and the buttons of a row are along the bottom edge of the inputs. A row wraps on
+ * a narrow screen.
  */
-.reachability-report-filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 1rem; }
+.reachability-report-filter__row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 1rem; }
 .reachability-report-filter :is(.form-item, .form-actions) { margin-block: 0 1rem; }
 .reachability-report-filter .form-actions .button { margin-block: 0; }
+/* While a list of the filter loads the filtered page, the table is dimmed. htmx adds .htmx-request to the form. */
+.reachability-report { transition: opacity .2s; }
+.reachability-report-filter.htmx-request ~ * .reachability-report,
+.reachability-report-filter.htmx-request ~ .reachability-report { opacity: .5; }
 
 /**
  * Styles the report tables, so each row is one line.
