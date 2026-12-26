@@ -16,10 +16,11 @@ import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
-const ROOT = dirname(fileURLToPath(import.meta.url));
+// The root of the repository.
+const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
 // The folders that hold sources for more than one module.
-const SHARED = [join(ROOT, 'assets')];
+const SHARED = [join(ROOT, 'assets/shared')];
 
 /**
  * The kinds of source. Each kind has a source folder, a source extension, and a compiled folder and extension.
@@ -68,6 +69,8 @@ function banner(module, entry) {
  */
 async function script(entry) {
   const result = await build({
+    // The compiled file names each source by the path from this folder.
+    absWorkingDir: ROOT,
     entryPoints: [entry],
     bundle: true,
     write: false,
@@ -97,6 +100,8 @@ async function script(entry) {
  */
 async function stylesheet(entry) {
   const result = await build({
+    // The compiled file names each source by the path from this folder.
+    absWorkingDir: ROOT,
     entryPoints: [entry],
     bundle: true,
     write: false,

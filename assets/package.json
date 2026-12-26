@@ -5,8 +5,8 @@
   "scripts": {
     "build": "node build.mjs",
     "watch": "node build.mjs --watch",
-    "fix": "biome check --write && node build.mjs",
-    "check": "tsc --noEmit && biome check && node build.mjs --check"
+    "fix": "biome check --write . ../src/*/assets && node build.mjs",
+    "check": "tsc --noEmit && biome check . ../src/*/assets && node build.mjs --check"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",

@@ -1,7 +1,7 @@
 name: assets
 
 # Checks the scripts and stylesheets of the Drupal modules: the types, the lint rules, and that each committed compiled
-# file is what build.mjs makes from the sources.
+# file is what assets/build.mjs makes from the sources.
 on:
   push:
     branches: [main]
@@ -10,12 +10,6 @@ on:
       - 'src/*/js/**'
       - 'src/*/css/**'
       - 'assets/**'
-      - 'build.mjs'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'tsconfig.json'
-      - 'biome.json'
-      - '.nvmrc'
       - '.github/workflows/assets.yml'
   pull_request:
     paths:
@@ -23,12 +17,6 @@ on:
       - 'src/*/js/**'
       - 'src/*/css/**'
       - 'assets/**'
-      - 'build.mjs'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'tsconfig.json'
-      - 'biome.json'
-      - '.nvmrc'
       - '.github/workflows/assets.yml'
 
 permissions:
@@ -42,11 +30,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Installs pnpm at the version in packageManager of package.json, then Node, which caches the pnpm store.
+      # Installs pnpm at the version in packageManager of assets/package.json, then Node, which caches the pnpm store.
       - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: assets/package.json
       - uses: actions/setup-node@v4
         with:
-          node-version-file: .nvmrc
+          node-version-file: assets/.nvmrc
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run check
+          cache-dependency-path: assets/pnpm-lock.yaml
+      - run: pnpm --dir assets install --frozen-lockfile
+      - run: pnpm --dir assets run check
