@@ -41,6 +41,7 @@ use Drupal\filter\Entity\FilterFormat;
 use Drupal\graph\Command\GraphSeedCommand;
 use Drupal\graph\Display\GraphEntities;
 use Drupal\graph\Entity\Graph;
+use Drupal\graph\Sync\Event\GraphSeededEvent;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\media\Entity\Media;
 use Drupal\media\MediaTypeInterface;
@@ -278,10 +279,17 @@ final class SiteGraphTest extends KernelTestBase {
     $mixedStore = $this->store('drupal', 'mixed_' . $this->databasePrefix);
 
     try {
+      // The seeds, as the event of each seed says: the graph id, whether the graph was emptied, and whether the seed
+      // succeeded.
+      $seeds = [];
+      $this->container->get('event_dispatcher')->addListener(GraphSeededEvent::class, static function (GraphSeededEvent $event) use (&$seeds): void {
+        $seeds[] = [$event->graph->id(), $event->reset, $event->succeeded];
+      });
       $command = $this->container->get(GraphSeedCommand::class);
       self::assertInstanceOf(GraphSeedCommand::class, $command);
       $tester = new CommandTester($command);
       self::assertSame(0, $tester->execute(['graph' => 'content'], ['decorated' => FALSE]), $tester->getDisplay());
+      self::assertSame([['content', TRUE, TRUE]], $seeds);
       self::assertMatchesRegularExpression('/^ +content +drupal-entities +\d+ +\d+ .+ ok +$/m', $tester->getDisplay(), 'A row per source, by graph');
       self::assertSame('Downloads', $contentStore->loadNode(self::nodeId($page))?->props->get('label'));
       $files = self::everything($contentStore);
@@ -299,6 +307,7 @@ final class SiteGraphTest extends KernelTestBase {
       $page->delete();
       self::assertSame(0, $tester->execute(['graph' => 'content', '--no-reset' => TRUE], ['decorated' => FALSE]), $tester->getDisplay());
       self::assertNotNull($contentStore->loadNode(self::nodeId($page)), 'Merged into what the graph has');
+      self::assertSame(['content', FALSE, TRUE], \array_last($seeds));
       self::assertSame(0, $tester->execute(['graph' => 'content'], ['decorated' => FALSE]), $tester->getDisplay());
       self::assertNull($contentStore->loadNode(self::nodeId($page)), 'Emptied first');
 

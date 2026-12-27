@@ -8,6 +8,7 @@ use Dpi\Graph\Bridge\Drupal as Bridge;
 use Dpi\Graph\Console;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\graph\Entity\Graph;
+use Drupal\graph\Sync\Event\GraphSeededEvent;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\ArrayInput;
@@ -16,6 +17,7 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Seeds each configured graph, or the graph named.
@@ -30,6 +32,8 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  * sources is skipped. The command fails when there is no graph to seed, or when the load of a graph fails. The other
  * graphs are still seeded.
  *
+ * A GraphSeededEvent is dispatched after the load of each graph.
+ *
  * @internal
  */
 #[AsCommand(
@@ -41,6 +45,7 @@ final class GraphSeedCommand extends Command {
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly Bridge\Command\DrupalGraphLoadCommand $load,
+    private readonly EventDispatcherInterface $eventDispatcher,
   ) {
     parent::__construct();
   }
@@ -79,7 +84,14 @@ final class GraphSeedCommand extends Command {
 
       // One load of every source. Each source adds to what the previous sources wrote. The graph is emptied first,
       // unless --no-reset is given.
-      $load = new ArrayInput(['connection' => $graph->connection(), '--source' => $graph->sources(), '--reset' => $input->getOption('reset') === TRUE, '--logs' => $input->getOption('logs') === TRUE] + ($graph->namespace() === NULL ? [] : ['--namespace' => $graph->namespace()]));
+      $reset = $input->getOption('reset') === TRUE;
+      $load = new ArrayInput([
+        'connection' => $graph->connection(),
+        '--source' => $graph->sources(),
+        '--reset' => $reset,
+        '--logs' => $input->getOption('logs') === TRUE,
+      ] + ($graph->namespace() === NULL ? [] : ['--namespace' => $graph->namespace()]),
+      );
       $load->setInteractive(FALSE);
       try {
         $loaded = $this->load->load($load, $output);
@@ -90,6 +102,11 @@ final class GraphSeedCommand extends Command {
       foreach ($loaded as $result) {
         $results[] = $result->inGraph($id);
       }
+      $this->eventDispatcher->dispatch(new GraphSeededEvent(
+        graph: $graph,
+        reset: $reset,
+        succeeded: !\array_any($loaded, static fn(Console\Load\LoadResult $result): bool => $result->failed()),
+      ));
     }
 
     return Console\Load\LoadReport::render($io, $results) ? self::SUCCESS : self::FAILURE;
