@@ -216,14 +216,14 @@
             "dist": {
                 "type": "path",
                 "url": "../../src/Console",
-                "reference": "eba1d8b872c0beb9fae37ddbf29ada7375ea2e26"
+                "reference": "c300eb2b6466273232d33e92bba091794be794a5"
             },
             "require": {
                 "dpi/graph-core": "^0.1",
                 "dpi/graph-dependency-injection": "^0.1",
                 "php": ">=8.5",
                 "psr/container": "^2",
-                "symfony/console": "^7.4",
+                "symfony/console": "^7.4 || ^8.0",
                 "symfony/polyfill-php86": "^1.44",
                 "symfony/service-contracts": "^3.5",
                 "symfony/stopwatch": "^7.4 || ^8.0",
@@ -258,7 +258,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../src/Core",
-                "reference": "15199bcf74f31a678ae8fe553d901ad3f8369378"
+                "reference": "e8805c30ce06ed45ec08b235aae3fda684ba4270"
             },
             "require": {
                 "php": ">=8.5",
@@ -270,6 +270,8 @@
                 "thecodingmachine/safe": "^3.4"
             },
             "suggest": {
+                "aws/aws-sdk-php": "S3FileSystem: an S3 bucket (or a prefix in one) as a scheme of files, through the AWS SDK",
+                "dpi/clearurls-php": "Web: removes the tracking parameters (utm_*, fbclid) from the canonical URL of a page, with the ClearURLs rules",
                 "dpi/graph-falkor-adapter": "The falkordb:// adapter (needs the phpredis extension and a FalkorDB server)",
                 "dpi/graph-ladybug-adapter": "The ladybug:// adapter (embedded LadybugDB; needs ext-ladybug)",
                 "dpi/graph-neo4j-adapter": "The bolt:// adapter (needs a Neo4j 5 server)",
@@ -307,13 +309,13 @@
             "dist": {
                 "type": "path",
                 "url": "../../src/DependencyInjection",
-                "reference": "c5de9e7c17cefa230c59fb0dff1d68c911b48623"
+                "reference": "01c1dd30d1e0032ea47eac7b47301c45fd106d91"
             },
             "require": {
                 "dpi/graph-core": "^0.1",
                 "php": ">=8.5",
                 "psr/container": "^2",
-                "symfony/dependency-injection": "^7.4",
+                "symfony/dependency-injection": "^7.4 || ^8.0",
                 "symfony/service-contracts": "^3.5"
             },
             "type": "library",

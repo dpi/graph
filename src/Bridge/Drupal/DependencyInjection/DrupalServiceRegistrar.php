@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Dpi\Graph\Bridge\Drupal\DependencyInjection;
 
+use ClearUrls;
 use Dpi\Graph\Bridge\Drupal as Bridge;
 use Dpi\Graph\Console;
 use Dpi\Graph\Node;
@@ -96,7 +97,21 @@ final class DrupalServiceRegistrar
         // For now, we don't autowire RemoteUrls because we want it to instantiate
         // its default providers: YouTube and Vimeo (see RemoteUrls::__construct).
         // @todo do something about this.
-        self::define($container, Source\Remote\RemoteUrls::class, (new Definition(Source\Remote\RemoteUrls::class))->setPublic(true));
+        self::define($container, Source\Remote\RemoteUrls::class, (new Definition(Source\Remote\RemoteUrls::class))
+            ->setArguments([new Reference(Source\Remote\Web::class)])
+            ->setPublic(true));
+        // Removes the tracking parameters of a page URL, when the site has
+        // dpi/clearurls-php. Referral parameters, such as `ref`, are kept,
+        // because a site can use the name for something else.
+        if (class_exists(ClearUrls\ClearUrls::class)) {
+            self::define($container, ClearUrls\ClearUrls::class, (new Definition(ClearUrls\ClearUrls::class))
+                ->setFactory([ClearUrls\ClearUrls::class, 'createDefault'])
+                ->setArguments([true])
+                ->setPublic(true));
+        }
+        self::define($container, Source\Remote\Web::class, (new Definition(Source\Remote\Web::class))
+            ->setArguments([new Reference(ClearUrls\ClearUrls::class, ContainerInterface::NULL_ON_INVALID_REFERENCE)])
+            ->setPublic(true));
 
         // Site file systems.
         self::define($container, Source\FileSystem\FileIds::class, self::autowired(Source\FileSystem\FileIds::class)->setFactory([Bridge\File\DrupalFileSystems::class, 'ids']));

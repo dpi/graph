@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Dpi\Graph\Tests\Source\Remote;
 
+use ClearUrls;
 use Dpi\Graph\Id;
 use Dpi\Graph\Props;
 use Dpi\Graph\Source;
@@ -122,18 +123,18 @@ final class RemoteUrlsTest extends TestCase
     #[DataProvider('pages')]
     public function testPage(string $url, string $canonical): void
     {
-        $resource = (new Source\Remote\RemoteUrls())->resource($url);
+        $resource = self::urls()->resource($url);
 
         self::assertNotNull($resource);
         self::assertSame('web', $resource->provider);
         self::assertSame($canonical, $resource->url);
         self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $resource->id);
-        self::assertNull((new Source\Remote\RemoteUrls())->providerResource($url), 'No provider knows it');
+        self::assertNull(self::urls()->providerResource($url), 'No provider knows it');
     }
 
     public function testId(): void
     {
-        $urls = new Source\Remote\RemoteUrls();
+        $urls = self::urls();
 
         self::assertSame($urls->resource('https://www.example.com/a?b=1&utm_source=x')?->id, $urls->resource('http://WWW.example.com/a/?b=1')?->id);
         self::assertNotSame($urls->resource('https://example.com/a')?->id, $urls->resource('https://www.example.com/a')?->id, 'www. is another host');
@@ -197,8 +198,19 @@ final class RemoteUrlsTest extends TestCase
         yield 'an empty pair' => ['https://example.org/x?&', 'https://example.org/x'];
         yield 'repeated keys keep their order' => ['https://example.org/x?b=1&a=2&b=0', 'https://example.org/x?a=2&b=1&b=0'];
         yield 'a plus in a query is as written' => ['https://example.org/x?q=a+b', 'https://example.org/x?q=a+b'];
-        yield 'tracking keys are lower case' => ['https://example.org/x?UTM_SOURCE=y', 'https://example.org/x?UTM_SOURCE=y'];
+        yield 'tracking keys in upper case' => ['https://example.org/x?UTM_SOURCE=y&b=1', 'https://example.org/x?b=1'];
+        yield 'an encoded tracking key' => ['https://example.org/x?%75tm_source=y&b=1', 'https://example.org/x?b=1'];
         yield 'other keys are not tracking' => ['https://example.org/x?ref=feed&sessionid=1', 'https://example.org/x?ref=feed&sessionid=1'];
+        yield 'tracking keys of one site' => ['https://www.instagram.com/p/abc/?igshid=1&hl=en', 'https://www.instagram.com/p/abc?hl=en'];
+        yield 'the same keys on another site' => ['https://example.org/p/abc/?igshid=1&hl=en', 'https://example.org/p/abc?hl=en&igshid=1'];
+        yield 'referral keys of one site are kept' => ['https://www.amazon.com/dp/B000000000?tag=shop-20&qid=1', 'https://www.amazon.com/dp/B000000000?tag=shop-20'];
+        yield 'a site excepted from the rules of every site' => ['https://gitlab.com/a/b?utm_source=x&utm_source2=y&gbraid=z', 'https://gitlab.com/a/b?gbraid=z&utm_source=x&utm_source2=y'];
+        yield 'click ids of every site' => ['https://example.org/x?gbraid=1&wbraid=2&msclkid=3&mc_eid=4&_ga=5&b=1', 'https://example.org/x?b=1'];
+        // Gap: the cleaner does not read a URL with a host that is not ASCII.
+        yield 'tracking keys on an internationalised host' => ['https://bücher.example/a?utm_source=1&b=2', 'https://bücher.example/a?b=2&utm_source=1'];
+        // Gap: a redirector is not followed to the URL in the query, and keeps
+        // every parameter.
+        yield 'a redirector' => ['https://www.google.com/url?q=https://example.org/&ved=abc', 'https://www.google.com/url?q=https://example.org/&ved=abc'];
         yield 'percent encoding, upper case' => ['https://example.org/caf%c3%a9', 'https://example.org/caf%C3%A9'];
         yield 'unicode, encoded' => ['https://example.org/café', 'https://example.org/caf%C3%A9'];
         yield 'a space, encoded' => ['https://example.org/a b', 'https://example.org/a%20b'];
@@ -236,7 +248,75 @@ final class RemoteUrlsTest extends TestCase
     #[DataProvider('edgeCases')]
     public function testEdgeCase(string $link, ?string $url): void
     {
-        self::assertSame($url, (new Source\Remote\RemoteUrls())->resource($link)?->url);
+        self::assertSame($url, self::urls()->resource($link)?->url);
+    }
+
+    /**
+     * @return iterable<string, array{0: string, 1: string}>
+     */
+    public static function trackingKeys(): iterable
+    {
+        $keys = [
+            'utm_source',
+            'utm_medium',
+            'utm_campaign',
+            'utm_term',
+            'utm_content',
+            'utm_id',
+            'utm_anything_else',
+            'utm_source2',
+            'fbclid',
+            'gclid',
+            'dclid',
+            'gbraid',
+            'wbraid',
+            'msclkid',
+            'mc_cid',
+            'mc_eid',
+            'yclid',
+            '_ga',
+            '_gl',
+        ];
+        foreach ($keys as $key) {
+            yield $key => ['https://example.org/x', $key];
+        }
+        yield 'igshid on Instagram' => ['https://www.instagram.com/p/abc', 'igshid'];
+    }
+
+    /**
+     * Tests that a tracking parameter is removed, wherever the query has it.
+     *
+     * The keys are the tracking parameters that were removed before the
+     * ClearURLs rules were used.
+     */
+    #[DataProvider('trackingKeys')]
+    public function testTrackingKey(string $page, string $key): void
+    {
+        $urls = self::urls();
+
+        self::assertSame($page, $urls->resource($page . '?' . $key . '=1')?->url);
+        self::assertSame($page . '?a=1&b=2', $urls->resource($page . '?' . $key . '=1&b=2&a=1')?->url);
+        self::assertSame($page . '?a=1&b=2', $urls->resource($page . '?b=2&a=1&' . $key . '=1')?->url);
+    }
+
+    /**
+     * Tests that every parameter is kept when no ClearURLs cleaner is given.
+     */
+    public function testWithoutCleaner(): void
+    {
+        $urls = new Source\Remote\RemoteUrls();
+
+        self::assertSame('https://example.org/x?a=1&fbclid=3&gbraid=4&utm_source=2', $urls->resource('http://example.org/x/?utm_source=2&fbclid=3&gbraid=4&a=1#top')?->url);
+        self::assertSame('https://www.youtube.com/watch?v=dQw4w9WgXcQ', $urls->resource('https://youtu.be/dQw4w9WgXcQ?si=abc')?->url);
+    }
+
+    /**
+     * Makes the URLs with the ClearURLs cleaner, which keeps referral
+     * parameters.
+     */
+    private static function urls(): Source\Remote\RemoteUrls
+    {
+        return new Source\Remote\RemoteUrls(new Source\Remote\Web(ClearUrls\ClearUrls::createDefault(allowReferralMarketing: true)));
     }
 
     /**
@@ -258,7 +338,7 @@ final class RemoteUrlsTest extends TestCase
     #[DataProvider('distinctPages')]
     public function testDistinctPages(string $a, string $b): void
     {
-        $urls = new Source\Remote\RemoteUrls();
+        $urls = self::urls();
 
         self::assertNotSame($urls->resource($a)?->id, $urls->resource($b)?->id);
     }

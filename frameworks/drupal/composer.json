@@ -44,6 +44,7 @@
         "chi-teck/drupal-code-generator": "4.x-dev@dev",
         "composer/installers": "^2.3",
         "cweagans/composer-patches": "^2.0",
+        "dpi/clearurls-php": ">=20261227.1",
         "dpi/graph-console": "@dev",
         "dpi/graph-core": "@dev",
         "dpi/graph-dependency-injection": "@dev",
