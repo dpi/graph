@@ -40,10 +40,80 @@ variables:
   variables:
     PHP_VERSION: $PHP
 
+# Downloads the archives of the highest and the lowest dependencies of each
+# core and PHP version of the matrix, once, for the composer jobs to share. The
+# composer jobs otherwise each download every archive from GitHub at the same
+# time, which GitHub throttles.
+#
+# The job only primes a cache: it may fail, and an archive that it misses is
+# downloaded by the composer job that needs it.
+composer cache:
+  stage: .pre
+  allow_failure: true
+  variables:
+    # A PHP version that all core versions of the matrix support. The other PHP
+    # version is emulated with the platform configuration.
+    PHP_VERSION: '8.5'
+    COMPOSER_NO_INTERACTION: 1
+    COMPOSER_CACHE_DIR: $CI_PROJECT_DIR/.composer-cache
+    # As the composer job of the template, which the composer job here merges
+    # with: the core constraint of the target replaces that of the project.
+    IGNORE_PROJECT_DRUPAL_CORE_VERSION: 1
+    # Core constraint, then the PHP versions for it.
+    TARGETS: >-
+      ~11.4.0:8.5:8.6
+      ~11.5.0:8.5:8.6
+      ^12:8.5:8.6
+  script:
+    - !reference [.create-environment-variables]
+    - !reference [.calculate-gitlab-ref]
+    - !reference [.get-utility-files]
+    # The lenient plugin lets Composer resolve the dependencies of
+    # _LENIENT_ALLOW_LIST on Drupal 12.
+    - !reference [.add-composer-drupal-lenient]
+    - source $CI_PROJECT_DIR/get-file-via-curl.sh scripts/expand_composer_json.php
+    - cp composer.json composer.json.backup
+    # The steps follow the composer job: the default composer.json of the
+    # template with the highest dependencies, Drush, then the lowest
+    # dependencies. Nothing is installed.
+    - |
+      for TARGET in $TARGETS; do
+        IFS=: read -r DRUPAL_CORE PHP_VERSIONS <<< "$TARGET"
+        export DRUPAL_CORE
+        for PHP in ${PHP_VERSIONS//:/ }; do
+          echo -e "\e[0Ksection_start:`date +%s`:prime[collapsed=true]\r\e[0KCore $DRUPAL_CORE on PHP $PHP"
+          cp composer.json.backup composer.json
+          rm -f composer.lock
+          php expand_composer_json.php
+          composer config platform.php "$PHP.99"
+          composer update --no-install --no-progress $COMPOSER_EXTRA || continue
+          composer require --dev --no-install --no-progress --update-with-all-dependencies drush/drush || true
+          composer install --download-only --no-progress || true
+          composer update --prefer-lowest --with-all-dependencies --no-install --no-progress $COMPOSER_EXTRA || continue
+          composer install --download-only --no-progress || true
+          echo -e "\e[0Ksection_end:`date +%s`:prime\r\e[0K"
+        done
+      done
+    - du -sh .composer-cache/files
+  artifacts:
+    expire_in: 1 day
+    when: always
+    paths:
+      - .composer-cache/files
+
 composer:
   extends: [.composer-base, .matrix]
+  needs:
+    - job: composer cache
   variables:
     DRUPAL_CORE: $CORE
+  # The cache moves out of the project, so that it is not in the artifacts of
+  # the job.
+  before_script:
+    - rm -rf /tmp/composer-cache
+    - mkdir -p .composer-cache/files
+    - mv .composer-cache /tmp/composer-cache
+    - export COMPOSER_CACHE_DIR=/tmp/composer-cache
   script:
     # Drupal 11.5 and later have the fix of the core patch in _COMPOSER_PATCHES_FILE, so the core patch applies to 11.4
     # only. The patches of the other projects apply to each core version.
