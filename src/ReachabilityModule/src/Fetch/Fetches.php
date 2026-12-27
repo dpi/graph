@@ -277,11 +277,13 @@ final readonly class Fetches {
    * the same hash in the URL table. So a query can match the URLs that redirect to the same URL, or to a tracked URL.
    * The hash is NULL when the fetch followed no redirect.
    *
-   * $keep is how many fetches of the URL of the kind are kept, or 0 to keep every fetch.
+   * $keep is how many fetches of the URL of the kind are kept, or 0 to keep every fetch. $manual is TRUE when a person
+   * asked for the fetch, and FALSE when the schedule ran the fetch. $failure is TRUE when the result counts as a
+   * failure.
    *
    * @phpstan-param int<0, max> $keep
    */
-  public function record(string $hash, FetchKind $kind, FetchResult $result, \DateTimeInterface $fetched, int $keep): void {
+  public function record(string $hash, FetchKind $kind, FetchResult $result, \DateTimeInterface $fetched, int $keep, bool $manual = FALSE, bool $failure = FALSE): void {
     $redirects = $result->redirects->toStored();
     $final = $result->redirects->finalUrl();
     $updated = $this->database->update(self::STATE_TABLE)
@@ -304,6 +306,8 @@ final readonly class Fetches {
       'status' => $result->status,
       'error' => $result->error,
       'redirects' => $redirects,
+      'manual' => (int) $manual,
+      'failure' => (int) $failure,
     ])->execute();
     if ($keep === 0) {
       return;
