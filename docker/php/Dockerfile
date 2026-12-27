@@ -29,17 +29,17 @@ RUN chmod +x /usr/local/bin/install-php-extensions \
 
 # ext-ladybug, for LadybugDB (crazy-goat/ladybug-php uses it when loaded), built with PIE against
 # liblbug, the embedded engine, linked in statically: nothing to install at runtime, and none of the
-# crashes a dynamically linked liblbug has on Linux. liblbug is pinned because the client accepts
-# only the 0.19 series. Build needs a C/C++ toolchain ($PHPIZE_DEPS) and the static archive.
-# ext-ladybug does not build on PHP 8.6 yet, so the PHP 8.6 image is built without ext-ladybug.
-ARG LIBLBUG_VERSION=0.19.1
-RUN [ "$PHP_VERSION" = 8.6 ] || { apt-get update -qq && apt-get install -y -qq --no-install-recommends $PHPIZE_DEPS \
+# crashes a dynamically linked liblbug has on Linux. liblbug and the extension are pinned together,
+# because each extension release accepts one liblbug series: 0.7 accepts only 0.24. The build needs a
+# C/C++ toolchain ($PHPIZE_DEPS) and the static archive.
+ARG LIBLBUG_VERSION=0.24.1
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends $PHPIZE_DEPS \
  && mkdir /tmp/liblbug \
  && curl -fsSL "https://github.com/LadybugDB/ladybug/releases/download/v${LIBLBUG_VERSION}/liblbug-static-linux-$(uname -m)-compat.tar.gz" \
     | tar xz -C /tmp/liblbug \
- && pie install crazy-goat/ladybug-ext --enable-ladybug-static --with-liblbug=/tmp/liblbug \
+ && pie install crazy-goat/ladybug-ext:^0.7 --enable-ladybug-static --with-liblbug=/tmp/liblbug \
  && rm -rf /tmp/liblbug /var/lib/apt/lists/* \
- && php -m | grep -qx ladybug; }
+ && php -m | grep -qx ladybug
 
 # turbocov, the coverage driver, built to register as pcov: PHPUnit 11 knows only the PCOV and Xdebug drivers, and
 # picks its PCOV driver by the extension name. The ini sits outside conf.d, so tests run without it: test-all.sh adds

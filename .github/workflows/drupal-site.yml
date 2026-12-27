@@ -30,7 +30,9 @@ jobs:
       BASE_URL: http://127.0.0.1:8080
       # The 4 runner CPUs also run PHP and the databases, so fewer browsers run at once than the default of 6.
       PLAYWRIGHT_WORKERS: 4
-      LIBLBUG_VERSION: 0.19.1
+      LIBLBUG_VERSION: 0.24.1
+      # Each ext-ladybug release accepts one liblbug series: 0.7 accepts only 0.24.
+      LADYBUG_EXT_VERSION: ^0.7
     defaults:
       run:
         working-directory: frameworks/drupal
@@ -69,27 +71,23 @@ jobs:
             sendmail_path=/bin/true
 
       # Builds ext-ladybug as .ddev/web-build/Dockerfile.ladybug does (PIE, liblbug linked statically). The extension
-      # is cached per PHP version.
-      # ext-ladybug does not build on PHP 8.6 yet, so PHP 8.6 runs without LadybugDB.
+      # is cached per PHP version, liblbug version and extension version.
       - id: ladybug-cache
-        if: matrix.php != '8.6'
         uses: actions/cache@v4
         with:
           path: ~/ladybug
-          key: ladybug-php${{ matrix.php }}-liblbug${{ env.LIBLBUG_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+          key: ladybug-php${{ matrix.php }}-liblbug${{ env.LIBLBUG_VERSION }}-ext${{ env.LADYBUG_EXT_VERSION }}-${{ runner.os }}-${{ runner.arch }}
       - name: Build ext-ladybug
-        if: matrix.php != '8.6' && steps.ladybug-cache.outputs.cache-hit != 'true'
+        if: steps.ladybug-cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/liblbug" ~/ladybug
           curl -fsSL "https://github.com/LadybugDB/ladybug/releases/download/v${LIBLBUG_VERSION}/liblbug-static-linux-$(uname -m)-compat.tar.gz" \
             | tar xz -C "$RUNNER_TEMP/liblbug"
           # Builds instead of installs. Installing writes to the extension directory, which needs sudo, and PIE does
           # not use sudo without a terminal. The build stays in the PIE working directory.
-          # PHP 8.6 removed the XtOffsetOf() macro, which ext-ladybug uses. offsetof() is the same.
-          CFLAGS="-include stddef.h -DXtOffsetOf=offsetof" pie build crazy-goat/ladybug-ext --enable-ladybug-static --with-liblbug="$RUNNER_TEMP/liblbug"
+          pie build "crazy-goat/ladybug-ext:${LADYBUG_EXT_VERSION}" --enable-ladybug-static --with-liblbug="$RUNNER_TEMP/liblbug"
           cp "$(find ~/.config/pie -path '*/crazy-goat/ladybug-ext/modules/ladybug.so' | head -n 1)" ~/ladybug/
       - name: Enable ext-ladybug
-        if: matrix.php != '8.6'
         run: |
           echo "extension=$HOME/ladybug/ladybug.so" | sudo tee "$(php -r 'echo PHP_CONFIG_FILE_SCAN_DIR;')/99-ladybug.ini"
           php -m | grep -qx ladybug

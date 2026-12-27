@@ -5,7 +5,7 @@
     "license": "BSD-3-Clause",
     "require": {
         "php": ">=8.5",
-        "crazy-goat/ladybug-php": "^0.5",
+        "crazy-goat/ladybug-php": "^0.7",
         "dpi/graph-core": "^0.1",
         "symfony/stopwatch": "^7.4 || ^8.0",
         "thecodingmachine/safe": "^3.4"
