@@ -252,6 +252,7 @@ final class GraphLoadingTest extends KernelTestBase {
     return new GraphSeedCommand(
       $this->container->get('entity_type.manager'),
       $this->container->get(DrupalGraphLoadCommand::class),
+      $this->container->get('event_dispatcher'),
     );
   }
 

@@ -19,6 +19,7 @@ use Drupal\graph\Entity\Graph;
 use Drupal\graph\Hook\GraphSyncHooks;
 use Drupal\graph\Settings\GraphSources;
 use Drupal\graph\Sync\EntityGraphSyncQueue;
+use Drupal\graph\Sync\Event\GraphSyncedEvent;
 use Drupal\graph\Sync\GraphUpdates;
 use Drupal\graph\Sync\LiveGraphs;
 use Drupal\KernelTests\KernelTestBase;
@@ -37,6 +38,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  */
 #[CoversClass(Bridge\Sync\EntityGraphSync::class)]
 #[CoversClass(EntityGraphSyncQueue::class)]
+#[CoversClass(GraphSyncedEvent::class)]
 #[CoversClass(GraphSyncHooks::class)]
 #[CoversClass(LiveGraphs::class)]
 #[Group('graph')]
@@ -117,6 +119,40 @@ final class EntityGraphSyncTest extends KernelTestBase {
     $entity = $this->entity('Synced');
     self::assertSame('Synced', $this->default->loadNode(self::nodeId($entity))?->props->get('label'));
     self::assertSame('Synced', $store->loadNode(self::nodeId($entity))?->props->get('label'));
+  }
+
+  /**
+   * Tests that an event with the applied plans is dispatched for each live graph that was synced.
+   *
+   * A listener that fails does not stop the save.
+   */
+  public function testSyncedEvent(): void {
+    $events = [];
+    $dispatcher = $this->container->get('event_dispatcher');
+    $dispatcher->addListener(GraphSyncedEvent::class, static function (GraphSyncedEvent $event) use (&$events): void {
+      $events[] = $event;
+      throw new \RuntimeException('The listener failed.');
+    });
+
+    $target = $this->entity('Target');
+    self::assertCount(1, $events);
+    self::assertSame('site', $events[0]->graph->id());
+    self::assertFalse($events[0]->isEmpty());
+    self::assertSame([self::nodeId($target)], \array_map(static fn(Sync\Plan $plan): Id\NodeId => $plan->origin, $events[0]->plans));
+    self::assertContains(self::nodeId($target), $events[0]->nodes());
+    self::assertContains($this->url($target), $events[0]->nodes(), 'A node that the plan created');
+
+    // The nodes of an edge that the plan created.
+    $source = $this->entity('Source', $target);
+    self::assertCount(2, $events);
+    self::assertContains(self::nodeId($source), $events[1]->nodes());
+    self::assertContains(self::nodeId($target), $events[1]->nodes());
+
+    // A save that changes nothing in the graph.
+    $target->save();
+    self::assertCount(3, $events);
+    self::assertTrue($events[2]->isEmpty());
+    self::assertSame([], $events[2]->nodes());
   }
 
   /**

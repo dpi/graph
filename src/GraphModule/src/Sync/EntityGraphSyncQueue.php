@@ -8,9 +8,11 @@ use Dpi\Graph\Bridge\Drupal as Bridge;
 use Dpi\Graph\Id;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\graph\Sync\Event\GraphSyncedEvent;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Queues changed entities to sync in each live graph.
@@ -56,6 +58,8 @@ final class EntityGraphSyncQueue {
    * @param \Dpi\Graph\Bridge\Drupal\Source\EntityGraphDispatcherLocator $dispatchers
    *   The dispatchers of the entity source, by namespace. Each graph is synced with the listeners enabled for the graph
    *   namespace.
+   * @param \Symfony\Contracts\EventDispatcher\EventDispatcherInterface $eventDispatcher
+   *   Dispatches a GraphSyncedEvent for each graph that was synced.
    */
   public function __construct(
     #[AutowireServiceClosure(Bridge\Sync\EntityGraphSync::class)]
@@ -65,6 +69,7 @@ final class EntityGraphSyncQueue {
     #[Autowire(service: 'logger.channel.graph')]
     private readonly LoggerInterface $logger,
     private readonly Bridge\Source\EntityGraphDispatcherLocator $dispatchers,
+    private readonly EventDispatcherInterface $eventDispatcher,
   ) {
   }
 
@@ -170,7 +175,8 @@ final class EntityGraphSyncQueue {
   /**
    * Syncs every queued entity and origin.
    *
-   * An origin of another site source is synced only in the graphs that have the source.
+   * An origin of another site source is synced only in the graphs that have the source. A GraphSyncedEvent is
+   * dispatched for each graph, with the plans that were applied. A failure of a listener is logged.
    */
   private function flush(): void {
     $pending = $this->pending;
@@ -190,10 +196,11 @@ final class EntityGraphSyncQueue {
       }
       // Use the listeners enabled for the graph namespace.
       // This approach is not ideal, but is simpler than three or four layers of injection with a `with` approach.
+      $plans = [];
       $this->dispatchers->in(
         connection: $graph->connection(),
         namespace: $graph->namespace(),
-        work: function () use ($pending, $store, $graph, $graphId): void {
+        work: function () use ($pending, $store, $graph, $graphId, &$plans): void {
           foreach ($pending as $key => $origin) {
             // An origin of another site source is synced only when the graph has the source.
             $source = $origin instanceof Id\NodeId ? $this->sync()->sourceOf($origin) : NULL;
@@ -201,7 +208,7 @@ final class EntityGraphSyncQueue {
               continue;
             }
             try {
-              $this->sync()->sync($store, $origin);
+              $plans[] = $this->sync()->sync($store, $origin);
             }
             catch (\Throwable $e) {
               $this->logger->error('The @graph graph could not be updated for @origin: @message', [
@@ -212,6 +219,15 @@ final class EntityGraphSyncQueue {
             }
           }
         });
+      if ($plans === []) {
+        continue;
+      }
+      try {
+        $this->eventDispatcher->dispatch(new GraphSyncedEvent($graph, $plans));
+      }
+      catch (\Throwable $e) {
+        $this->logger->error('A listener of the update of the @graph graph failed: @message', ['@graph' => $graphId, '@message' => $e->getMessage()]);
+      }
     }
   }
 
