@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "1bfdb023f950b33eccdc638d3f33cee0",
+    "content-hash": "985a5e5dac02d88ec671a4b3bbf5fe07",
     "packages": [
         {
             "name": "doctrine/dbal",
@@ -3156,16 +3156,16 @@
         },
         {
             "name": "crazy-goat/ladybug-php",
-            "version": "v0.5.0",
+            "version": "v0.7.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/crazy-goat/ladybug-php.git",
-                "reference": "fbd026576dd413ada504e506423ed8e4c0952238"
+                "reference": "a77bc564165778d6f4142e7a16866f3f46c50774"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/crazy-goat/ladybug-php/zipball/fbd026576dd413ada504e506423ed8e4c0952238",
-                "reference": "fbd026576dd413ada504e506423ed8e4c0952238",
+                "url": "https://api.github.com/repos/crazy-goat/ladybug-php/zipball/a77bc564165778d6f4142e7a16866f3f46c50774",
+                "reference": "a77bc564165778d6f4142e7a16866f3f46c50774",
                 "shasum": ""
             },
             "require": {
@@ -3175,10 +3175,9 @@
                 "friendsofphp/php-cs-fixer": "^3.68",
                 "phpstan/phpstan": "^2.1",
                 "phpunit/phpunit": "^11.5",
-                "rector/rector": "^2.0"
+                "rector/rector": "^2.9.5"
             },
             "suggest": {
-                "ext-bcmath": "Lossless INT128 and DECIMAL handling",
                 "ext-ffi": "Enables the FFI connector (no compilation required)",
                 "ext-ladybug": "Enables the native connector (fastest)"
             },
@@ -3205,9 +3204,10 @@
             ],
             "support": {
                 "issues": "https://github.com/crazy-goat/ladybug-php/issues",
-                "source": "https://github.com/crazy-goat/ladybug-php/tree/v0.5.0"
+                "source": "https://github.com/crazy-goat/ladybug-php/tree/v0.7.0"
             },
-            "time": "2026-08-17T20:38:37+00:00"
+            "time": "2026-12-27T15:44:06+00:00",
+            "published-time": "2026-12-27T15:46:48+00:00"
         },
         {
             "name": "falkordb/falkordb-php",

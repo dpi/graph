@@ -21,7 +21,7 @@
     "require-dev": {
         "aws/aws-sdk-php": "^3.408",
         "brianium/paratest": "^7.8.5",
-        "crazy-goat/ladybug-php": "^0.5",
+        "crazy-goat/ladybug-php": "^0.7",
         "cweagans/composer-patches": "^2.0",
         "doctrine/dbal": "^4.5",
         "dpi/clearurls-php": ">=20261227.1",

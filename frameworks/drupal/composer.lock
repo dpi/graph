@@ -966,16 +966,16 @@
         },
         {
             "name": "crazy-goat/ladybug-php",
-            "version": "v0.5.0",
+            "version": "v0.7.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/crazy-goat/ladybug-php.git",
-                "reference": "fbd026576dd413ada504e506423ed8e4c0952238"
+                "reference": "a77bc564165778d6f4142e7a16866f3f46c50774"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/crazy-goat/ladybug-php/zipball/fbd026576dd413ada504e506423ed8e4c0952238",
-                "reference": "fbd026576dd413ada504e506423ed8e4c0952238",
+                "url": "https://api.github.com/repos/crazy-goat/ladybug-php/zipball/a77bc564165778d6f4142e7a16866f3f46c50774",
+                "reference": "a77bc564165778d6f4142e7a16866f3f46c50774",
                 "shasum": ""
             },
             "require": {
@@ -985,10 +985,9 @@
                 "friendsofphp/php-cs-fixer": "^3.68",
                 "phpstan/phpstan": "^2.1",
                 "phpunit/phpunit": "^11.5",
-                "rector/rector": "^2.0"
+                "rector/rector": "^2.9.5"
             },
             "suggest": {
-                "ext-bcmath": "Lossless INT128 and DECIMAL handling",
                 "ext-ffi": "Enables the FFI connector (no compilation required)",
                 "ext-ladybug": "Enables the native connector (fastest)"
             },
@@ -1015,10 +1014,10 @@
             ],
             "support": {
                 "issues": "https://github.com/crazy-goat/ladybug-php/issues",
-                "source": "https://github.com/crazy-goat/ladybug-php/tree/v0.5.0"
+                "source": "https://github.com/crazy-goat/ladybug-php/tree/v0.7.0"
             },
-            "time": "2026-08-17T20:38:37+00:00",
-            "published-time": "2026-08-17T20:39:11+00:00"
+            "time": "2026-12-27T15:44:06+00:00",
+            "published-time": "2026-12-27T15:46:48+00:00"
         },
         {
             "name": "cweagans/composer-configurable-plugin",
@@ -1640,7 +1639,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../src/Bridge/Drupal",
-                "reference": "fa6c2d24f850df5e0a06a5f348d785bbae93822d"
+                "reference": "0c2b246de036c408ba9c293f87b813b95b11ca2e"
             },
             "require": {
                 "composer-runtime-api": "^2.2",
@@ -1656,6 +1655,7 @@
                 "symfony/event-dispatcher": "^7.4 || ^8.0",
                 "symfony/event-dispatcher-contracts": "^3.5",
                 "symfony/filesystem": "^7.4 || ^8.0",
+                "symfony/property-access": "^7.4 || ^8.0",
                 "symfony/serializer": "^7.4 || ^8.0",
                 "symfony/stopwatch": "^7.4 || ^8.0",
                 "thecodingmachine/safe": "^3.4"
@@ -1666,6 +1666,7 @@
                 "drupal/s3fs": "<3"
             },
             "suggest": {
+                "dpi/clearurls-php": "Removes the tracking parameters (utm_*, fbclid) from the canonical URL of a page, with the ClearURLs rules",
                 "dpi/graph-falkor-adapter": "The falkordb:// adapter (needs the phpredis extension and a FalkorDB server)",
                 "dpi/graph-ladybug-adapter": "The ladybug:// adapter (embedded LadybugDB; needs ext-ladybug)",
                 "dpi/graph-neo4j-adapter": "The bolt:// adapter (needs a Neo4j 5 server)",
@@ -1744,10 +1745,10 @@
             "dist": {
                 "type": "path",
                 "url": "../../src/Core/Adapter/Bridge/Ladybug",
-                "reference": "4b0e0210a7f18e814d41702d6fd0c81234ca5e5a"
+                "reference": "5e75c503e9aa7f384075d11016adae9c39a87a9d"
             },
             "require": {
-                "crazy-goat/ladybug-php": "^0.5",
+                "crazy-goat/ladybug-php": "^0.7",
                 "dpi/graph-core": "^0.1",
                 "php": ">=8.5",
                 "symfony/stopwatch": "^7.4 || ^8.0",
