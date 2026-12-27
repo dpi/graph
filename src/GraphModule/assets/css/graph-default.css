@@ -1,5 +1,6 @@
 /* The Graphs page: the default graph's radios' column is as narrow as its radios, as Claro makes a checkboxes' column
-   (th.select-all), but not a radios' one, which would otherwise take a share of the table's width. */
-.graph-default {
+   (th.select-all), but not a radios' one, which would otherwise take a share of the table's width. The rule names the
+   cell, because the radio's form item has the class too, and a 1px form item squeezes the radio. */
+td.graph-default {
   width: 1px;
 }
