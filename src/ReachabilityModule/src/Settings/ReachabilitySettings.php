@@ -84,6 +84,24 @@ final readonly class ReachabilitySettings {
   }
 
   /**
+   * Checks whether a sync of every URL is requested after a seed of the checked graph.
+   *
+   * Enabled when the setting is missing.
+   */
+  public function syncAfterSeed(): bool {
+    return $this->config()->get('sync-after-seed') !== FALSE;
+  }
+
+  /**
+   * Checks whether the URLs of changed content are synced after the checked graph is updated for the content.
+   *
+   * Enabled when the setting is missing.
+   */
+  public function syncAfterChanges(): bool {
+    return $this->config()->get('sync-after-changes') !== FALSE;
+  }
+
+  /**
    * Gets how often each URL is fetched, in seconds.
    *
    * @return int<0, max>

@@ -218,16 +218,15 @@ final class ReportsTest extends KernelTestBase {
    * Tests that the uses of each URL follow the content.
    *
    * A URL a page links to is a link. A URL a media item is of is media. A URL can be both. When the page no longer
-   * links to the video, the video is media only. Saving content changes the graph, and each sync brings the URL table
-   * in line with the graph.
+   * links to the video, the video is media only. Saving content changes the graph, and the URL table follows the
+   * graph.
    */
   public function testUses(): void {
     $page = $this->page('Talks', [self::PAGE, 'https://youtu.be/dQw4w9WgXcQ']);
     $video = $this->video('Keynote', self::VIDEO);
     $this->video('Interview', 'https://player.vimeo.com/video/76979871');
-    // Saving content does not sync the URL table.
-    self::assertSame([], $this->uses());
-    $this->sync();
+    // Saving content syncs the URLs of the content, so a sync of every URL adds nothing.
+    self::assertSame(0, $this->sync()->added);
     self::assertSame([
       self::PAGE => ['link' => TRUE, 'media' => FALSE],
       self::VIMEO => ['link' => FALSE, 'media' => TRUE],
@@ -1081,7 +1080,9 @@ final class ReportsTest extends KernelTestBase {
     self::assertSame('Reachability (404)', (string) $this->tab('entity.node.canonical', ['node' => $page], $tabId)->getTitle());
     $this->config('reachability.settings')->set('tab-status', ReachabilityTabStatus::Icon->value)->save();
 
-    // A URL a sync has not found yet is not tracked, and has no history or status.
+    // A URL that no sync has found yet is not tracked, and has no history or status. The page is saved while the
+    // URLs of changed content are not synced.
+    $this->config('reachability.settings')->set('sync-after-changes', FALSE)->save();
     $later = $this->page('Later', ['https://example.com/new']);
     $content = (string) $this->request('/node/' . $later->id() . '/reachability')->getContent();
     self::assertStringContainsString('href="https://example.com/new"', $content);

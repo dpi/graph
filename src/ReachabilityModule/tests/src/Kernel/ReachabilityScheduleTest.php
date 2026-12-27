@@ -26,11 +26,13 @@ use Drupal\reachability\Messenger\DispatchFetches\DispatchFetches;
 use Drupal\reachability\Messenger\FetchMedia\FetchMedia;
 use Drupal\reachability\Messenger\FetchUrl\FetchUrl;
 use Drupal\reachability\Messenger\ReachabilitySchedule;
+use Drupal\reachability\Messenger\SyncRequestedUrls\SyncRequestedUrls;
 use Drupal\reachability\Messenger\SyncUrls\SyncUrls;
 use Drupal\reachability\Run\ReachabilityRunCommand;
 use Drupal\reachability\Schedule\CheckpointItem;
 use Drupal\reachability\Schedule\CheckpointState;
 use Drupal\reachability\Settings\ReachabilitySettings;
+use Drupal\reachability\Sync\SyncRequest;
 use Drupal\reachability\Sync\SyncState;
 use Drupal\reachability\Url\TrackedUrl;
 use Drupal\reachability\Url\TrackedUrls;
@@ -170,7 +172,7 @@ final class ReachabilityScheduleTest extends KernelTestBase {
   }
 
   /**
-   * Tests that a sync and fetch interval of 0 is a schedule without messages.
+   * Tests that a sync and fetch interval of 0 is a schedule with only the check for a requested sync.
    */
   public function testDisabled(): void {
     $this->config('reachability.settings')->set('sync-interval', 0)->set('fetch-interval', 0)->save();
@@ -180,9 +182,33 @@ final class ReachabilityScheduleTest extends KernelTestBase {
     self::assertInstanceOf(CheckpointState::class, $state);
     // sm_scheduler registers each schedule under an id of its own, so the schedule is built here.
     $schedule = new ReachabilitySchedule($settings, $state, $this->locks());
-    self::assertSame([], $schedule->getSchedule()->getRecurringMessages());
+    self::assertSame([SyncRequestedUrls::class], $this->messageClasses($schedule));
     $this->clock()->sleep(86400 * 2);
     self::assertSame(0, $this->tick());
+    self::assertSame(0, $this->container->get(TrackedUrls::class)?->count());
+  }
+
+  /**
+   * Tests that the schedule syncs the URLs within a minute of a request for a sync.
+   */
+  public function testRequested(): void {
+    $this->config('reachability.settings')->set('sync-interval', 0)->set('fetch-interval', 0)->save();
+    $clock = $this->clock();
+    $request = $this->container->get(SyncRequest::class);
+    self::assertInstanceOf(SyncRequest::class, $request);
+    $this->tick();
+
+    // No request waits, so the check reads nothing from the graph.
+    $clock->sleep(ReachabilitySchedule::REQUEST_INTERVAL);
+    $this->tick();
+    self::assertSame(0, $this->container->get(TrackedUrls::class)?->count());
+
+    $request->request();
+    self::assertNotNull($request->requestedAt());
+    $clock->sleep(ReachabilitySchedule::REQUEST_INTERVAL);
+    $this->tick();
+    self::assertSame(1, $this->container->get(TrackedUrls::class)?->count());
+    self::assertNull($request->requestedAt());
   }
 
   /**
@@ -194,9 +220,7 @@ final class ReachabilityScheduleTest extends KernelTestBase {
     $state = $this->container->get(CheckpointState::class);
     self::assertInstanceOf(ReachabilitySettings::class, $settings);
     self::assertInstanceOf(CheckpointState::class, $state);
-    $messages = (new ReachabilitySchedule($settings, $state, $this->locks()))->getSchedule()->getRecurringMessages();
-    self::assertCount(1, $messages);
-    self::assertInstanceOf(DispatchFetches::class, \iterator_to_array($messages[0]->getProvider()->getMessages(new MessageContext('', '', $messages[0]->getTrigger(), new DateTimeImmutable())), FALSE)[0]);
+    self::assertSame([SyncRequestedUrls::class, DispatchFetches::class], $this->messageClasses(new ReachabilitySchedule($settings, $state, $this->locks())));
   }
 
   /**
@@ -245,10 +269,11 @@ final class ReachabilityScheduleTest extends KernelTestBase {
     self::assertSame(Command::SUCCESS, $tester->execute([]));
     self::assertStringContainsString('Handled 0 messages, 0 failed.', $tester->getDisplay());
 
-    // One interval later, the run syncs, dispatches the fetch of the new URL, and fetches the URL.
+    // One interval later, the run syncs, checks for a requested sync, dispatches the fetch of the new URL, and
+    // fetches the URL.
     $this->clock()->sleep(3600);
     self::assertSame(Command::SUCCESS, $tester->execute([]));
-    self::assertStringContainsString('Handled 3 messages, 0 failed.', $tester->getDisplay());
+    self::assertStringContainsString('Handled 4 messages, 0 failed.', $tester->getDisplay());
     self::assertCount(0, $responses);
     $hash = TrackedUrl::hash('https://example.com/foo');
     self::assertSame(200, $this->container->get(Fetches::class)?->history($hash, FetchKind::Link)[0]['status'] ?? NULL);
@@ -316,7 +341,7 @@ final class ReachabilityScheduleTest extends KernelTestBase {
    * Reads the schedule transport once, as a worker does, and dispatches each message.
    *
    * @return int<0, max>
-   *   The number of syncs sent.
+   *   The number of syncs sent on the sync interval (SyncUrls).
    */
   private function tick(): int {
     $receivers = $this->container->get('test.receiver_locator');
@@ -328,12 +353,28 @@ final class ReachabilityScheduleTest extends KernelTestBase {
     $sent = 0;
     foreach ($transport->get() as $envelope) {
       self::assertInstanceOf(Envelope::class, $envelope);
-      self::assertInstanceOf(SyncUrls::class, $envelope->getMessage());
+      self::assertContains($envelope->getMessage()::class, [SyncUrls::class, SyncRequestedUrls::class]);
       $bus->dispatch($envelope);
-      $sent++;
+      $sent += (int) ($envelope->getMessage() instanceof SyncUrls);
     }
 
     return $sent;
+  }
+
+  /**
+   * Gets the class of the message of each recurring message of a schedule.
+   *
+   * @phpstan-return list<class-string>
+   */
+  private function messageClasses(ReachabilitySchedule $schedule): array {
+    $classes = [];
+    foreach ($schedule->getSchedule()->getRecurringMessages() as $recurring) {
+      foreach ($recurring->getProvider()->getMessages(new MessageContext('', '', $recurring->getTrigger(), new DateTimeImmutable())) as $message) {
+        $classes[] = $message::class;
+      }
+    }
+
+    return $classes;
   }
 
   /**

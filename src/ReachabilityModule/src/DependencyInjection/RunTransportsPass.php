@@ -8,6 +8,8 @@ use Drupal\reachability\Messenger\DispatchFetches\DispatchFetches;
 use Drupal\reachability\Messenger\FetchMedia\FetchMedia;
 use Drupal\reachability\Messenger\FetchUrl\FetchUrl;
 use Drupal\reachability\Messenger\ReachabilitySchedule;
+use Drupal\reachability\Messenger\SyncChangedUrls\SyncChangedUrls;
+use Drupal\reachability\Messenger\SyncRequestedUrls\SyncRequestedUrls;
 use Drupal\reachability\Messenger\SyncUrls\SyncUrls;
 use Drupal\reachability\Run\ReachabilityRunCommand;
 use Psr\Container\ContainerInterface;
@@ -48,6 +50,8 @@ final class RunTransportsPass implements CompilerPassInterface {
    */
   private const MESSAGES = [
     SyncUrls::class,
+    SyncRequestedUrls::class,
+    SyncChangedUrls::class,
     DispatchFetches::class,
     FetchUrl::class,
     FetchMedia::class,

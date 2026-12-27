@@ -80,6 +80,8 @@ final class SettingsFormTest extends KernelTestBase {
     self::assertSame(['', 'site'], \array_map(\strval(...), \array_keys($form['graph']['#options'])));
     self::assertSame('', $form['graph']['#default_value']);
     self::assertSame(86400, $form['sync-interval']['#default_value']);
+    self::assertTrue($form['sync-after-seed']['#default_value']);
+    self::assertTrue($form['sync-after-changes']['#default_value']);
     self::assertSame([0, 3600, 21600, 43200, 86400, 604800], \array_keys($form['sync-interval']['#options']));
     self::assertSame(86400, $form['fetches']['fetch-interval']['#default_value']);
     self::assertSame([0, 3600, 21600, 43200, 86400, 604800], \array_keys($form['fetches']['fetch-interval']['#options']));
@@ -93,10 +95,12 @@ final class SettingsFormTest extends KernelTestBase {
     self::assertSame('icon', $form['tab-status']['#default_value']);
     self::assertSame(['icon', 'text', 'off'], \array_keys($form['tab-status']['#options']));
 
-    $this->submit(['graph' => 'site', 'sync-interval' => '3600', 'fetch-interval' => '21600', 'host-interval' => '30', 'fetch-concurrency' => '5', 'fetch-keep' => '5', 'fetch-max-age' => '0', 'run-command' => '1', 'tab-status' => 'off']);
+    $this->submit(['graph' => 'site', 'sync-interval' => '3600', 'fetch-interval' => '21600', 'host-interval' => '30', 'fetch-concurrency' => '5', 'fetch-keep' => '5', 'fetch-max-age' => '0', 'run-command' => '1', 'tab-status' => 'off', 'sync-after-seed' => NULL, 'sync-after-changes' => NULL]);
     $config = $this->config('reachability.settings');
     self::assertSame('site', $config->get('graph'));
     self::assertSame(3600, $config->get('sync-interval'));
+    self::assertFalse($config->get('sync-after-seed'));
+    self::assertFalse($config->get('sync-after-changes'));
     self::assertSame(21600, $config->get('fetch-interval'));
     self::assertSame(30, $config->get('host-interval'));
     self::assertSame(5, $config->get('fetch-concurrency'));
@@ -135,7 +139,7 @@ final class SettingsFormTest extends KernelTestBase {
   /**
    * Submits the form.
    *
-   * @param array<string, string> $values
+   * @param array<string, string|null> $values
    *   The submitted values. A fetch setting not given is submitted with the default.
    * @param bool $valid
    *   Whether the values must be valid.

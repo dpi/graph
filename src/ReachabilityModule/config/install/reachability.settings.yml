@@ -1,6 +1,8 @@
 ui: true
 graph: null
 sync-interval: 86400
+sync-after-seed: true
+sync-after-changes: true
 fetch-interval: 86400
 host-interval: 12
 fetch-concurrency: 20

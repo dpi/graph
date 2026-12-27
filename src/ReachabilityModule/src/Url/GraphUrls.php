@@ -73,14 +73,80 @@ final readonly class GraphUrls {
    *   The URLs, keyed by the hash of each URL (TrackedUrl::$hash).
    */
   public function urls(GraphStoreInterface $graph, ?Bridge\Revision\RevisionStates $recorded = NULL): \Generator {
-    $recorded ??= Bridge\Revision\RevisionStates::all();
+    foreach ($this->read($graph, $graph->nodes(self::criteria()), $recorded ?? Bridge\Revision\RevisionStates::all()) as $hash => $url) {
+      if ($url !== NULL) {
+        yield $hash => $url;
+      }
+    }
+  }
+
+  /**
+   * Reads the URLs of some remote nodes from a graph, one remote node at a time.
+   *
+   * A node that the graph does not have is skipped. $recorded are the revision states to record, which is every state
+   * by default.
+   *
+   * @phpstan-param list<\Dpi\Graph\Id\NodeId> $ids
+   *
+   * @return \Generator<string, \Drupal\reachability\Url\TrackedUrl|null>
+   *   The URLs, keyed by the hash of each URL (TrackedUrl::$hash). The value is NULL for a node whose URL the site
+   *   does not use in a recorded state.
+   */
+  public function urlsOf(GraphStoreInterface $graph, array $ids, ?Bridge\Revision\RevisionStates $recorded = NULL): \Generator {
+    foreach (\array_chunk($ids, self::BATCH) as $chunk) {
+      yield from $this->read($graph, $graph->nodes(self::criteria($chunk)), $recorded ?? Bridge\Revision\RevisionStates::all());
+    }
+  }
+
+  /**
+   * Finds the remote nodes whose URLs a change of some nodes can change.
+   *
+   * - A remote node among $nodes is one of the remote nodes.
+   * - A media item or a link as written (VerbatimLinkNode) among $nodes leads to remote nodes. The revision states of
+   *   those URLs come from the edges into the media item or the link as written. So the remote nodes of the edges
+   *   from the media item or the link as written are read from the graph.
+   *
+   * @phpstan-param list<\Dpi\Graph\Id\NodeId> $nodes
+   * @phpstan-return list<\Dpi\Graph\Id\NodeId>
+   */
+  public function remoteNodes(GraphStoreInterface $graph, array $nodes): array {
+    $remote = [];
+    $leading = [];
+    foreach ($nodes as $node) {
+      if (self::isRemote($node)) {
+        $remote[$node->value] = $node;
+      }
+      elseif (self::isMediaItem($node) || Bridge\Node\VerbatimLinkNode::applies($node, Props\NodeProps::of())) {
+        $leading[] = $node;
+      }
+    }
+    foreach (\array_chunk($leading, self::BATCH) as $chunk) {
+      foreach ($graph->edges(new Filter\Criteria\EdgeCriteria(from: $chunk)) as $edge => $props) {
+        $to = $edge->to->id();
+        if (self::isRemote($to)) {
+          $remote[$to->value] = $to;
+        }
+      }
+    }
+
+    return \array_values($remote);
+  }
+
+  /**
+   * Reads the URLs of remote nodes, with the uses and revision states of each URL.
+   *
+   * A remote node on a host of the site, or without a URL of another site, is skipped.
+   *
+   * @phpstan-param iterable<\Dpi\Graph\Source\Remote\RemoteNode, \Dpi\Graph\Props\NodePropsInterface> $nodes
+   *
+   * @return \Generator<string, \Drupal\reachability\Url\TrackedUrl|null>
+   *   The URLs, keyed by the hash of each URL. The value is NULL for a node whose URL the site does not use in a
+   *   recorded state.
+   */
+  private function read(GraphStoreInterface $graph, iterable $nodes, Bridge\Revision\RevisionStates $recorded): \Generator {
     $siteHosts = $this->siteHosts();
-    $criteria = new Filter\Criteria\NodeCriteria(
-      props: ['resourceType' => Source\Remote\RemoteNode::RESOURCE_TYPE],
-      class: Source\Remote\RemoteNode::class,
-    );
     $batch = [];
-    foreach ($graph->nodes($criteria) as $node => $props) {
+    foreach ($nodes as $node => $props) {
       $resource = $this->remoteUrls->resource($node->resource->url);
       $origins = \array_filter(Sync\Origins::of($props) ?? [], static fn(Id\NodeId $origin): bool => \strlen($origin->value) <= self::ORIGIN_LENGTH);
       $url = $resource === NULL ? NULL : TrackedUrl::fromResource($resource, $origins);
@@ -96,6 +162,27 @@ final readonly class GraphUrls {
   }
 
   /**
+   * Builds the criteria of the remote nodes, or of the remote nodes among $ids.
+   *
+   * @phpstan-param list<\Dpi\Graph\Id\NodeId>|null $ids
+   * @phpstan-return \Dpi\Graph\Filter\Criteria\NodeCriteria<\Dpi\Graph\Source\Remote\RemoteNode>
+   */
+  private static function criteria(?array $ids = NULL): Filter\Criteria\NodeCriteria {
+    return new Filter\Criteria\NodeCriteria(
+      props: ['resourceType' => Source\Remote\RemoteNode::RESOURCE_TYPE],
+      ids: $ids,
+      class: Source\Remote\RemoteNode::class,
+    );
+  }
+
+  /**
+   * Checks whether a node is a remote node.
+   */
+  private static function isRemote(Id\NodeId $id): bool {
+    return Source\Remote\RemoteNode::applies($id, Props\NodeProps::of());
+  }
+
+  /**
    * Gives each URL of a batch of remote nodes the uses and revision states of the URL and of each origin.
    *
    * An edge of remote media (Relation::REMOTE_MEDIA) is a media use. The edge is from a remote media item, or from
@@ -104,19 +191,19 @@ final readonly class GraphUrls {
    * (Relation::NORMALISED), which is not a use.
    *
    * The uses of an origin are the uses of the edges from the origin. An origin without such an edge, such as a menu,
-   * is a link origin. A URL without a use is skipped, as the URL table has no URL without a use.
+   * is a link origin. A URL without a use gives NULL, because the URL table has no URL without a use.
    *
    * The revision states of an origin (originStates()) are the states in which the origin uses the URL. A URL has the
    * states of every origin of the URL, or the states of the edges when the URL has no origins. Only the states in
    * $recorded are kept. An origin left without a state is dropped, with the uses of that origin. A URL left without a
-   * state is skipped.
+   * state gives NULL.
    *
    * $batch is keyed by the id of the remote node.
    *
    * @phpstan-param array<string, \Drupal\reachability\Url\TrackedUrl> $batch
    *
-   * @return \Generator<string, \Drupal\reachability\Url\TrackedUrl>
-   *   The URLs with the uses, keyed by the hash of each URL.
+   * @return \Generator<string, \Drupal\reachability\Url\TrackedUrl|null>
+   *   The URLs with the uses, keyed by the hash of each URL. The value is NULL for a URL without a use or a state.
    */
   private function withUses(GraphStoreInterface $graph, array $batch, Bridge\Revision\RevisionStates $recorded): \Generator {
     if ($batch === []) {
@@ -160,6 +247,7 @@ final readonly class GraphUrls {
 
     foreach ($batch as $id => $url) {
       if (($uses[$id] ?? 0) === 0) {
+        yield $url->hash => NULL;
         continue;
       }
       $originUses = [];
@@ -185,6 +273,7 @@ final readonly class GraphUrls {
         $revisions = \array_reduce($states[$id] ?? [], static fn(int $carry, int $bits): int => $carry | $bits, 0) & $recorded->bits();
       }
       if ($revisions === 0 || $use === 0) {
+        yield $url->hash => NULL;
         continue;
       }
       yield $url->hash => $url
