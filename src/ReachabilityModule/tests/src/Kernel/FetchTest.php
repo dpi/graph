@@ -7,6 +7,7 @@ namespace Drupal\Tests\reachability\Kernel;
 use Dpi\Graph\Source\Remote\RemoteUrls;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Database\Connection;
+use Drupal\Core\Database\Statement\FetchAs;
 use Drupal\Core\Logger\LoggerChannelFactoryInterface;
 use Drupal\Core\Logger\RfcLogLevel;
 use Drupal\KernelTests\KernelTestBase;
@@ -540,6 +541,13 @@ final class FetchTest extends KernelTestBase {
     $fetches->record($hash, FetchKind::Link, FetchResult::response(200), $this->at(0), 0);
     $fetches->record($hash, FetchKind::Link, FetchResult::response(200), $this->at(0), 0);
     self::assertCount(3, $fetches->history($hash, FetchKind::Link));
+
+    // A fetch a person asked for is flagged as manual, and a fetch that counts as a failure is flagged as a failure.
+    // No fetch has custom data.
+    $fetches->record($hash, FetchKind::Link, FetchResult::response(200), $this->at(0), 0, manual: TRUE);
+    $fetches->record($hash, FetchKind::Link, FetchResult::response(500), $this->at(0), 0, failure: TRUE);
+    $flags = $this->service(Connection::class)->select(Fetches::TABLE, 'f')->fields('f', ['manual', 'failure', 'data'])->condition('url_hash', $hash)->orderBy('id')->execute()?->fetchAll(FetchAs::List);
+    self::assertEquals([[0, 0, NULL], [0, 0, NULL], [0, 0, NULL], [1, 0, NULL], [0, 1, NULL]], $flags);
 
     $this->service(TrackedUrls::class)->remove([$hash]);
     self::assertSame([], $fetches->history($hash, FetchKind::Link));
