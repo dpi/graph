@@ -86,11 +86,11 @@ final class GraphSeedCommand extends Command {
       // unless --no-reset is given.
       $reset = $input->getOption('reset') === TRUE;
       $load = new ArrayInput([
-          'connection' => $graph->connection(),
-              '--source' => $graph->sources(),
-              '--reset' => $reset,
-              '--logs' => $input->getOption('logs') === TRUE,
-          ] + ($graph->namespace() === NULL ? [] : ['--namespace' => $graph->namespace()])
+        'connection' => $graph->connection(),
+        '--source' => $graph->sources(),
+        '--reset' => $reset,
+        '--logs' => $input->getOption('logs') === TRUE,
+      ] + ($graph->namespace() === NULL ? [] : ['--namespace' => $graph->namespace()]),
       );
       $load->setInteractive(FALSE);
       try {
