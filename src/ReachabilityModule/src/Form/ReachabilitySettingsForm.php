@@ -135,6 +135,20 @@ final class ReachabilitySettingsForm extends ConfigFormBase {
       '#config_target' => self::numberTarget('sync-interval'),
     ];
 
+    $form['sync-after-seed'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Sync the URLs after a seed'),
+      '#description' => $this->t('Requests a sync of every URL after the graph is seeded. The schedule runs the sync within a minute, while a worker consumes the schedule.'),
+      '#config_target' => self::booleanTarget('sync-after-seed'),
+    ];
+
+    $form['sync-after-changes'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Sync the URLs of changed content'),
+      '#description' => $this->t('Syncs the URLs of content when the content is created, changed or deleted. Applies when the graph is kept up to date as content is saved.'),
+      '#config_target' => self::booleanTarget('sync-after-changes'),
+    ];
+
     $form['fetches'] = [
       '#type' => 'details',
       '#title' => $this->t('Fetches'),
@@ -259,6 +273,18 @@ final class ReachabilitySettingsForm extends ConfigFormBase {
       $key,
       fromConfig: static fn(mixed $value): int => \is_int($value) ? $value : 0,
       toConfig: static fn(int|string $value): int => (int) $value,
+    );
+  }
+
+  /**
+   * Builds the config target of a setting that is enabled when the setting is missing.
+   */
+  private static function booleanTarget(string $key): ConfigTarget {
+    return new ConfigTarget(
+      'reachability.settings',
+      $key,
+      fromConfig: static fn(?bool $enabled): bool => $enabled ?? TRUE,
+      toConfig: static fn(int|string|bool $enabled): bool => (bool) $enabled,
     );
   }
 

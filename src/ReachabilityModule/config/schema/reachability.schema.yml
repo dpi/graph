@@ -15,6 +15,12 @@ reachability.settings:
       constraints:
         Range:
           min: 0
+    sync-after-seed:
+      type: boolean
+      label: "Whether a sync of every URL is requested after a seed of the checked graph. The schedule runs the requested sync"
+    sync-after-changes:
+      type: boolean
+      label: "Whether the URLs of changed content are synced after the checked graph is updated for the content, when the graph is kept up to date as content is saved"
     fetch-interval:
       type: integer
       label: "How often each URL is fetched, in seconds. 0 disables fetching"

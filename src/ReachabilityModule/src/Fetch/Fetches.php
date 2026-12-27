@@ -82,23 +82,48 @@ final readonly class Fetches {
   }
 
   /**
-   * Makes the fetch states follow the uses of each URL.
+   * Makes the fetch states follow the uses of each URL, or of the URLs with $hashes.
    *
    * - A URL with a use and no fetch state of the use gets one, due now, such
    *   as a link that became remote media too, or a URL whose state was lost.
    * - A fetch state of a use the URL no longer has is removed, with its
    *   fetches, as is a fetch state without its URL.
    *
+   * @phpstan-param list<string>|null $hashes
+   *
    * @return array{int<0, max>, int<0, max>}
    *   The number of fetch states added, and removed.
    */
-  public function syncStates(): array {
+  public function syncStates(?array $hashes = NULL): array {
+    $added = 0;
+    $removed = 0;
+    foreach ($hashes === NULL ? [NULL] : \array_chunk($hashes, self::CHUNK) as $chunk) {
+      [$chunkAdded, $chunkRemoved] = $this->syncStatesOf($chunk);
+      $added += $chunkAdded;
+      $removed += $chunkRemoved;
+    }
+
+    return [$added, $removed];
+  }
+
+  /**
+   * Makes the fetch states follow the uses of each URL, or of the URLs of one chunk of hashes.
+   *
+   * @phpstan-param list<string>|null $hashes
+   *
+   * @return array{int<0, max>, int<0, max>}
+   *   The number of fetch states added, and removed.
+   */
+  private function syncStatesOf(?array $hashes): array {
     $added = 0;
     $removed = 0;
     foreach (FetchKind::cases() as $kind) {
       do {
         $query = $this->database->select(TrackedUrls::TABLE, 'u')->fields('u', ['url_hash', 'host'])->condition('u.' . $kind->column(), 1);
         $query->leftJoin(self::STATE_TABLE, 's', '[s].[url_hash] = [u].[url_hash] AND [s].[kind] = :kind', [':kind' => $kind->value]);
+        if ($hashes !== NULL) {
+          $query->condition('u.url_hash', $hashes, 'IN');
+        }
         $hosts = [];
         foreach ($query->isNull('s.url_hash')->range(0, self::CHUNK)->execute()?->fetchAllKeyed() ?? [] as $hash => $host) {
           $hosts[(string) $hash] = (string) $host;
@@ -111,13 +136,16 @@ final readonly class Fetches {
         $query = $this->database->select(self::STATE_TABLE, 's')->fields('s', ['url_hash'])->condition('s.kind', $kind->value);
         $query->leftJoin(TrackedUrls::TABLE, 'u', '[u].[url_hash] = [s].[url_hash]');
         $query->condition($query->orConditionGroup()->isNull('u.url_hash')->condition('u.' . $kind->column(), 0));
-        $hashes = \array_values(\array_map(\strval(...), $query->range(0, self::CHUNK)->execute()?->fetchCol() ?? []));
-        if ($hashes !== []) {
-          $this->database->delete(self::TABLE)->condition('url_hash', $hashes, 'IN')->condition('kind', $kind->value)->execute();
-          $this->database->delete(self::STATE_TABLE)->condition('url_hash', $hashes, 'IN')->condition('kind', $kind->value)->execute();
+        if ($hashes !== NULL) {
+          $query->condition('s.url_hash', $hashes, 'IN');
         }
-        $removed += \count($hashes);
-      } while (\count($hashes) === self::CHUNK);
+        $stale = \array_values(\array_map(\strval(...), $query->range(0, self::CHUNK)->execute()?->fetchCol() ?? []));
+        if ($stale !== []) {
+          $this->database->delete(self::TABLE)->condition('url_hash', $stale, 'IN')->condition('kind', $kind->value)->execute();
+          $this->database->delete(self::STATE_TABLE)->condition('url_hash', $stale, 'IN')->condition('kind', $kind->value)->execute();
+        }
+        $removed += \count($stale);
+      } while (\count($stale) === self::CHUNK);
     }
 
     return [$added, $removed];

@@ -381,6 +381,27 @@ final readonly class TrackedUrls {
   }
 
   /**
+   * Reads the URLs of some origins.
+   *
+   * @phpstan-param list<string> $origins
+   *
+   * @return array<string, string>
+   *   The URLs that have one of the origins, keyed by the hash of each URL.
+   */
+  public function ofOrigins(array $origins): array {
+    $urls = [];
+    foreach (\array_chunk($origins, self::CHUNK) as $chunk) {
+      $query = $this->database->select(self::TABLE, 'u')->fields('u', ['url_hash', 'url']);
+      $query->innerJoin(self::ORIGIN_TABLE, 'o', '[o].[url_hash] = [u].[url_hash]');
+      foreach ($query->condition('o.origin', $chunk, 'IN')->execute()?->fetchAllKeyed() ?? [] as $hash => $url) {
+        $urls[(string) $hash] = (string) $url;
+      }
+    }
+
+    return $urls;
+  }
+
+  /**
    * Inserts rows in one query, each row a value per column in the order of $fields.
    *
    * @phpstan-param list<string> $fields

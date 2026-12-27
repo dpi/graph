@@ -30,6 +30,7 @@ services:
   Drupal\reachability\Url\GraphUrls: ~
   Drupal\reachability\Url\TrackedUrls: ~
   Drupal\reachability\Sync\SyncState: ~
+  Drupal\reachability\Sync\SyncRequest: ~
   Drupal\reachability\Sync\UrlSync: ~
   Drupal\reachability\Sync\StateReset: ~
   Drupal\reachability\Schedule\CheckpointState: ~
@@ -43,6 +44,7 @@ services:
     arguments: [ '@Drupal\reachability\Lock\LockBackendStore' ]
   Drupal\reachability\EventSubscriber\ScheduleIntervalSubscriber: ~
   Drupal\reachability\EventSubscriber\ReportsSubscriber: ~
+  Drupal\reachability\EventSubscriber\GraphChangesSubscriber: ~
 
   Drupal\reachability\Fetch\Fetches: ~
   Drupal\reachability\Fetch\FetchHosts: ~

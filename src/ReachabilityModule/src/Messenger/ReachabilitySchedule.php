@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\reachability\Messenger;
 
 use Drupal\reachability\Messenger\DispatchFetches\DispatchFetches;
+use Drupal\reachability\Messenger\SyncRequestedUrls\SyncRequestedUrls;
 use Drupal\reachability\Messenger\SyncUrls\SyncUrls;
 use Drupal\reachability\Schedule\CheckpointState;
 use Drupal\reachability\Settings\ReachabilitySettings;
@@ -16,17 +17,7 @@ use Symfony\Component\Scheduler\Schedule;
 use Symfony\Component\Scheduler\ScheduleProviderInterface;
 
 /**
- * Sends a sync of the URLs (SyncUrls) once per sync interval, and dispatches the fetches (DispatchFetches).
- *
- * - Sends DispatchFetches every DISPATCH_INTERVAL seconds, unless fetching is disabled.
- * - Runs while a worker consumes the schedule transport, `scheduler_reachability`.
- * - Stateful (CheckpointState): a stopped worker sends one sync for the runs it missed, not one per run.
- * - Holds a lock, so with several workers only one sends the messages. The worker that holds the lock keeps it, and
- *   acquires it again on each run (LockBackendStore).
- * - The lock is a Symfony lock kept in the Drupal lock backend (LockBackendStore), released when the process shuts
- *   down, not when the lock object is destroyed: by then the database is closed.
- * - The intervals are read when a worker starts. A sync interval of 0 sends no sync, and a fetch interval of 0 sends
- *   no DispatchFetches.
+ * Runs regular tasks for Reachability.
  *
  * @internal
  */
@@ -51,6 +42,11 @@ final readonly class ReachabilitySchedule implements ScheduleProviderInterface {
    */
   public const DISPATCH_INTERVAL = 5;
 
+  /**
+   * How often the schedule checks for a requested sync, in seconds.
+   */
+  public const REQUEST_INTERVAL = 60;
+
   public function __construct(
     private ReachabilitySettings $settings,
     private CheckpointState $state,
@@ -68,6 +64,10 @@ final readonly class ReachabilitySchedule implements ScheduleProviderInterface {
     if ($interval > 0) {
       $schedule->add(RecurringMessage::every($interval, new SyncUrls()));
     }
+    $schedule->add(RecurringMessage::every(
+        frequency: self::REQUEST_INTERVAL,
+        message: new SyncRequestedUrls(),
+    ));
     if ($this->settings->fetchInterval() > 0) {
       $schedule->add(RecurringMessage::every(
           frequency: self::DISPATCH_INTERVAL,
