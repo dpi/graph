@@ -5,6 +5,7 @@
     "license": "BSD-3-Clause",
     "require": {
         "php": ">=8.5",
+        "dpi/clearurls-php": ">=20261227.1",
         "psr/cache": "^2 || ^3",
         "symfony/filesystem": "^7.4 || ^8.0",
         "symfony/finder": "^7.4 || ^8.0",

@@ -4,8 +4,57 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "a13a1e896ca054c15c559c429f5087b6",
+    "content-hash": "021c59ff5ffec566f5036d5035840b5f",
     "packages": [
+        {
+            "name": "dpi/clearurls-php",
+            "version": "v20261227.1",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/dpi/clearurls-php.git",
+                "reference": "b53da6b096786067ce33854feb3f4225d3be20ef"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/dpi/clearurls-php/zipball/b53da6b096786067ce33854feb3f4225d3be20ef",
+                "reference": "b53da6b096786067ce33854feb3f4225d3be20ef",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=8.3"
+            },
+            "require-dev": {
+                "phpunit/phpunit": "^11.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "ClearUrls\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "description": "High-performance PHP library for removing tracking parameters from URLs using ClearURLs ruleset",
+            "homepage": "https://github.com/dpi/clearurls-php",
+            "keywords": [
+                "UTM",
+                "cleaner",
+                "cleanurl",
+                "cleanurls",
+                "clearurl",
+                "clearurls",
+                "privacy",
+                "tracking",
+                "url"
+            ],
+            "support": {
+                "source": "https://github.com/dpi/clearurls-php/tree/v20261227.1"
+            },
+            "time": "2026-12-27T13:23:30+00:00",
+            "published-time": "2026-12-27T13:52:00+00:00"
+        },
         {
             "name": "psr/cache",
             "version": "3.0.0",

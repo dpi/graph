@@ -5,6 +5,7 @@
     "license": "BSD-3-Clause AND AGPL-3.0-or-later AND GPL-2.0-or-later",
     "require": {
         "php": ">=8.5",
+        "dpi/clearurls-php": ">=20261227.1",
         "psr/cache": "^2 || ^3",
         "psr/container": "^2",
         "symfony/config": "^7.4",

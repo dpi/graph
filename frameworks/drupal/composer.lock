@@ -1455,6 +1455,55 @@
             "published-time": "2026-10-01T07:01:28+00:00"
         },
         {
+            "name": "dpi/clearurls-php",
+            "version": "v20261227.1",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/dpi/clearurls-php.git",
+                "reference": "b53da6b096786067ce33854feb3f4225d3be20ef"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/dpi/clearurls-php/zipball/b53da6b096786067ce33854feb3f4225d3be20ef",
+                "reference": "b53da6b096786067ce33854feb3f4225d3be20ef",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=8.3"
+            },
+            "require-dev": {
+                "phpunit/phpunit": "^11.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "ClearUrls\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "description": "High-performance PHP library for removing tracking parameters from URLs using ClearURLs ruleset",
+            "homepage": "https://github.com/dpi/clearurls-php",
+            "keywords": [
+                "UTM",
+                "cleaner",
+                "cleanurl",
+                "cleanurls",
+                "clearurl",
+                "clearurls",
+                "privacy",
+                "tracking",
+                "url"
+            ],
+            "support": {
+                "source": "https://github.com/dpi/clearurls-php/tree/v20261227.1"
+            },
+            "time": "2026-12-27T13:23:30+00:00",
+            "published-time": "2026-12-27T13:52:00+00:00"
+        },
+        {
             "name": "dpi/graph-console",
             "version": "dev-main",
             "dist": {
@@ -1502,9 +1551,10 @@
             "dist": {
                 "type": "path",
                 "url": "../../src/Core",
-                "reference": "09e234ca9fc1bd81c802b5ec2829f853e543cae3"
+                "reference": "421775e3f221b1fb3d4adba76d341368894e51ec"
             },
             "require": {
+                "dpi/clearurls-php": ">=20261227.1",
                 "php": ">=8.5",
                 "psr/cache": "^2 || ^3",
                 "symfony/filesystem": "^7.4 || ^8.0",
@@ -1590,7 +1640,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../src/Bridge/Drupal",
-                "reference": "66ae08ec971cc15c14d83098684418f2533bf1dd"
+                "reference": "fa6c2d24f850df5e0a06a5f348d785bbae93822d"
             },
             "require": {
                 "composer-runtime-api": "^2.2",
@@ -1606,6 +1656,7 @@
                 "symfony/event-dispatcher": "^7.4 || ^8.0",
                 "symfony/event-dispatcher-contracts": "^3.5",
                 "symfony/filesystem": "^7.4 || ^8.0",
+                "symfony/serializer": "^7.4 || ^8.0",
                 "symfony/stopwatch": "^7.4 || ^8.0",
                 "thecodingmachine/safe": "^3.4"
             },
