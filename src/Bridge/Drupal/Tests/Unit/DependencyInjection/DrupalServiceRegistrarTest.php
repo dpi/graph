@@ -62,6 +62,10 @@ final class DrupalServiceRegistrarTest extends TestCase
         self::assertTrue($container->getDefinition(Console\Command\GraphBenchCommand::class)->hasTag('console.command'));
         self::assertTrue($container->getDefinition(Console\Command\GraphResetCommand::class)->hasTag('console.command'));
         self::assertFalse($container->getDefinition(Source\Remote\RemoteUrls::class)->isAutowired());
+        self::assertSame(Source\Remote\Web::class, (string) $container->getDefinition(Source\Remote\RemoteUrls::class)->getArgument(0));
+        self::assertSame(\ClearUrls\ClearUrls::class, (string) $container->getDefinition(Source\Remote\Web::class)->getArgument(0));
+        self::assertSame([\ClearUrls\ClearUrls::class, 'createDefault'], $container->getDefinition(\ClearUrls\ClearUrls::class)->getFactory());
+        self::assertSame([true], $container->getDefinition(\ClearUrls\ClearUrls::class)->getArguments(), 'Referral parameters are kept');
         self::assertSame('entity.memory_cache', (string) $container->getDefinition(Bridge\Source\EntityGraphSource::class)->getArgument('$entityMemoryCache'));
         self::assertSame(Bridge\DependencyInjection\DrupalServiceRegistrar::FORMATTED_TEXT_CACHE_BIN, (string) $container->getDefinition(Bridge\Html\FormattedText::class)->getArgument('$cache'));
         self::assertSame(Bridge\Node\DrupalNodeFactory::class, (string) $container->getAlias(Node\NodeFactoryInterface::class));

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f5d639269fe7282237b0bffa5a073383",
+    "content-hash": "6ab6bd9c8157dafd4dfa368d96d6f354",
     "packages": [
         {
             "name": "asm89/stack-cors",
@@ -1551,10 +1551,9 @@
             "dist": {
                 "type": "path",
                 "url": "../../src/Core",
-                "reference": "421775e3f221b1fb3d4adba76d341368894e51ec"
+                "reference": "e8805c30ce06ed45ec08b235aae3fda684ba4270"
             },
             "require": {
-                "dpi/clearurls-php": ">=20261227.1",
                 "php": ">=8.5",
                 "psr/cache": "^2 || ^3",
                 "symfony/filesystem": "^7.4 || ^8.0",
@@ -1565,6 +1564,7 @@
             },
             "suggest": {
                 "aws/aws-sdk-php": "S3FileSystem: an S3 bucket (or a prefix in one) as a scheme of files, through the AWS SDK",
+                "dpi/clearurls-php": "Web: removes the tracking parameters (utm_*, fbclid) from the canonical URL of a page, with the ClearURLs rules",
                 "dpi/graph-falkor-adapter": "The falkordb:// adapter (needs the phpredis extension and a FalkorDB server)",
                 "dpi/graph-ladybug-adapter": "The ladybug:// adapter (embedded LadybugDB; needs ext-ladybug)",
                 "dpi/graph-neo4j-adapter": "The bolt:// adapter (needs a Neo4j 5 server)",

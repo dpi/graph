@@ -30,13 +30,16 @@ final readonly class RemoteUrls
      */
     private array $providers;
 
-    private Web $web;
-
-    public function __construct(RemoteProviderInterface ...$providers)
-    {
+    /**
+     * @param Web $web
+     *   the provider of a page that no provider of $providers recognises
+     */
+    public function __construct(
+        private Web $web = new Web(),
+        RemoteProviderInterface ...$providers,
+    ) {
         // @todo actually provide a system in the container that populates $providers.
         $this->providers = [] === $providers ? [new YouTube(), new Vimeo()] : array_values($providers);
-        $this->web = new Web();
     }
 
     /**

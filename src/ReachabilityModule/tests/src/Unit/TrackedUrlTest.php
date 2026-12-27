@@ -39,7 +39,7 @@ final class TrackedUrlTest extends TestCase {
    *   The link as written, the canonical URL, the host and the provider.
    */
   public static function providerResource(): iterable {
-    yield 'web' => ['http://WWW.Example.com/foo/?utm_source=x&b=2&a=1#top', 'https://www.example.com/foo?a=1&b=2', 'www.example.com', 'web'];
+    yield 'web' => ['http://WWW.Example.com/foo/?b=2&a=1#top', 'https://www.example.com/foo?a=1&b=2', 'www.example.com', 'web'];
     yield 'web with a port' => ['https://sub.example.org:8443/bar', 'https://sub.example.org:8443/bar', 'sub.example.org', 'web'];
     yield 'web with an IDN host' => ['https://www.Bücher.example/', 'https://www.bücher.example/', 'www.bücher.example', 'web'];
     yield 'youtube' => ['https://youtu.be/dQw4w9WgXcQ?si=abc', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'www.youtube.com', 'youtube'];

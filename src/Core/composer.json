@@ -5,7 +5,6 @@
     "license": "BSD-3-Clause",
     "require": {
         "php": ">=8.5",
-        "dpi/clearurls-php": ">=20261227.1",
         "psr/cache": "^2 || ^3",
         "symfony/filesystem": "^7.4 || ^8.0",
         "symfony/finder": "^7.4 || ^8.0",
@@ -15,6 +14,7 @@
     },
     "suggest": {
         "aws/aws-sdk-php": "S3FileSystem: an S3 bucket (or a prefix in one) as a scheme of files, through the AWS SDK",
+        "dpi/clearurls-php": "Web: removes the tracking parameters (utm_*, fbclid) from the canonical URL of a page, with the ClearURLs rules",
         "dpi/graph-falkor-adapter": "The falkordb:// adapter (needs the phpredis extension and a FalkorDB server)",
         "dpi/graph-ladybug-adapter": "The ladybug:// adapter (embedded LadybugDB; needs ext-ladybug)",
         "dpi/graph-neo4j-adapter": "The bolt:// adapter (needs a Neo4j 5 server)",
