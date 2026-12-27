@@ -139,7 +139,7 @@ final class SettingsFormTest extends KernelTestBase {
   /**
    * Submits the form.
    *
-   * @param array<string, string> $values
+   * @param array<string, string|null> $values
    *   The submitted values. A fetch setting not given is submitted with the default.
    * @param bool $valid
    *   Whether the values must be valid.
