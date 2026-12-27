@@ -32,10 +32,20 @@
             },
             "src/Console": {
                 "repo": "dpi/graph-console"
-            },
+            }
+        }
+    },
+    "bundle": {
+        "branch": "main",
+        "packages": {
             "src/Bundle/GraphBundle": {
                 "repo": "dpi/graph-bundle"
-            },
+            }
+        }
+    },
+    "drupal": {
+        "branch": "main",
+        "packages": {
             "src/Bridge/Drupal": {
                 "repo": "dpi/graph-drupal"
             }
