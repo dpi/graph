@@ -31,6 +31,9 @@
         "allow-plugins": {
             "php-http/discovery": false
         },
+        "preferred-install": {
+            "drupal/graph": "source"
+        },
         "discard-changes": true
     }
 }
