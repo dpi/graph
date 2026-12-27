@@ -1,0 +1,1172 @@
+diff --git a/.deprecation-ignore.txt b/.deprecation-ignore.txt
+new file mode 100644
+index 0000000..969868d
+--- /dev/null
++++ b/.deprecation-ignore.txt
+@@ -0,0 +1,27 @@
++# Deprecation patterns ignored while testing this module. Core's own
++# core/.deprecation-ignore.txt is appended to this file by the phpunit job,
++# so both sets apply; see .gitlab-ci.yml.
++#
++# Format: https://www.drupal.org/node/3285162
++#
++# cspell:disable
++# Colorbox, a development dependency used by the Colorbox formatter tests,
++# still registers its theme hooks with a file and template_preprocess
++# functions, declares its formatters with annotations, and implements
++# hook_requirements() without #[LegacyRequirementsHook].
++%^Providing a file for theme hook colorbox_[a-z_]+ is deprecated in drupal:11\.3\.0%
++%^Providing template_preprocess_colorbox_[a-z_]+\(\) is deprecated in drupal:11\.3\.0%
++%^Using @FieldFormatter annotation for plugin with ID (colorbox|colorbox_responsive|colorbox_view_modes) is deprecated%
++%colorbox_requirements without a #\[LegacyRequirementsHook\] attribute is deprecated%
++
++# Core's migrate MakeUniqueBase passes a NULL source value to mb_substr() while
++# Drupal7MigrationTest runs the user and node migrations on this module's
++# Drupal 7 fixture. This module calls mb_substr() nowhere.
++%^mb_substr\(\): Passing null to parameter #1 \(\$string\) of type string is deprecated%
++
++# vem_migrate_oembed's VemMigrate saves the config it rewrites with
++# Config::save(TRUE), which skips schema casting. Dropping the argument would
++# cast the migrated values against their schema, a behavior change for a
++# data migration that needs its own issue and test; kept as is meanwhile.
++%^Calling Drupal\\Core\\Config\\Config::save\(\) with the \$has_trusted_data argument is deprecated in drupal:11\.4\.0%
++# cspell:enable
+diff --git a/.gitlab-ci.yml b/.gitlab-ci.yml
+index 44a8ea6..acc37da 100644
+--- a/.gitlab-ci.yml
++++ b/.gitlab-ci.yml
+@@ -29,7 +29,36 @@ variables:
+   OPT_IN_TEST_NEXT_MAJOR: 0
+   _PHPCS_EXTRA: '--ignore=*/node_modules/*'
+ 
++phpstan (previous major):
++  rules:
++    # We are only interested in PHPStan on the current version.
++    - when: never
++
+ # For eslint, we need to install the module's package.json dependencies so that JS references can resolve.
++#
++# Colorbox, a development dependency, uses once() in its init library without
++# declaring core/once; from core 11.5 the ColorboxFormatterTest page fails with
++# "once is not defined". Patched with Colorbox's own fix (#3616782) until a
++# Colorbox release carries it.
+ composer:
++  variables:
++    _COMPOSER_PATCHES_FILE: 'patches.json'
++    COMPOSER_EXIT_ON_PATCH_FAILURE: '1'
+   after_script:
+-    - yarn --cwd=modules/video_embed_wysiwyg install
+\ No newline at end of file
++    - yarn --cwd=modules/video_embed_wysiwyg install
++
++composer (previous major):
++  variables:
++    _COMPOSER_PATCHES_FILE: 'patches.json'
++    COMPOSER_EXIT_ON_PATCH_FAILURE: '1'
++
++# Read this project's deprecation ignore patterns on every phpunit lane.
++#
++# From core 11.5 on, a deprecation raised by a dependency fails the test
++# class unless an ignore file covers it, and core reads only its own
++# core/.deprecation-ignore.txt unless told otherwise. The template appends
++# core's patterns to this project's file, so pointing core at it applies
++# both. The other phpunit jobs extend this one, so they inherit it.
++phpunit:
++  variables:
++    DRUPAL_DEPRECATION_FILTER_CONFIG: '{"projectIgnoreFile":"$CI_PROJECT_DIR/.deprecation-ignore.txt"}'
+diff --git a/.gitlab-ci/patches.json b/.gitlab-ci/patches.json
+new file mode 100644
+index 0000000..65850d2
+--- /dev/null
++++ b/.gitlab-ci/patches.json
+@@ -0,0 +1,7 @@
++{
++    "patches": {
++        "drupal/colorbox": {
++            "#3616782 Add core/once to the colorbox/init library": "https://git.drupalcode.org/project/colorbox/-/merge_requests/62.diff"
++        }
++    }
++}
+diff --git a/modules/video_embed_media/modules/vem_migrate_oembed/tests/src/Functional/OEmbedUpdateTest.php b/modules/video_embed_media/modules/vem_migrate_oembed/tests/src/Functional/OEmbedUpdateTest.php
+index ef38a84..66be2cf 100644
+--- a/modules/video_embed_media/modules/vem_migrate_oembed/tests/src/Functional/OEmbedUpdateTest.php
++++ b/modules/video_embed_media/modules/vem_migrate_oembed/tests/src/Functional/OEmbedUpdateTest.php
+@@ -5,12 +5,14 @@ namespace Drupal\Tests\vem_migrate_oembed\Functional;
+ use Drupal\Tests\BrowserTestBase;
+ use Drupal\Tests\media\Traits\MediaTypeCreationTrait;
+ use Drupal\media\Entity\MediaType;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ 
+ /**
+  * Tests the VEM to OEmbed migration.
+  *
+  * @group vem_migrate_oembed
+  */
++#[RunTestsInSeparateProcesses]
+ class OEmbedUpdateTest extends BrowserTestBase {
+ 
+   use MediaTypeCreationTrait;
+diff --git a/modules/video_embed_media/modules/vem_migrate_oembed/vem_migrate_oembed.info.yml b/modules/video_embed_media/modules/vem_migrate_oembed/vem_migrate_oembed.info.yml
+index 1a57503..1ed0e04 100644
+--- a/modules/video_embed_media/modules/vem_migrate_oembed/vem_migrate_oembed.info.yml
++++ b/modules/video_embed_media/modules/vem_migrate_oembed/vem_migrate_oembed.info.yml
+@@ -2,7 +2,7 @@ name: Video Embed Media - Migrate to core oEmbed
+ type: module
+ description: 'Provides a drush command to migrate to cores oEmbed'
+ package: Video Embed Field
+-core_version_requirement: ^10.3 || ^11
++core_version_requirement: ^10.3 || ^11 || ^12
+ dependencies:
+   - drupal:media
+   - video_embed_field:video_embed_media
+diff --git a/modules/video_embed_media/src/Plugin/media/Source/VideoEmbedField.php b/modules/video_embed_media/src/Plugin/media/Source/VideoEmbedField.php
+index 7c57439..6131b31 100644
+--- a/modules/video_embed_media/src/Plugin/media/Source/VideoEmbedField.php
++++ b/modules/video_embed_media/src/Plugin/media/Source/VideoEmbedField.php
+@@ -2,6 +2,8 @@
+ 
+ namespace Drupal\video_embed_media\Plugin\media\Source;
+ 
++use Drupal\Core\StringTranslation\TranslatableMarkup;
++use Drupal\media\Attribute\MediaSource;
+ use Drupal\media\MediaInterface;
+ use Drupal\media\MediaSourceBase;
+ use Drupal\media\MediaTypeInterface;
+@@ -9,15 +11,14 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
+ 
+ /**
+  * Provides media source plugin for video embed field.
+- *
+- * @MediaSource(
+- *   id = "video_embed_field",
+- *   label = @Translation("Video embed field"),
+- *   description = @Translation("Enables video_embed_field integration with media."),
+- *   allowed_field_types = {"video_embed_field"},
+- *   default_thumbnail_filename = "video.png"
+- * )
+  */
++#[MediaSource(
++  id: 'video_embed_field',
++  label: new TranslatableMarkup('Video embed field'),
++  description: new TranslatableMarkup('Enables video_embed_field integration with media.'),
++  allowed_field_types: ['video_embed_field'],
++  default_thumbnail_filename: 'video.png',
++)]
+ class VideoEmbedField extends MediaSourceBase {
+ 
+   /**
+diff --git a/modules/video_embed_media/tests/src/Functional/BundleTest.php b/modules/video_embed_media/tests/src/Functional/BundleTest.php
+index 23071d8..68166bb 100644
+--- a/modules/video_embed_media/tests/src/Functional/BundleTest.php
++++ b/modules/video_embed_media/tests/src/Functional/BundleTest.php
+@@ -4,12 +4,14 @@ namespace Drupal\Tests\video_embed_media\Functional;
+ 
+ use Drupal\Tests\media\Functional\MediaFunctionalTestBase;
+ use Drupal\Tests\video_embed_field\Functional\AdminUserTrait;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ 
+ /**
+  * Test the video_embed_field media integration.
+  *
+  * @group video_embed_media
+  */
++#[RunTestsInSeparateProcesses]
+ class BundleTest extends MediaFunctionalTestBase {
+ 
+   use AdminUserTrait;
+diff --git a/modules/video_embed_media/tests/src/Kernel/DefaultNameTest.php b/modules/video_embed_media/tests/src/Kernel/DefaultNameTest.php
+index 896bf71..24d462f 100644
+--- a/modules/video_embed_media/tests/src/Kernel/DefaultNameTest.php
++++ b/modules/video_embed_media/tests/src/Kernel/DefaultNameTest.php
+@@ -4,12 +4,14 @@ namespace Drupal\Tests\video_embed_media\Kernel;
+ 
+ use Drupal\Tests\media\Kernel\MediaKernelTestBase;
+ use Drupal\media\Entity\Media;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ 
+ /**
+  * Test the media bundle default names.
+  *
+  * @group video_embed_media
+  */
++#[RunTestsInSeparateProcesses]
+ class DefaultNameTest extends MediaKernelTestBase {
+ 
+   /**
+diff --git a/modules/video_embed_media/tests/src/Kernel/ProvidedFieldsTest.php b/modules/video_embed_media/tests/src/Kernel/ProvidedFieldsTest.php
+index 7d643c1..d4f0f58 100644
+--- a/modules/video_embed_media/tests/src/Kernel/ProvidedFieldsTest.php
++++ b/modules/video_embed_media/tests/src/Kernel/ProvidedFieldsTest.php
+@@ -3,14 +3,16 @@
+ namespace Drupal\Tests\video_embed_media\Kernel;
+ 
+ use Drupal\Core\File\FileSystemInterface;
+-use Drupal\Tests\media\Kernel\MediaKernelTestBase;
+ use Drupal\media\Entity\Media;
++use Drupal\Tests\media\Kernel\MediaKernelTestBase;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ 
+ /**
+  * Test the provided fields.
+  *
+  * @group video_embed_media
+  */
++#[RunTestsInSeparateProcesses]
+ class ProvidedFieldsTest extends MediaKernelTestBase {
+ 
+   /**
+diff --git a/modules/video_embed_media/tests/src/Kernel/ThumbnailDimensionsTest.php b/modules/video_embed_media/tests/src/Kernel/ThumbnailDimensionsTest.php
+index 3526ff3..4b91b96 100644
+--- a/modules/video_embed_media/tests/src/Kernel/ThumbnailDimensionsTest.php
++++ b/modules/video_embed_media/tests/src/Kernel/ThumbnailDimensionsTest.php
+@@ -6,6 +6,7 @@ use Drupal\Core\File\FileExists;
+ use Drupal\Core\File\FileSystemInterface;
+ use Drupal\Tests\media\Kernel\MediaKernelTestBase;
+ use Drupal\media\Entity\Media;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ 
+ /**
+  * Test the thumbnail dimensions stored for video embed media.
+@@ -14,6 +15,7 @@ use Drupal\media\Entity\Media;
+  *
+  * @group video_embed_media
+  */
++#[RunTestsInSeparateProcesses]
+ class ThumbnailDimensionsTest extends MediaKernelTestBase {
+ 
+   /**
+diff --git a/modules/video_embed_media/video_embed_media.info.yml b/modules/video_embed_media/video_embed_media.info.yml
+index 5c454af..3f9c750 100644
+--- a/modules/video_embed_media/video_embed_media.info.yml
++++ b/modules/video_embed_media/video_embed_media.info.yml
+@@ -2,7 +2,7 @@ name: Video Embed Media
+ type: module
+ description: 'Integrates video_embed_field with the Media module, creating a new media type tailored to display embedded videos. Useful for websites which are using the media suite of modules.'
+ package: Video Embed Field
+-core_version_requirement: ^10.3 || ^11
++core_version_requirement: ^10.3 || ^11 || ^12
+ dependencies:
+   - drupal:media
+   - video_embed_field:video_embed_field
+diff --git a/modules/video_embed_wysiwyg/src/Plugin/Filter/VideoEmbedWysiwyg.php b/modules/video_embed_wysiwyg/src/Plugin/Filter/VideoEmbedWysiwyg.php
+index c1da2be..ddb8e6e 100644
+--- a/modules/video_embed_wysiwyg/src/Plugin/Filter/VideoEmbedWysiwyg.php
++++ b/modules/video_embed_wysiwyg/src/Plugin/Filter/VideoEmbedWysiwyg.php
+@@ -6,22 +6,24 @@ use Drupal\Component\Utility\Html;
+ use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
+ use Drupal\Core\Render\RendererInterface;
+ use Drupal\Core\Session\AccountProxyInterface;
++use Drupal\Core\StringTranslation\TranslatableMarkup;
++use Drupal\filter\Attribute\Filter;
+ use Drupal\filter\FilterProcessResult;
+ use Drupal\filter\Plugin\FilterBase;
++use Drupal\filter\Plugin\FilterInterface;
+ use Drupal\video_embed_field\Plugin\Field\FieldFormatter\Video;
+ use Drupal\video_embed_field\ProviderManagerInterface;
+ use Symfony\Component\DependencyInjection\ContainerInterface;
+ 
+ /**
+  * The filter to turn tokens inserted into the WYSIWYG into videos.
+- *
+- * @Filter(
+- *   title = @Translation("Video Embed WYSIWYG"),
+- *   id = "video_embed_wysiwyg",
+- *   description = @Translation("Enables the use of video_embed_wysiwyg."),
+- *   type = Drupal\filter\Plugin\FilterInterface::TYPE_TRANSFORM_IRREVERSIBLE
+- * )
+  */
++#[Filter(
++  id: 'video_embed_wysiwyg',
++  title: new TranslatableMarkup('Video Embed WYSIWYG'),
++  type: FilterInterface::TYPE_TRANSFORM_IRREVERSIBLE,
++  description: new TranslatableMarkup('Enables the use of video_embed_wysiwyg.'),
++)]
+ class VideoEmbedWysiwyg extends FilterBase implements ContainerFactoryPluginInterface {
+ 
+   /**
+diff --git a/modules/video_embed_wysiwyg/tests/src/Functional/TextFormatConfigurationTest.php b/modules/video_embed_wysiwyg/tests/src/Functional/TextFormatConfigurationTest.php
+index aace4b1..0e4d8e8 100644
+--- a/modules/video_embed_wysiwyg/tests/src/Functional/TextFormatConfigurationTest.php
++++ b/modules/video_embed_wysiwyg/tests/src/Functional/TextFormatConfigurationTest.php
+@@ -6,12 +6,14 @@ use Drupal\editor\Entity\Editor;
+ use Drupal\filter\Entity\FilterFormat;
+ use Drupal\Tests\BrowserTestBase;
+ use Drupal\Tests\video_embed_field\Functional\AdminUserTrait;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ 
+ /**
+  * Test the format configuration form.
+  *
+  * @group video_embed_wysiwyg
+  */
++#[RunTestsInSeparateProcesses]
+ class TextFormatConfigurationTest extends BrowserTestBase {
+ 
+   use AdminUserTrait;
+diff --git a/modules/video_embed_wysiwyg/tests/src/FunctionalJavascript/EmbedDialogTest.php b/modules/video_embed_wysiwyg/tests/src/FunctionalJavascript/EmbedDialogTest.php
+index c8ae4bc..ac5f705 100644
+--- a/modules/video_embed_wysiwyg/tests/src/FunctionalJavascript/EmbedDialogTest.php
++++ b/modules/video_embed_wysiwyg/tests/src/FunctionalJavascript/EmbedDialogTest.php
+@@ -6,12 +6,14 @@ use Drupal\editor\Entity\Editor;
+ use Drupal\filter\Entity\FilterFormat;
+ use Drupal\FunctionalJavascriptTests\WebDriverTestBase;
+ use Drupal\Tests\node\Traits\ContentTypeCreationTrait;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ 
+ /**
+  * Test the dialog form.
+  *
+  * @group video_embed_wysiwyg
+  */
++#[RunTestsInSeparateProcesses]
+ class EmbedDialogTest extends WebDriverTestBase {
+ 
+   use ContentTypeCreationTrait;
+diff --git a/modules/video_embed_wysiwyg/tests/src/Kernel/FilterTest.php b/modules/video_embed_wysiwyg/tests/src/Kernel/FilterTest.php
+index 20bd9b8..f025c4c 100644
+--- a/modules/video_embed_wysiwyg/tests/src/Kernel/FilterTest.php
++++ b/modules/video_embed_wysiwyg/tests/src/Kernel/FilterTest.php
+@@ -4,12 +4,14 @@ namespace Drupal\Tests\video_embed_wysiwyg\Kernel;
+ 
+ use Drupal\Tests\video_embed_field\Kernel\KernelTestBase;
+ use Drupal\filter\Entity\FilterFormat;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ 
+ /**
+  * A test for the filter.
+  *
+  * @group video_embed_wysiwyg
+  */
++#[RunTestsInSeparateProcesses]
+ class FilterTest extends KernelTestBase {
+ 
+   /**
+diff --git a/modules/video_embed_wysiwyg/video_embed_wysiwyg.info.yml b/modules/video_embed_wysiwyg/video_embed_wysiwyg.info.yml
+index 654472d..366e893 100644
+--- a/modules/video_embed_wysiwyg/video_embed_wysiwyg.info.yml
++++ b/modules/video_embed_wysiwyg/video_embed_wysiwyg.info.yml
+@@ -2,7 +2,7 @@ name: Video Embed WYSIWYG
+ type: module
+ description: 'Integrates video_embed_field directly into ckeditor. Useful for websites not using the media suite of modules that need WYSIWYG support.'
+ package: Video Embed Field
+-core_version_requirement: ^10.3 || ^11
++core_version_requirement: ^10.3 || ^11 || ^12
+ dependencies:
+   - drupal:ckeditor5
+   - drupal:field
+diff --git a/src/Attribute/VideoEmbedProvider.php b/src/Attribute/VideoEmbedProvider.php
+new file mode 100644
+index 0000000..a4732ca
+--- /dev/null
++++ b/src/Attribute/VideoEmbedProvider.php
+@@ -0,0 +1,30 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Drupal\video_embed_field\Attribute;
++
++use Drupal\Component\Plugin\Attribute\Plugin;
++use Drupal\Core\StringTranslation\TranslatableMarkup;
++
++/**
++ * Defines a Video Embed Field attribute object.
++ */
++#[\Attribute(\Attribute::TARGET_CLASS)]
++class VideoEmbedProvider extends Plugin {
++
++  /**
++   * Constructs a VideoEmbedProvider attribute.
++   *
++   * @param string $id
++   *   The plugin ID.
++   * @param \Drupal\Core\StringTranslation\TranslatableMarkup $title
++   *   The plugin title.
++   */
++  public function __construct(
++    public readonly string $id,
++    public readonly TranslatableMarkup $title,
++  ) {
++  }
++
++}
+diff --git a/src/Plugin/Field/FieldFormatter/Colorbox.php b/src/Plugin/Field/FieldFormatter/Colorbox.php
+index 7ac0196..96939f8 100644
+--- a/src/Plugin/Field/FieldFormatter/Colorbox.php
++++ b/src/Plugin/Field/FieldFormatter/Colorbox.php
+@@ -2,6 +2,7 @@
+ 
+ namespace Drupal\video_embed_field\Plugin\Field\FieldFormatter;
+ 
++use Drupal\Core\Field\Attribute\FieldFormatter;
+ use Drupal\Core\Field\FieldDefinitionInterface;
+ use Drupal\Core\Field\FieldItemListInterface;
+ use Drupal\Core\Field\FormatterBase;
+@@ -9,19 +10,17 @@ use Drupal\Core\Field\FormatterInterface;
+ use Drupal\Core\Form\FormStateInterface;
+ use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
+ use Drupal\Core\Render\RendererInterface;
++use Drupal\Core\StringTranslation\TranslatableMarkup;
+ use Symfony\Component\DependencyInjection\ContainerInterface;
+ 
+ /**
+  * Plugin implementation of the thumbnail field formatter.
+- *
+- * @FieldFormatter(
+- *   id = "video_embed_field_colorbox",
+- *   label = @Translation("Colorbox Modal"),
+- *   field_types = {
+- *     "video_embed_field"
+- *   }
+- * )
+  */
++#[FieldFormatter(
++  id: 'video_embed_field_colorbox',
++  label: new TranslatableMarkup('Colorbox Modal'),
++  field_types: ['video_embed_field'],
++)]
+ class Colorbox extends FormatterBase implements ContainerFactoryPluginInterface {
+ 
+   /**
+diff --git a/src/Plugin/Field/FieldFormatter/LazyLoad.php b/src/Plugin/Field/FieldFormatter/LazyLoad.php
+index a03c2ff..7a2b80b 100644
+--- a/src/Plugin/Field/FieldFormatter/LazyLoad.php
++++ b/src/Plugin/Field/FieldFormatter/LazyLoad.php
+@@ -2,6 +2,7 @@
+ 
+ namespace Drupal\video_embed_field\Plugin\Field\FieldFormatter;
+ 
++use Drupal\Core\Field\Attribute\FieldFormatter;
+ use Drupal\Core\Field\FieldDefinitionInterface;
+ use Drupal\Core\Field\FieldItemListInterface;
+ use Drupal\Core\Field\FormatterBase;
+@@ -9,19 +10,17 @@ use Drupal\Core\Field\FormatterInterface;
+ use Drupal\Core\Form\FormStateInterface;
+ use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
+ use Drupal\Core\Render\RendererInterface;
++use Drupal\Core\StringTranslation\TranslatableMarkup;
+ use Symfony\Component\DependencyInjection\ContainerInterface;
+ 
+ /**
+  * Plugin implementation of the thumbnail field formatter.
+- *
+- * @FieldFormatter(
+- *   id = "video_embed_field_lazyload",
+- *   label = @Translation("Video (lazy load)"),
+- *   field_types = {
+- *     "video_embed_field"
+- *   }
+- * )
+  */
++#[FieldFormatter(
++  id: 'video_embed_field_lazyload',
++  label: new TranslatableMarkup('Video (lazy load)'),
++  field_types: ['video_embed_field'],
++)]
+ class LazyLoad extends FormatterBase implements ContainerFactoryPluginInterface {
+ 
+   /**
+diff --git a/src/Plugin/Field/FieldFormatter/Thumbnail.php b/src/Plugin/Field/FieldFormatter/Thumbnail.php
+index 4a0db02..bf5e603 100644
+--- a/src/Plugin/Field/FieldFormatter/Thumbnail.php
++++ b/src/Plugin/Field/FieldFormatter/Thumbnail.php
+@@ -2,24 +2,23 @@
+ 
+ namespace Drupal\video_embed_field\Plugin\Field\FieldFormatter;
+ 
++use Drupal\Core\Field\Attribute\FieldFormatter;
+ use Drupal\Core\Field\FieldItemListInterface;
+ use Drupal\Core\Field\FormatterBase;
+ use Drupal\Core\Form\FormStateInterface;
+ use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
++use Drupal\Core\StringTranslation\TranslatableMarkup;
+ use Drupal\Core\Url;
+ use Symfony\Component\DependencyInjection\ContainerInterface;
+ 
+ /**
+  * Plugin implementation of the thumbnail field formatter.
+- *
+- * @FieldFormatter(
+- *   id = "video_embed_field_thumbnail",
+- *   label = @Translation("Thumbnail"),
+- *   field_types = {
+- *     "video_embed_field"
+- *   }
+- * )
+  */
++#[FieldFormatter(
++  id: 'video_embed_field_thumbnail',
++  label: new TranslatableMarkup('Thumbnail'),
++  field_types: ['video_embed_field'],
++)]
+ class Thumbnail extends FormatterBase implements ContainerFactoryPluginInterface {
+ 
+   /**
+diff --git a/src/Plugin/Field/FieldFormatter/Video.php b/src/Plugin/Field/FieldFormatter/Video.php
+index b6dede8..390a16c 100644
+--- a/src/Plugin/Field/FieldFormatter/Video.php
++++ b/src/Plugin/Field/FieldFormatter/Video.php
+@@ -3,27 +3,26 @@
+ namespace Drupal\video_embed_field\Plugin\Field\FieldFormatter;
+ 
+ use Drupal\Component\Utility\Html;
++use Drupal\Core\Field\Attribute\FieldFormatter;
+ use Drupal\Core\Field\FieldDefinitionInterface;
+ use Drupal\Core\Field\FieldItemListInterface;
+ use Drupal\Core\Field\FormatterBase;
+ use Drupal\Core\Form\FormStateInterface;
+ use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
+ use Drupal\Core\Session\AccountInterface;
++use Drupal\Core\StringTranslation\TranslatableMarkup;
+ use Drupal\field\Entity\FieldConfig;
+ use Drupal\video_embed_field\ProviderManagerInterface;
+ use Symfony\Component\DependencyInjection\ContainerInterface;
+ 
+ /**
+  * Plugin implementation of the video field formatter.
+- *
+- * @FieldFormatter(
+- *   id = "video_embed_field_video",
+- *   label = @Translation("Video"),
+- *   field_types = {
+- *     "video_embed_field"
+- *   }
+- * )
+  */
++#[FieldFormatter(
++  id: 'video_embed_field_video',
++  label: new TranslatableMarkup('Video'),
++  field_types: ['video_embed_field'],
++)]
+ class Video extends FormatterBase implements ContainerFactoryPluginInterface {
+ 
+   /**
+diff --git a/src/Plugin/Field/FieldFormatter/VideoUrl.php b/src/Plugin/Field/FieldFormatter/VideoUrl.php
+index 1777ebc..efb8229 100644
+--- a/src/Plugin/Field/FieldFormatter/VideoUrl.php
++++ b/src/Plugin/Field/FieldFormatter/VideoUrl.php
+@@ -2,20 +2,19 @@
+ 
+ namespace Drupal\video_embed_field\Plugin\Field\FieldFormatter;
+ 
++use Drupal\Core\Field\Attribute\FieldFormatter;
+ use Drupal\Core\Field\FieldItemListInterface;
++use Drupal\Core\StringTranslation\TranslatableMarkup;
+ use Drupal\Core\Url;
+ 
+ /**
+  * Plugin implementation of the video field formatter.
+- *
+- * @FieldFormatter(
+- *   id = "video_embed_field_video_url",
+- *   label = @Translation("Video Url"),
+- *   field_types = {
+- *     "video_embed_field"
+- *   }
+- * )
+  */
++#[FieldFormatter(
++  id: 'video_embed_field_video_url',
++  label: new TranslatableMarkup('Video Url'),
++  field_types: ['video_embed_field'],
++)]
+ class VideoUrl extends Video {
+ 
+   /**
+diff --git a/src/Plugin/Field/FieldType/VideoEmbedField.php b/src/Plugin/Field/FieldType/VideoEmbedField.php
+index f21dd8f..b51962f 100644
+--- a/src/Plugin/Field/FieldType/VideoEmbedField.php
++++ b/src/Plugin/Field/FieldType/VideoEmbedField.php
+@@ -2,24 +2,25 @@
+ 
+ namespace Drupal\video_embed_field\Plugin\Field\FieldType;
+ 
++use Drupal\Core\Field\Attribute\FieldType;
+ use Drupal\Core\Field\FieldItemBase;
+ use Drupal\Core\Field\FieldStorageDefinitionInterface;
+ use Drupal\Core\Form\FormStateInterface;
++use Drupal\Core\StringTranslation\TranslatableMarkup;
+ use Drupal\Core\TypedData\DataDefinition;
+ use Drupal\Core\TypedData\TraversableTypedDataInterface;
+ 
+ /**
+  * Plugin implementation of the video_embed_field field type.
+- *
+- * @FieldType(
+- *   id = "video_embed_field",
+- *   label = @Translation("Video Embed"),
+- *   description = @Translation("Stores a video and then outputs some embed code."),
+- *   default_widget = "video_embed_field_textfield",
+- *   default_formatter = "video_embed_field_video",
+- *   constraints = {"VideoEmbedValidation" = {}}
+- * )
+  */
++#[FieldType(
++  id: 'video_embed_field',
++  label: new TranslatableMarkup('Video Embed'),
++  description: new TranslatableMarkup('Stores a video and then outputs some embed code.'),
++  default_widget: 'video_embed_field_textfield',
++  default_formatter: 'video_embed_field_video',
++  constraints: ['VideoEmbedValidation' => []],
++)]
+ class VideoEmbedField extends FieldItemBase {
+ 
+   /**
+diff --git a/src/Plugin/Field/FieldWidget/VideoTextfield.php b/src/Plugin/Field/FieldWidget/VideoTextfield.php
+index 718b8a5..547d43a 100644
+--- a/src/Plugin/Field/FieldWidget/VideoTextfield.php
++++ b/src/Plugin/Field/FieldWidget/VideoTextfield.php
+@@ -2,21 +2,20 @@
+ 
+ namespace Drupal\video_embed_field\Plugin\Field\FieldWidget;
+ 
++use Drupal\Core\Field\Attribute\FieldWidget;
+ use Drupal\Core\Field\FieldItemListInterface;
+ use Drupal\Core\Field\WidgetBase;
+ use Drupal\Core\Form\FormStateInterface;
++use Drupal\Core\StringTranslation\TranslatableMarkup;
+ 
+ /**
+  * A widget to input video URLs.
+- *
+- * @FieldWidget(
+- *   id = "video_embed_field_textfield",
+- *   label = @Translation("Video Textfield"),
+- *   field_types = {
+- *     "video_embed_field"
+- *   },
+- * )
+  */
++#[FieldWidget(
++  id: 'video_embed_field_textfield',
++  label: new TranslatableMarkup('Video Textfield'),
++  field_types: ['video_embed_field'],
++)]
+ class VideoTextfield extends WidgetBase {
+ 
+   /**
+diff --git a/src/Plugin/Validation/Constraint/VideoEmbedConstraint.php b/src/Plugin/Validation/Constraint/VideoEmbedConstraint.php
+index aeef70f..2b61bcb 100644
+--- a/src/Plugin/Validation/Constraint/VideoEmbedConstraint.php
++++ b/src/Plugin/Validation/Constraint/VideoEmbedConstraint.php
+@@ -2,17 +2,18 @@
+ 
+ namespace Drupal\video_embed_field\Plugin\Validation\Constraint;
+ 
+-use Symfony\Component\Validator\Constraint;
++use Drupal\Core\StringTranslation\TranslatableMarkup;
++use Drupal\Core\Validation\Attribute\Constraint;
++use Symfony\Component\Validator\Constraint as SymfonyConstraint;
+ 
+ /**
+  * Validation constraint for the video embed field.
+- *
+- * @Constraint(
+- *   id = "VideoEmbedValidation",
+- *   label = @Translation("VideoEmbed provider constraint", context = "Validation"),
+- * )
+  */
+-class VideoEmbedConstraint extends Constraint {
++#[Constraint(
++  id: 'VideoEmbedValidation',
++  label: new TranslatableMarkup('VideoEmbed provider constraint', [], ['context' => 'Validation']),
++)]
++class VideoEmbedConstraint extends SymfonyConstraint {
+ 
+   /**
+    * Message shown when a video provider is not found.
+diff --git a/src/Plugin/Validation/Constraint/VideoEmbedConstraintValidator.php b/src/Plugin/Validation/Constraint/VideoEmbedConstraintValidator.php
+index f4ebd0f..984cd43 100644
+--- a/src/Plugin/Validation/Constraint/VideoEmbedConstraintValidator.php
++++ b/src/Plugin/Validation/Constraint/VideoEmbedConstraintValidator.php
+@@ -42,9 +42,9 @@ class VideoEmbedConstraintValidator extends ConstraintValidator implements Conta
+   /**
+    * {@inheritdoc}
+    */
+-  public function validate($field, Constraint $constraint) {
++  public function validate(mixed $field, Constraint $constraint): void {
+     if (!isset($field->value)) {
+-      return NULL;
++      return;
+     }
+ 
+     $allowed_providers = $field->getFieldDefinition()->getSetting('allowed_providers');
+diff --git a/src/Plugin/migrate/field/EmvideoField.php b/src/Plugin/migrate/field/EmvideoField.php
+index afa4194..60bca99 100644
+--- a/src/Plugin/migrate/field/EmvideoField.php
++++ b/src/Plugin/migrate/field/EmvideoField.php
+@@ -4,18 +4,18 @@ namespace Drupal\video_embed_field\Plugin\migrate\field;
+ 
+ use Drupal\migrate\Plugin\MigrationInterface;
+ use Drupal\migrate\Row;
++use Drupal\migrate_drupal\Attribute\MigrateField;
+ use Drupal\migrate_drupal\Plugin\migrate\field\FieldPluginBase;
+ 
+ /**
+  * Plugin to migrate from the Drupal 6 emfield module.
+- *
+- * @MigrateField(
+- *   id = "emvideo",
+- *   core = {6},
+- *   source_module = "emfield",
+- *   destination_module = "video_embed_field",
+- * )
+  */
++#[MigrateField(
++  id: 'emvideo',
++  core: [6],
++  source_module: 'emfield',
++  destination_module: 'video_embed_field',
++)]
+ class EmvideoField extends FieldPluginBase {
+ 
+   /**
+diff --git a/src/Plugin/migrate/field/VideoEmbedField.php b/src/Plugin/migrate/field/VideoEmbedField.php
+index 2ce54d0..bd76360 100644
+--- a/src/Plugin/migrate/field/VideoEmbedField.php
++++ b/src/Plugin/migrate/field/VideoEmbedField.php
+@@ -4,18 +4,18 @@ namespace Drupal\video_embed_field\Plugin\migrate\field;
+ 
+ use Drupal\migrate\Plugin\MigrationInterface;
+ use Drupal\migrate\Row;
++use Drupal\migrate_drupal\Attribute\MigrateField;
+ use Drupal\migrate_drupal\Plugin\migrate\field\FieldPluginBase;
+ 
+ /**
+  * Plugin to migrate from the Drupal 7 video_embed_field module.
+- *
+- * @MigrateField(
+- *   id = "video_embed_field",
+- *   core = {7},
+- *   source_module = "video_embed_field",
+- *   destination_module = "video_embed_field",
+- * )
+  */
++#[MigrateField(
++  id: 'video_embed_field',
++  core: [7],
++  source_module: 'video_embed_field',
++  destination_module: 'video_embed_field',
++)]
+ class VideoEmbedField extends FieldPluginBase {
+ 
+   /**
+diff --git a/src/Plugin/video_embed_field/Provider/Vimeo.php b/src/Plugin/video_embed_field/Provider/Vimeo.php
+index 9938222..850e529 100644
+--- a/src/Plugin/video_embed_field/Provider/Vimeo.php
++++ b/src/Plugin/video_embed_field/Provider/Vimeo.php
+@@ -2,7 +2,9 @@
+ 
+ namespace Drupal\video_embed_field\Plugin\video_embed_field\Provider;
+ 
++use Drupal\Core\StringTranslation\TranslatableMarkup;
+ use Drupal\Core\Url;
++use Drupal\video_embed_field\Attribute\VideoEmbedProvider;
+ use Drupal\video_embed_field\Plugin\Field\FieldFormatter\Video;
+ use Drupal\video_embed_field\ProviderPluginBase;
+ 
+@@ -14,6 +16,11 @@ use Drupal\video_embed_field\ProviderPluginBase;
+  *   title = @Translation("Vimeo")
+  * )
+  */
++#[
++  VideoEmbedProvider(
++  id: "vimeo",
++  title: new TranslatableMarkup("Vimeo"),
++  )]
+ class Vimeo extends ProviderPluginBase {
+ 
+   /**
+diff --git a/src/Plugin/video_embed_field/Provider/YouTube.php b/src/Plugin/video_embed_field/Provider/YouTube.php
+index 1602723..9cfbf24 100644
+--- a/src/Plugin/video_embed_field/Provider/YouTube.php
++++ b/src/Plugin/video_embed_field/Provider/YouTube.php
+@@ -2,7 +2,9 @@
+ 
+ namespace Drupal\video_embed_field\Plugin\video_embed_field\Provider;
+ 
++use Drupal\Core\StringTranslation\TranslatableMarkup;
+ use Drupal\Core\Url;
++use Drupal\video_embed_field\Attribute\VideoEmbedProvider;
+ use Drupal\video_embed_field\Plugin\Field\FieldFormatter\Video;
+ use Drupal\video_embed_field\ProviderPluginBase;
+ 
+@@ -14,6 +16,12 @@ use Drupal\video_embed_field\ProviderPluginBase;
+  *   title = @Translation("YouTube")
+  * )
+  */
++#[
++  VideoEmbedProvider(
++    id: "youtube",
++    title: new TranslatableMarkup("YouTube"),
++  )
++]
+ class YouTube extends ProviderPluginBase {
+ 
+   /**
+diff --git a/src/Plugin/video_embed_field/Provider/YouTubePlaylist.php b/src/Plugin/video_embed_field/Provider/YouTubePlaylist.php
+index 4451f13..7c0fb03 100644
+--- a/src/Plugin/video_embed_field/Provider/YouTubePlaylist.php
++++ b/src/Plugin/video_embed_field/Provider/YouTubePlaylist.php
+@@ -6,19 +6,27 @@ use Drupal\Core\Cache\CacheBackendInterface;
+ use Drupal\Core\Config\ConfigFactoryInterface;
+ use Drupal\Core\File\FileSystemInterface;
+ use Drupal\Core\Logger\LoggerChannelFactoryInterface;
++use Drupal\Core\StringTranslation\TranslatableMarkup;
+ use Drupal\Core\Url;
++use Drupal\video_embed_field\Attribute\VideoEmbedProvider;
+ use Drupal\video_embed_field\Plugin\Field\FieldFormatter\Video;
+ use Drupal\video_embed_field\ProviderPluginBase;
+ use GuzzleHttp\ClientInterface;
+ 
+ /**
+- * A YouTube playlist video provider.
++ * A YouTube playlist provider plugin.
+  *
+  * @VideoEmbedProvider(
+  *   id = "youtube_playlist",
+  *   title = @Translation("YouTube Playlist")
+  * )
+  */
++#[
++  VideoEmbedProvider(
++    id: "youtube_playlist",
++    title: new TranslatableMarkup("YouTube Playlist"),
++  )
++]
+ class YouTubePlaylist extends ProviderPluginBase {
+ 
+   /**
+diff --git a/src/ProviderManager.php b/src/ProviderManager.php
+index 5cae8da..8baabdf 100644
+--- a/src/ProviderManager.php
++++ b/src/ProviderManager.php
+@@ -6,6 +6,8 @@ use Drupal\Component\Plugin\Mapper\MapperInterface;
+ use Drupal\Core\Cache\CacheBackendInterface;
+ use Drupal\Core\Extension\ModuleHandlerInterface;
+ use Drupal\Core\Plugin\DefaultPluginManager;
++use Drupal\video_embed_field\Annotation\VideoEmbedProvider as AnnotationVideoEmbedProvider;
++use Drupal\video_embed_field\Attribute\VideoEmbedProvider as AttributeVideoEmbedProvider;
+ 
+ /**
+  * Gathers the provider plugins.
+@@ -16,7 +18,14 @@ class ProviderManager extends DefaultPluginManager implements ProviderManagerInt
+    * {@inheritdoc}
+    */
+   public function __construct(\Traversable $namespaces, CacheBackendInterface $cache_backend, ModuleHandlerInterface $module_handler) {
+-    parent::__construct('Plugin/video_embed_field/Provider', $namespaces, $module_handler, 'Drupal\video_embed_field\ProviderPluginInterface', 'Drupal\video_embed_field\Annotation\VideoEmbedProvider');
++    parent::__construct(
++      'Plugin/video_embed_field/Provider',
++      $namespaces,
++      $module_handler,
++      ProviderPluginInterface::class,
++      AttributeVideoEmbedProvider::class,
++      AnnotationVideoEmbedProvider::class
++    );
+     $this->setCacheBackend($cache_backend, 'video_embed_field_provider_plugins');
+     $this->alterInfo('video_embed_field_provider_info');
+   }
+diff --git a/tests/src/Functional/AutoplayPermissionTest.php b/tests/src/Functional/AutoplayPermissionTest.php
+index b6bd4f1..1bce16b 100644
+--- a/tests/src/Functional/AutoplayPermissionTest.php
++++ b/tests/src/Functional/AutoplayPermissionTest.php
+@@ -3,12 +3,14 @@
+ namespace Drupal\Tests\video_embed_field\Functional;
+ 
+ use Drupal\Tests\BrowserTestBase;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ 
+ /**
+  * Test the autoplay permission works.
+  *
+  * @group video_embed_field
+  */
++#[RunTestsInSeparateProcesses]
+ class AutoplayPermissionTest extends BrowserTestBase {
+ 
+   use EntityDisplaySetupTrait;
+diff --git a/tests/src/Functional/FormatterConfigurationTest.php b/tests/src/Functional/FormatterConfigurationTest.php
+index d4db5e6..4064dac 100644
+--- a/tests/src/Functional/FormatterConfigurationTest.php
++++ b/tests/src/Functional/FormatterConfigurationTest.php
+@@ -4,12 +4,14 @@ namespace Drupal\Tests\video_embed_field\Functional;
+ 
+ use Drupal\Tests\BrowserTestBase;
+ use Drupal\video_embed_field\Plugin\Field\FieldFormatter\Thumbnail;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ 
+ /**
+  * Tests the field formatter configuration forms.
+  *
+  * @group video_embed_field
+  */
++#[RunTestsInSeparateProcesses]
+ class FormatterConfigurationTest extends BrowserTestBase {
+ 
+   use AdminUserTrait;
+diff --git a/tests/src/Functional/InstallationTest.php b/tests/src/Functional/InstallationTest.php
+index 8a9276a..b8ad3fd 100644
+--- a/tests/src/Functional/InstallationTest.php
++++ b/tests/src/Functional/InstallationTest.php
+@@ -3,12 +3,14 @@
+ namespace Drupal\Tests\video_embed_field\Functional;
+ 
+ use Drupal\Tests\BrowserTestBase;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ 
+ /**
+  * Test the modules install and uninstall cleanly.
+  *
+  * @group video_embed_field
+  */
++#[RunTestsInSeparateProcesses]
+ class InstallationTest extends BrowserTestBase {
+ 
+   use AdminUserTrait;
+diff --git a/tests/src/Functional/WidgetTest.php b/tests/src/Functional/WidgetTest.php
+index bb6103c..f22a081 100644
+--- a/tests/src/Functional/WidgetTest.php
++++ b/tests/src/Functional/WidgetTest.php
+@@ -4,12 +4,14 @@ namespace Drupal\Tests\video_embed_field\Functional;
+ 
+ use Drupal\Core\Url;
+ use Drupal\Tests\BrowserTestBase;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ 
+ /**
+  * Test the video embed field widget.
+  *
+  * @group video_embed_field
+  */
++#[RunTestsInSeparateProcesses]
+ class WidgetTest extends BrowserTestBase {
+ 
+   use EntityDisplaySetupTrait;
+diff --git a/tests/src/FunctionalJavascript/ColorboxFormatterTest.php b/tests/src/FunctionalJavascript/ColorboxFormatterTest.php
+index 7c9feca..b3f2363 100644
+--- a/tests/src/FunctionalJavascript/ColorboxFormatterTest.php
++++ b/tests/src/FunctionalJavascript/ColorboxFormatterTest.php
+@@ -4,12 +4,14 @@ namespace Drupal\Tests\video_embed_field\FunctionalJavascript;
+ 
+ use Drupal\FunctionalJavascriptTests\WebDriverTestBase;
+ use Drupal\Tests\video_embed_field\Functional\EntityDisplaySetupTrait;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ 
+ /**
+  * Test the colorbox formatter.
+  *
+  * @group video_embed_field
+  */
++#[RunTestsInSeparateProcesses]
+ class ColorboxFormatterTest extends WebDriverTestBase {
+ 
+   use EntityDisplaySetupTrait;
+diff --git a/tests/src/FunctionalJavascript/FieldConfigurationTest.php b/tests/src/FunctionalJavascript/FieldConfigurationTest.php
+index 64dd98f..6a8a851 100644
+--- a/tests/src/FunctionalJavascript/FieldConfigurationTest.php
++++ b/tests/src/FunctionalJavascript/FieldConfigurationTest.php
+@@ -5,12 +5,14 @@ namespace Drupal\Tests\video_embed_field\FunctionalJavascript;
+ use Drupal\FunctionalJavascriptTests\WebDriverTestBase;
+ use Drupal\Tests\video_embed_field\Functional\AdminUserTrait;
+ use Drupal\Tests\video_embed_field\Functional\EntityDisplaySetupTrait;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ 
+ /**
+  * Integration test for the field configuration form.
+  *
+  * @group video_embed_field
+  */
++#[RunTestsInSeparateProcesses]
+ class FieldConfigurationTest extends WebDriverTestBase {
+ 
+   use EntityDisplaySetupTrait;
+diff --git a/tests/src/FunctionalJavascript/LazyLoadFormatterTest.php b/tests/src/FunctionalJavascript/LazyLoadFormatterTest.php
+index 58137d1..ba0c316 100644
+--- a/tests/src/FunctionalJavascript/LazyLoadFormatterTest.php
++++ b/tests/src/FunctionalJavascript/LazyLoadFormatterTest.php
+@@ -4,12 +4,14 @@ namespace Drupal\Tests\video_embed_field\FunctionalJavascript;
+ 
+ use Drupal\FunctionalJavascriptTests\WebDriverTestBase;
+ use Drupal\Tests\video_embed_field\Functional\EntityDisplaySetupTrait;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ 
+ /**
+  * Test the lazy load formatter.
+  *
+  * @group video_embed_field
+  */
++#[RunTestsInSeparateProcesses]
+ class LazyLoadFormatterTest extends WebDriverTestBase {
+ 
+   use EntityDisplaySetupTrait;
+diff --git a/tests/src/Kernel/ConstraintTest.php b/tests/src/Kernel/ConstraintTest.php
+index ad4529e..73da0d5 100644
+--- a/tests/src/Kernel/ConstraintTest.php
++++ b/tests/src/Kernel/ConstraintTest.php
+@@ -5,12 +5,14 @@ namespace Drupal\Tests\video_embed_field\Kernel;
+ use Drupal\Tests\user\Traits\UserCreationTrait;
+ use Drupal\entity_test\Entity\EntityTest;
+ use Drupal\video_embed_field\Plugin\Validation\Constraint\VideoEmbedConstraint;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ 
+ /**
+  * Test for the video embed constraint.
+  *
+  * @group video_embed_field
+  */
++#[RunTestsInSeparateProcesses]
+ class ConstraintTest extends KernelTestBase {
+ 
+   use UserCreationTrait;
+@@ -29,7 +31,6 @@ class ConstraintTest extends KernelTestBase {
+     parent::setUp();
+ 
+     $this->installEntitySchema('user');
+-    $this->installSchema('system', ['sequences']);
+ 
+     $this->user = $this->createUser([]);
+   }
+diff --git a/tests/src/Kernel/Drupal6EmfieldMigrationTest.php b/tests/src/Kernel/Drupal6EmfieldMigrationTest.php
+index 4014761..b5346c2 100644
+--- a/tests/src/Kernel/Drupal6EmfieldMigrationTest.php
++++ b/tests/src/Kernel/Drupal6EmfieldMigrationTest.php
+@@ -3,12 +3,14 @@
+ namespace Drupal\Tests\video_embed_field\Kernel;
+ 
+ use Drupal\Tests\migrate_drupal\Kernel\d6\MigrateDrupal6TestBase;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ 
+ /**
+  * Test the Drupal 6 emfield migration.
+  *
+  * @group video_embed_field
+  */
++#[RunTestsInSeparateProcesses]
+ class Drupal6EmfieldMigrationTest extends MigrateDrupal6TestBase {
+ 
+   use EntityLoadTrait;
+diff --git a/tests/src/Kernel/Drupal7MigrationTest.php b/tests/src/Kernel/Drupal7MigrationTest.php
+index e9b0569..afb315f 100644
+--- a/tests/src/Kernel/Drupal7MigrationTest.php
++++ b/tests/src/Kernel/Drupal7MigrationTest.php
+@@ -3,12 +3,14 @@
+ namespace Drupal\Tests\video_embed_field\Kernel;
+ 
+ use Drupal\Tests\migrate_drupal\Kernel\d7\MigrateDrupal7TestBase;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ 
+ /**
+  * Test the Drupal 7 to 8 video_embed_field migration.
+  *
+  * @group video_embed_field
+  */
++#[RunTestsInSeparateProcesses]
+ class Drupal7MigrationTest extends MigrateDrupal7TestBase {
+ 
+   use EntityLoadTrait;
+diff --git a/tests/src/Kernel/FieldOutputTest.php b/tests/src/Kernel/FieldOutputTest.php
+index 8d8d494..c18d283 100644
+--- a/tests/src/Kernel/FieldOutputTest.php
++++ b/tests/src/Kernel/FieldOutputTest.php
+@@ -6,12 +6,14 @@ use Drupal\Core\Render\RenderContext;
+ use Drupal\Core\Url;
+ use Drupal\entity_test\Entity\EntityTest;
+ use Drupal\video_embed_field\Plugin\Field\FieldFormatter\Thumbnail;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ 
+ /**
+  * Test the embed field formatters are functioning.
+  *
+  * @group video_embed_field
+  */
++#[RunTestsInSeparateProcesses]
+ class FieldOutputTest extends KernelTestBase {
+ 
+   use StripWhitespaceTrait;
+diff --git a/tests/src/Kernel/FormatterDependenciesTest.php b/tests/src/Kernel/FormatterDependenciesTest.php
+index 44ee340..337a9e8 100644
+--- a/tests/src/Kernel/FormatterDependenciesTest.php
++++ b/tests/src/Kernel/FormatterDependenciesTest.php
+@@ -3,12 +3,14 @@
+ namespace Drupal\Tests\video_embed_field\Kernel;
+ 
+ use Drupal\image\Entity\ImageStyle;
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ 
+ /**
+  * Test the configuration dependencies are created correctly.
+  *
+  * @group video_embed_field
+  */
++#[RunTestsInSeparateProcesses]
+ class FormatterDependenciesTest extends KernelTestBase {
+ 
+   /**
+diff --git a/tests/src/Kernel/VideoEmbedIFrameTest.php b/tests/src/Kernel/VideoEmbedIFrameTest.php
+index 646a1b5..1bf24ce 100644
+--- a/tests/src/Kernel/VideoEmbedIFrameTest.php
++++ b/tests/src/Kernel/VideoEmbedIFrameTest.php
+@@ -2,11 +2,14 @@
+ 
+ namespace Drupal\Tests\video_embed_field\Kernel;
+ 
++use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
++
+ /**
+  * Test that the iframe element works.
+  *
+  * @group video_embed_field
+  */
++#[RunTestsInSeparateProcesses]
+ class VideoEmbedIFrameTest extends KernelTestBase {
+ 
+   /**
+diff --git a/tests/src/Unit/ProviderUrlParseTest.php b/tests/src/Unit/ProviderUrlParseTest.php
+index 53a1146..719b4d4 100644
+--- a/tests/src/Unit/ProviderUrlParseTest.php
++++ b/tests/src/Unit/ProviderUrlParseTest.php
+@@ -4,8 +4,8 @@ namespace Drupal\Tests\video_embed_field\Unit;
+ 
+ use Drupal\Core\Cache\DatabaseBackend;
+ use Drupal\Core\Config\ConfigFactoryInterface;
+-use Drupal\Core\DependencyInjection\ContainerBuilder;
+ use Drupal\Core\Config\ImmutableConfig;
++use Drupal\Core\DependencyInjection\ContainerBuilder;
+ use Drupal\Core\File\FileSystemInterface;
+ use Drupal\Core\Logger\LoggerChannelFactoryInterface;
+ use Drupal\Core\Logger\LoggerChannelInterface;
+@@ -15,6 +15,7 @@ use Drupal\Tests\video_embed_field\Kernel\MockHttpClient;
+ use Drupal\TestTools\Random;
+ use Drupal\video_embed_field\Plugin\video_embed_field\Provider\Vimeo;
+ use Drupal\video_embed_field\Plugin\video_embed_field\Provider\YouTube;
++use Prophecy\Argument;
+ 
+ /**
+  * Test that URL parsing for various providers is functioning.
+@@ -41,7 +42,13 @@ class ProviderUrlParseTest extends UnitTestCase {
+     $logger_factory = $this->prophesize(LoggerChannelFactoryInterface::class);
+     $channel = $this->prophesize(LoggerChannelInterface::class);
+     $logger_factory->get('video_embed_field')->willReturn($channel->reveal());
++    // Return the assembled URL as core would. Without a return value the
++    // prophecy returns NULL, which reaches md5() in
++    // ProviderPluginBase::downloadJsonData(), deprecated since PHP 8.1.
+     $unroutedUrlAssembler = $this->prophesize(UnroutedUrlAssembler::class);
++    $unroutedUrlAssembler->assemble(Argument::cetera())->will(
++      fn(array $args) => $args[0] . '?' . http_build_query($args[1]['query'] ?? []),
++    );
+     $config_factory = $this->prophesize(ConfigFactoryInterface::class);
+     $config = $this->prophesize(ImmutableConfig::class);
+     $config->get('default_scheme')->willReturn('public');
+diff --git a/video_embed_field.info.yml b/video_embed_field.info.yml
+index 3cf2994..058a89b 100644
+--- a/video_embed_field.info.yml
++++ b/video_embed_field.info.yml
+@@ -2,7 +2,7 @@ name: Video Embed Field
+ type: module
+ description: 'Provides a field type for displaying videos from 3rd party providers such as YouTube and Vimeo.'
+ package: Video Embed Field
+-core_version_requirement: ^10.3 || ^11
++core_version_requirement: ^10.3 || ^11 || ^12
+ dependencies:
+   - drupal:field
+   - drupal:image
