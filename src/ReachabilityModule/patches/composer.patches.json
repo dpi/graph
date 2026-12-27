@@ -2,6 +2,9 @@
     "patches": {
         "drupal/core": {
             "PHP 8.6: replace spl_object_hash() with spl_object_id() (#3616553)": "patches/core-3616553-spl-object-id.patch"
+        },
+        "drupal/video_embed_field": {
+            "#3635271 Fix the deprecations that fail phpunit on Drupal 11.5, and the validator on Drupal 12 (commit 2b88b7d)": "patches/video_embed_field-3635271-drupal-11-5-deprecations.patch"
         }
     }
 }

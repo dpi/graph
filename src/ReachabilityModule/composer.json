@@ -18,6 +18,11 @@
     },
     "require-dev": {
         "composer/installers": "^2.1",
+        "drupal/ckeditor_media_embed": "^2.0.11",
+        "drupal/iframe": "^3.0.2",
+        "drupal/url_embed": "^3.0.3",
+        "drupal/video_embed_field": "^3.1.1",
+        "drupal/youtube": "^3.0@beta",
         "guzzlehttp/promises": "^2.6 || ^3.2",
         "league/csv": "^9.28",
         "phpoffice/phpspreadsheet": "^5.10",
