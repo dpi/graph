@@ -283,7 +283,9 @@ final class GraphConnectionsTest extends KernelTestBase {
       $graph->drop();
     }
 
-    self::assertSame([NULL, 'connections_test', 'defined_only'], \array_values($drupal['#namespaces']));
+    // Other tests that run at the same time on the same database have a graph in the namespace of their table prefix.
+    $notOtherTest = static fn(?string $namespace): bool => 1 !== \preg_match('/^test\d+$/', $namespace ?? '');
+    self::assertSame([NULL, 'connections_test', 'defined_only'], \array_filter($drupal['#namespaces'], $notOtherTest) |> \array_values(...));
     self::assertSame(GraphNamespacesForm::id('drupal', NULL), $drupal['namespaces']['chosen']['#default_value']);
     self::assertSame('Default', (string) $drupal['namespaces']['chosen'][GraphNamespacesForm::id('drupal', NULL)]['name']['label']['#plain_text']);
     self::assertFalse($drupal['namespaces']['unreachable']['#access']);
