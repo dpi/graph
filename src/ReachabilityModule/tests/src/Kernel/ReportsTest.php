@@ -8,6 +8,7 @@ use Dpi\Graph\AdapterGraphStore;
 use Dpi\Graph\GraphStoreInterface;
 use Dpi\Graph\Id\NodeId;
 use Dpi\Graph\Node\NodeInterface as GraphNodeInterface;
+use Drupal\Component\Utility\UrlHelper;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Datetime\DateFormatterInterface;
@@ -473,7 +474,7 @@ final class ReportsTest extends KernelTestBase {
     // A list that changes sends an htmx request with every field of the filter, and with the assets of the page. The
     // response sets the page URL to the URL of the filter. The links of the page keep the order of the table, without
     // the assets of the page and the fields without a value.
-    $htmx = $this->request('/admin/reports/reachability/links?host=&search=example&status=not-fetched&order=URL&sort=desc&ajax_page_state%5Blibraries%5D=eJxLz8lPSsxRL0nNS8wpyczP0y9ILUrMyczPS8xJLSrIL0rMyQEAzK0Lvw', ['HX-Request' => 'true']);
+    $htmx = $this->request('/admin/reports/reachability/links?host=&search=example&status=not-fetched&order=URL&sort=desc&ajax_page_state%5Blibraries%5D=' . UrlHelper::compressQueryParameter('system/base'), ['HX-Request' => 'true']);
     self::assertSame('/admin/reports/reachability/links?order=URL&sort=desc&search=example&status=not-fetched', $htmx->headers->get('HX-Push-Url'));
     self::assertStringContainsString(self::PAGE, (string) $htmx->getContent());
     self::assertStringNotContainsString('ajax_page_state', (string) $htmx->getContent());
